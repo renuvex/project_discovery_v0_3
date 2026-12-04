@@ -17,7 +17,7 @@ Faz 0'da kapanacak işler (proje başlamadığı için açık; sıra önerisi on
 - Backend dili (D-008): kodu ağırlıkla yapay zekâ ajanları yazıp bakacak (kullanıcı girdisi). 4 Aralık 2026'da rakip ve sektör kanıtıyla öneri TypeScript (Node.js) + Python olarak revize edildi; kullanıcı 4 Aralık 2026'da onayladı. Dil PoC'si yapılmayacak; sıradaki adım kısa bir [mimari deneme](../../ARCHITECTURE-HYPOTHESES.md#poc-d008), henüz başlamadı. Para ve para birimi kuralları [para tipi sözleşmesinde](../../platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi).
 - İş üç paralel izde planlandı: veri ve finans, uygulama kabuğu ve panel, açılış hazırlığı ([PILOT-SLICE §2.1](../../PILOT-SLICE.md#paralel-izler), onay bekliyor). Web sitesi, giriş/kayıt, şifre sıfırlama, demo ve alan adı [D-022](../../DECISION-REGISTER.md) olarak açık.
 - Bu ürüne ait ikas özel uygulaması ve izinli mağaza erişimi ([D-019](../../DECISION-REGISTER.md)); kullanıcı eylemi gerektirir.
-- Git deposu (aşağıdaki faz geçişi listesiyle birlikte).
+- Git deposu: 4 Aralık 2026'da proje kökünde kuruldu; belgeler ilk commit olarak kaydedildi ve `origin` (GitHub, `renuvex/project_discovery_v0_3`) deposuna gönderildi. Mimari deneme iskeleti `experiments/arch-spike/` altında hazır; deneme kodu henüz yazılmadı. Deneme kullanıcının kendi ikas mağazasını (salt okunur) ve sahte ikas sunucusunu kullanacak.
 
 Pilot, [D-021](../../DECISION-REGISTER.md#onaylı-kararlar) uyarınca kullanıcıya açılmayan iç canlı test ortamıdır ve hedef mimarinin küçük ölçekte çalışan halidir. Önerilen fazlar bu ortamda ilerler: Faz 1 ikas'tan salt okunur veri ve ham/normalize kayıt → Faz 2 maliyet, iade, kargo ve mutabakat → Faz 3 denetlenebilir kârlılık paneli → Faz 4 panel, veri akışı ve UI/UX'in gerçek veriyle canlı ayarı. Her fazın çıkış koşulu pilot belgesindeki kabul örnekleridir. Çoklu entegrasyon, çok mağaza ve kullanıcıya açılış ayrı kararla gelir.
 
@@ -26,7 +26,7 @@ Pilot, [D-021](../../DECISION-REGISTER.md#onaylı-kararlar) uyarınca kullanıc�
 
 Uygulama fazına geçerken:
 
-- [ ] Git deposu kurulur; mevcut belge seti ilk commit olur.
+- [x] Git deposu kurulur; mevcut belge seti ilk commit olur. (4 Aralık 2026, mimari deneme için faz geçişinden önce yapıldı.)
 - [ ] Bu sayfadaki "Mevcut faz" bölümü yeniden yazılır; [Hot_Context.md](../Hot_Context.md) kısaca güncellenir.
 - [ ] [AGENTS.md](../../../AGENTS.md) içindeki *(Keşif fazı)* işaretli kurallar kullanıcıyla gözden geçirilir; dosyanın faz bağımsız ilk paragrafı korunur.
 - [ ] Keşif belgeleri başvuru kütüphanesi olarak salt okunur sayılır; yeni fikir yeni belge yerine [Open_Questions.md](Open_Questions.md) içine tek satır olarak yazılır.
