@@ -141,7 +141,9 @@ Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamay
 | Kayan nokta izi | 669 işlemden birinin tutarı kaynakta `1495.1999999999998` olarak geldi. Tutarlar ham haliyle saklanıp para birimi basamağına (TRY için 2) belgelenmiş kuralla yuvarlanmalı ([para kuralı](../../ARCHITECTURE-HYPOTHESES.md#para-kurali)). |
 | Taksit | Vade farkı olan 53 örnek siparişin hepsi 2–12 taksitli; işlem tutarı taksit toplamıyla yalnız 12'sinde eşit. Taksit alanlarının anlamı ödeme kuruluşu dökümüyle doğrulanmalı. |
 
-Açık kalanlar: panelle sayı ve 10 sipariş karşılaştırması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
+**Panel karşılaştırması (aynı gün, üçüncü tur):** Kullanıcının ikas panelinde gördüğü toplam sipariş sayısı 5.515; yeniden yapılan aktarımda API'nin bildirdiği ve okunan sayı da 5.515. Arada gelen 2 yeni sipariş ve 1 güncellenmiş sipariş yeni sürüm olarak alındı, diğerlerinde kopya oluşmadı. Kullanıcının seçtiği 10 siparişin (#4932, #5426, #5640, #5881, #6263, #6305, #6344, #6352, #6483, #6508) tutar dökümü çıkarıldı; 9'u iade, kısmi iade veya iptal durumunda. Dökümde de "sipariş net tutarı iadeyi yansıtmıyor, tahsilat işlemleri yansıtıyor" bulgusu tekrar görüldü. Panel tarafındaki tutar ve tarih karşılaştırması kullanıcının onayını bekliyor.
+
+Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
 
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
 
