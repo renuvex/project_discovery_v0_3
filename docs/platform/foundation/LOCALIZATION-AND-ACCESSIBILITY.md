@@ -1,0 +1,191 @@
+# Yerelleştirme ve erişilebilirlik
+
+> Foundation v0.2 inceleme taslağı, §4–5
+
+[Konu haritası](../PLATFORM_FOUNDATION.md#konu-haritasi) · [Göreve göre okuma](../../INDEX.md#goreve-gore-okuma)
+
+## 4. Uluslararasılaştırma (i18n) ve yerelleştirme (l10n)
+
+Uluslararasılaştırma ilk günden mimari gereksinim olmalıdır. Sonradan metinleri çevirmek, tarih/sayı davranışını düzeltmek veya RTL düzeni eklemek için ekranları baştan ele almak zorunda kalınmamalıdır.
+
+### 4.1. Merkezi çeviri sistemi
+
+- **MUST:** Kullanıcıya gösterilen ürün metinleri bileşenlerin içine doğrudan sabit metin olarak yazılmamalıdır.
+- **MUST:** Metinler merkezi, namespace/modül bazlı çeviri kataloglarında tutulmalıdır.
+- **MUST:** Çeviri anahtarları anlamlı, sabit ve kod içinde tip güvenli şekilde kullanılmalıdır.
+- **MUST:** Çeviri anahtarlarının eksikliği CI/test aşamasında tespit edilmelidir.
+- **MUST:** Değişken yerleştirme, çoğul kuralları, tarih/sayı gibi biçimlendirme ve bağlama uygun çeviri desteği bulunmalıdır.
+- **SHOULD:** Cümleleri farklı dillerde bozulacak şekilde parçalara bölüp string birleştirme yapılmamalıdır. Tam cümle bağlamı çeviri sisteminde korunmalıdır.
+- **SHOULD:** Çevirmenler için bağlam, açıklama ve gerekiyorsa ekran/özellik referansı sağlanmalıdır.
+- **MUST:** Kullanıcı tarafından girilen içerik (rapor adı, açıklama, formül adı vb.) ürün arayüzünün çeviri kataloğuyla karıştırılmamalı; kullanıcı içeriği varsayılan olarak değiştirilmeden gösterilmelidir.
+
+**Bütün yüzeyler ve tek terim sözlüğü ([D-024](../../DECISION-REGISTER.md#onaylı-kararlar), 3 Aralık 2026):**
+
+- **MUST:** Merkezi çeviri sistemi yalnız panelde değil; tanıtım web sitesi, işlem e-postaları, bildirimler, dışa aktarma başlıkları, yardım metinleri ve sunucudan gelen hata mesajlarında da kullanılır. Sunucu kullanıcıya metin değil **hata kodu ve parametre** döndürür; metni istemcinin veya e-posta şablonunun kataloğu üretir.
+- **MUST:** Finansal terimler ve durum etiketleri (ör. net satış, katkı payı, mutabık, tahmini, eksik, geçmiş boşluğu) **terim sözlüğünde bir kez** tanımlanır. Bütün yüzeyler aynı anahtarı kullanır; terim değişikliği tek yerden yapılır.
+- **MUST:** Kural ilk satırdan geçerlidir. Prototip, pilot ve geçici metinler de kataloğa girer; "sonra kataloğa taşırız" yaklaşımı kullanılmaz.
+- **MUST:** Koddaki sabit kullanıcı metni otomatik kontrolle (lint/CI) yakalanır; eksik çeviri anahtarı varsayılan dile düşer ve raporlanır.
+- **SHOULD:** Kataloglar koddan ayrı dosyalarda tutulur; metin değişikliği iş mantığı değişikliği gerektirmez. İleride geliştirici olmayan kişilerin metin düzenleyebilmesi için çeviri yönetim aracına bağlanabilir.
+- **MUST:** Yeni dil eklemek ekranları değiştirmez; yalnız o dilin katalog dosyası (ve tanıtım sitesinde sayfa karşılıkları) eklenir. Çeviri terim sözlüğüne bağlı kalır, insan tarafından gözden geçirilir; eksik anahtar raporu sıfır olmadan dil yayına alınmaz.
+- **SHOULD:** Yeni dil öncesinde sahte yerelleştirme (uzatılmış ve aksanlı sahte metin) ile ekranlar sınanır; böylece Almanca gibi uzun metinlerde taşma veya kesilme önceden görülür. Sağdan sola diller §4.4 kurallarıyla ayrıca sınanır.
+- **Açık:** İlk desteklenecek diller (öneri: Türkçe varsayılan, İngilizce ikinci) ve çeviri yönetim aracı ayrıca seçilir.
+
+### 4.2. Dil seçimi ve profil
+
+- Dil seçimine [ilk kurulumun](WORKSPACE-AND-ACCESS.md#24-onboarding-ve-ilk-kurulum) ilk ekranından erişilebilmelidir.
+- İlk kurulumda tarayıcı/işletim sistemi dili başlangıç önerisi olarak algılanabilir.
+- Kullanıcının açıkça seçtiği dil, sonraki oturumlarda profil tercihinden yüklenmelidir.
+- Kullanıcı dilini profilinden istediği zaman değiştirebilmelidir.
+- Dil değişikliği tercihen uygulama genelinde tam sayfa yenilemesine ihtiyaç duymadan uygulanmalıdır; teknik olarak mümkün olmadığı durumlar açıkça ele alınmalıdır.
+- Desteklenmeyen dil için belirlenmiş bir fallback dili bulunmalıdır.
+- Organizasyon desteklenen dilleri sınırlandırabiliyorsa bu politika kullanıcıya anlaşılır biçimde gösterilmelidir.
+
+### 4.3. Locale, saat dilimi, tarih, sayı ve para birimi birbirinden ayrılmalı
+
+Dil tercihi tek başına tarih/saat/para birimi davranışını belirlemek için yeterli değildir. Veri modelinde en azından şu alanlar ayrı kavramlar olmalıdır:
+
+- `uiLocale`: Arayüz dili ve yerel biçimlendirme tercihi (ör. `tr-TR`, `en-US`).
+- `timeZone`: Kullanıcının tercih ettiği IANA saat dilimi kimliği (ör. `Europe/Istanbul`).
+- `currencyCode`: Para miktarının ait olduğu para biriminin kodu; iş verisinin niteliğidir, yalnızca sembol değildir.
+- `measurementSystem` / unit preferences: Gösterim için tercih edilen ölçü sistemi/birimler.
+- Veri alanının kendi semantiği: tarih mi, zaman damgası mı, para mı, oran mı, ölçü mü olduğu.
+
+Kurallar:
+
+1. **MUST:** Sayılar, tarihler ve para değerleri depolamada yerelleştirilmiş metin olarak tutulmamalıdır. Hesaplanabilir tipli değer ve gerekli metadata saklanmalıdır.
+2. **MUST:** Tarih-saat gösteriminde locale ve görüntüleme saat dilimi açık olmalıdır. İşletmenin raporlama saat dilimi ve dönem sınırı ayrı bir kuraldır. Kişisel gösterim tercihi değiştiğinde raporlama dönemindeki kayıtların kapsamı korunur.
+3. **MUST:** Bir anı temsil eden zaman damgası ile takvimsel `date-only` değer (ör. doğum tarihi, muhasebe dönemi tarihi) birbirinden ayrılmalıdır. `date-only` değer UTC dönüşümü nedeniyle bir gün ileri/geri kaymamalıdır.
+4. **MUST:** Zaman dilimleri sabit `UTC+3` gibi ofsetlerle sınırlı modellenmemeli; IANA timezone ID ve güncel timezone verisi kullanılmalıdır.
+5. **MUST:** Tarih/saat girdilerinde belirsiz formatlar (ör. `03/04/2026`) kullanıcıya açıkça çözdürülmeli; sessizce tahmin edilmemelidir.
+6. **MUST:** Ondalık ve binlik ayırıcılar locale'e göre gösterilmeli; iç hesaplamalarda bu gösterim karakterleri kullanılmamalıdır.
+7. **MUST:** Para birimi en azından ISO 4217 koduyla tanımlanmalıdır. Sadece `$`, `£` veya `₺` gibi sembollerle veri saklanmamalıdır.
+8. **MUST:** Miktar ve ölçü birimleri değerle birlikte saklanmalıdır. Bilimsel/teknik veri alışverişinde UCUM gibi makine tarafından yorumlanabilir birim kod sistemi değerlendirilmelidir.
+9. **MUST:** Bir para birimini veya ölçü birimini başka birine çevirmek, yalnızca gösterim tercihi gibi yapılmamalıdır. Dönüşüm gerekiyorsa dönüşüm oranı/kur, kaynak, zaman ve hassasiyet politikası açık olmalıdır.
+10. **SHOULD:** Kullanıcı orijinal değeri ve birimi görebilmeli; birim dönüşümü yapıldıysa dönüştürülmüş değer ve dönüşüm bağlamı açıklanmalıdır.
+
+**Kur verisi.** Özgün tutar, para birimi ve kaynakta varsa işlemde uygulanan kur korunur. Pilotun raporlarında gerekli tutarlar ortak para birimindeyse dış kur API'sine ihtiyaç yoktur. Dönüşüm gerektiğinde ve amaca uygun dönüşüm değeri kaynakta bulunmadığında dış kur verisi devreye alınır. Kur, kaynak ve hedef para birimi çifti ile referans tarihine göre alınır. Ülke veya kanal, kur isteğinin anahtarı olarak kullanılmaz.
+
+İşlemde fiilen uygulanan kur ilgili tahsilatın mutabakatını, analitik referans kuru rapor dönüşümünü destekler. Kullanılan kurun kaynağı, tarihi ve türü izlenebilir olmalıdır. Sağlayıcı seçimi ve tatil, hafta sonu veya geçerli kur yayımlanmayan günlerde uygulanacak kural açıktır. [Finansal rapor para birimi ve kur verisi](../../discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#41-rapor-para-birimi-ve-kur-verisi)
+
+<a id="para-sozlesmesi"></a>
+**Para tipi sözleşmesi ve sağlayıcı farkları (4 Aralık 2026, belge kontrolü).** Sağlayıcılar parayı farklı biçimlerde verir; ürün içinde tek biçime çevrilir.
+
+| Kaynak | Tutarın biçimi | Not |
+|---|---|---|
+| Shopify Admin API | `MoneyV2`: `amount` keyfî hassasiyetli ondalık, **metin olarak** gönderilir; `currencyCode` ayrı. `MoneyBag` aynı tutarı mağaza para biriminde (`shopMoney`) ve müşterinin gördüğü para biriminde (`presentmentMoney`) birlikte verir. | [MoneyBag](https://shopify.dev/docs/api/admin-graphql/latest/objects/MoneyBag) · [Decimal](https://shopify.dev/docs/api/admin-graphql/latest/scalars/Decimal) |
+| ikas Admin API | Fiyat alanları (`totalFinalPrice`, `totalPrice`, `netTotalFinalPrice`) GraphQL `Float`; `currencyCode`, isteğe bağlı `currencySymbol` ve `currencyRates` listesi ayrı. | [ikas sipariş](https://builders.ikas.com/docs/admin-api/orders) |
+| Ödeme sağlayıcıları (ör. Stripe) | Tutar en küçük para biriminde tam sayı (10,99 USD = `1099`; 10 JPY = `10`); bazı para birimlerinde özel kurallar. | [Stripe para birimleri](https://docs.stripe.com/currencies) |
+
+Kurallar:
+
+1. **MUST:** Ürün içinde para her zaman **tutar + ISO 4217 kodu** çiftidir; tutar tam ondalık olarak (sözleşmelerde metin, veritabanında `NUMERIC`) taşınır. Bu tip [ortak sözleşmede](../../ARCHITECTURE-HYPOTHESES.md#cok-dilli-sozlesme) bir kez tanımlanır ve bütün dillerde oradan üretilir.
+2. **MUST:** Her bağlayıcı sağlayıcının biçimini bu tipe çevirir. Metin ondalık doğrudan alınır; en küçük birimli tam sayı, para biriminin ISO 4217 kuruş basamağına bölünür; `Float` gelen alanlar (ikas) JSON'dan kayan noktalı sayıya dönüştürülmeden, kayıpsız okunur ve ham yanıt saklanır.
+3. **MUST:** Kuruş basamağı sabit `2` varsayılmaz; ISO 4217 tablosundan gelir (ör. JPY 0 basamak). Yuvarlama ve gösterim bu değeri kullanır.
+4. **MUST:** Bir işlemin birden fazla para birimi olabilir: işlem (müşterinin gördüğü), mağaza ve rapor para birimi. Hepsi kendi tutarı, kuru, kur kaynağı ve tarihiyle ayrı saklanır; biri diğerinin yerine yazılmaz.
+5. **MUST:** Farklı para birimleri dönüştürülmeden toplanmaz; kur yoksa toplam kısmi işaretlenir (yukarıdaki kur kuralı).
+6. **MUST:** Gösterim, kullanıcının `uiLocale` değeri ve para birimi koduyla platform API'sine (`Intl.NumberFormat`, CLDR) bırakılır. Sembolün önde mi arkada mı olduğu, ayırıcılar ve kuruş basamağı oradan gelir (ör. `de-DE` + EUR → `123.456,79 €`; `en-US` + USD → `$3,500.00`); elle birleştirme yapılmaz. Aynı ekranda birden fazla "$" para birimi varsa sembol yerine kod (`USD`, `CAD`) gösterilir. [MDN Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/NumberFormat)
+7. **Açık (G2/D-004):** Yuvarlama yöntemi (yarıyı yukarı veya en yakın çifte) ve yuvarlamanın satırda mı toplamda mı yapılacağı finans uzmanı ve referans örneklerle belirlenir.
+
+**Sipariş zamanı ve tarih filtresi.** Sağlayıcıdan bağımsız ortak kural olarak sipariş zamanı, satış kanalının bildirdiği ve anlamı doğrulanmış sipariş zamanı alanından alınır. Tek kanallı ve birleşik sipariş raporlarında “Bugün”, “Dün” ve seçilen tarih aralıklarının sınırları işletmenin raporlama saat dilimine göre hesaplanır. Aktarım zamanı veri güncelliği için, kullanıcının saat dilimi ayrıntı gösterimi için kullanılır. Bu iki bilgi siparişin rapor dönemini değiştirmez.
+
+- **Raporun kullandığı tarih.** Rapor ve varsa dışa aktarımı, filtreleme ve gruplamada hangi olay tarihinin kullanıldığını belirtir. Sipariş, iade ve tahsilatın olay zamanları ayrı tutulur. İade ve tahsilatın hangi finansal döneme yazılacağı ve geçmiş raporları nasıl etkileyeceği D-004 kapsamında açıktır.
+- **Yalnız günlük toplam gelirse.** Kaynağın yerel günü ve biliniyorsa saat dilimi korunur. İşlem zamanları olmadan toplam başka bir saat diliminin günlerine kesin tutar olarak bölünmez. Ortak raporlama aralığıyla eşdeğerlik gösterilemiyorsa birleşik raporda bu kapsam sınırı belirtilir.
+- **İşletmenin raporlama saat dilimi değişirse.** Üretilmiş rapor sürümünde kullanılan saat dilimi ve tarih aralığı izlenir. Yeni ayarın geçmiş dönemlere uygulanması ve yeniden hesaplama koşulları ayrı karar olarak açık kalır.
+
+[Finansal raporlarda tarih ve dönem kuralları](../../discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#31-tarih-filtresi-ve-raporun-dönem-kuralları)
+
+**İkas doğrulaması açık.** İkas panelindeki sipariş tarihine karşılık gelen v2 API alanı, bu projeye ait izinli mağazada henüz doğrulanmadı. Aynı siparişin paneldeki tarihi ve API zaman alanları karşılaştırılacak. Gece yarısına yakın bir kayıtla tarih filtresinin doğru güne dahil ettiği de sınanacak. [İkas doğrulama planı](../../integrations/commerce-platforms/IKAS.md#7-aşama-doğrulaması-ve-açık-boşluklar)
+
+### 4.4. Sağdan sola (RTL) ve karma yönlü metin
+
+- **MUST:** Altyapı yalnızca soldan sağa (LTR) dilleri varsaymamalıdır.
+- **MUST:** RTL diller için belge yönü, bileşen yönü ve satır içindeki karma metin yönü yönetilebilmelidir.
+- **SHOULD:** CSS'te `left/right` varsayımları yerine mantıksal yön özellikleri (`inline-start`, `inline-end`, `block-start`, `block-end`) tercih edilmelidir.
+- **MUST:** Arapça/İbranice metin içinde URL, kod, sayı ve LTR parçası bulunduğunda bidi izolasyonu ve doğru metin yönü ele alınmalıdır.
+- **MUST:** Yön değişikliği yalnızca metnin hizasını değiştirmek olarak görülmemeli; menü açılış yönü, ikon yerleşimi, panel sırası ve gezinme akışı da test edilmelidir.
+
+### 4.5. Tarih ve sayı biçimlendirme uygulaması
+
+Web arayüzünde yerel biçimlendirme için platformun standart internationalization API'leri (`Intl.DateTimeFormat`, `Intl.NumberFormat` vb.) veya bunlarla uyumlu bir katman kullanılmalıdır. Locale verisi için Unicode CLDR yaklaşımı referans alınmalıdır. Kendi tarih/sayı biçimlendirme motorumuzu yazmak varsayılan tercih olmamalıdır.
+
+---
+
+## 5. Erişilebilirlik ve klavye odaklı kullanım
+
+**Pilot önceliği erişilebilirliktir.** Pilotta açılan her işlev için temel klavye, odak ve yardımcı teknoloji davranışı aynı fazda tasarlanır ve kabulde sınanır. Yeni işlevler açıldıkça aynı kurallar uygulanır. Ürüne özel kısayollar ve sürükleme, ilgili kullanım ihtiyacı oluştuğunda aşamalı olarak açılır.
+
+### 5.1. Uyum hedefi
+
+- **Ürün hedefi:** WCAG 2.2 AA düzeyini temel erişilebilirlik kabul kriteri olarak benimsemek.
+- Bu hedef tek başına otomatik uygunluk veya sertifikasyon iddiası oluşturmaz. Uygunluk, tüm kapsam için test ve değerlendirmeyle doğrulanmalıdır.
+- Özel etkileşimli bileşenlerde W3C WAI-ARIA Authoring Practices Guide (APG) desenleri izlenmelidir.
+- Uygun olduğunda özel ARIA widget'ı yazmak yerine yerel HTML semantiği ve native form kontrolleri tercih edilmelidir.
+
+### 5.2. Zorunlu davranışlar
+
+- **MUST:** Tüm temel işlevler klavyeyle kullanılabilmelidir.
+- **MUST:** Klavye odağı görünür, tahmin edilebilir ve mantıklı sırada olmalıdır.
+- **MUST:** Kullanıcı klavye odağını bir bileşene girdikten sonra klavyeyle o bileşenden çıkabilmelidir; keyboard trap oluşmamalıdır.
+- **MUST:** Form alanlarının programatik olarak belirlenebilir etiketi bulunmalıdır.
+- **MUST:** Hatalar sadece renkle anlatılmamalı; metinsel açıklama ve ilgili alana bağlantı sağlanmalıdır.
+- **MUST:** Dinamik durum değişiklikleri (kaydediliyor, kaydedildi, hata, sorgu tamamlandı, ilerleme) yardımcı teknolojilere uygun şekilde duyurulmalıdır.
+- **MUST:** Renk tek başına bilgi taşıma yöntemi olmamalıdır.
+- **MUST:** Metin ve etkileşim öğeleri kontrast, yeniden boyutlandırma ve reflow ihtiyaçları gözetilerek tasarlanmalıdır.
+- **MUST:** Animasyon/hareket azaltma tercihi dikkate alınmalıdır; otomatik hareket kritik bilgiye erişimi engellememelidir.
+- **MUST:** Modal, popover, menü, sekme, ağaç görünümü ve grid gibi bileşik bileşenlerde odak yönetimi ve klavye davranışı tanımlanmalıdır.
+- **SHOULD:** Grafiklerin kritik bilgisi erişilebilir metinsel özet ve gerektiğinde tablo/veri alternatifiyle sunulmalıdır.
+- **SHOULD:** Uzun veri tabloları için ekran okuyucu başlık/kolon ilişkileri, satır ve hücre konumu ile klavye gezinme modeli test edilmelidir.
+
+### 5.3. Kısayol sistemi
+
+Ürüne özel kısayollar merkezi bir komut kaydında tanımlanır. Pilotun bağlantı ve rapor inceleme akışları görünür denetimler ve standart klavye davranışlarıyla tamamlanır. Ürün genelinde özel bir tuş ataması pilotun ön koşulu değildir.
+
+- Komutun adı, kapsamı, etkin olduğu ekran ve düzenleme durumu, varsayılan tuşu, platform karşılığı, yetki koşulu ve çakışma davranışı kayıtlı olmalıdır.
+- Windows/Linux ve macOS için `Ctrl` / `⌘ Command` eşlemesi ele alınmalıdır.
+- Açılan kısayollar ilgili görünür komutun yanında veya yardım alanında keşfedilebilir olmalıdır. Kısayol ve görünür komut aynı kapsam ve yetki denetimlerini kullanır.
+- Metin alanı, açık pencere ve aktif editör kendi klavye bağlamını korur. Uygulama eşlemeleri desteklenen tarayıcılar, Türkçe klavye, işletim sistemi ve yardımcı teknolojilerle çakışma açısından sınanır.
+- Sadece harf/karakter tuşuyla tetiklenen global kısayollar kullanılmamalı; kullanılırsa WCAG 2.1.4 seçeneklerinden biri (kapatma, yeniden eşleme veya yalnızca ilgili bileşen odaktayken etkin olma) sağlanmalıdır.
+- Kısayollar temel klavye erişiminin yerine geçmemelidir.
+
+**İlk düzenleme komutları.** İlgili düzenleme yüzeyi kullanıma açıldığında aşağıdaki eşlemeler aktif bağlamda sınanır. Görünür denetimler aynı işlemleri sunar.
+
+| Komut | Etkin bağlam ve sonuç |
+|---|---|
+| **Kaydet** · `Ctrl/Cmd + S` adayı | Aktif kişisel düzeni veya yetkili taslağı kaydeder. Bekleyen otomatik kayıt varsa kaydı başlatır. “Kaydedildi” durumu sunucu onayıyla gösterilir. Finansal düzeltmeyi rapora uygulama, önizleme ve yetkili onaya sahip ayrı bir komuttur. |
+| **Geri al** · `Ctrl/Cmd + Z` | Aktif düzenleyicide geri alınabilir son değişikliği geri alır. Metin alanı odaktaysa alanın doğal geri alma davranışı korunur. Finansal düzeltmeler ve geçmiş sürüm geri yükleme §6.2–6.3'teki ayrı akışları kullanır. |
+| **İleri al** | İlgili editörün geri alma kapsamındaki işlemi yeniden uygular. Varsayılan tuş eşlemesi desteklenen platform ve tarayıcıda doğrulanır. |
+
+**Sonraki faz adayları.** Komut paleti, `Ctrl/Cmd + K` eşlemesi, gelişmiş tablo kısayolları ve tam kısayol ayarları, sık kullanılan işlemler doğrulandığında değerlendirilir. Kişiselleştirme açıldığında izin verilen komutlar için yeniden atama, kapatma, varsayılana döndürme ve aynı bağlamdaki çakışmayı gösterme sunulur. Bu tercih kullanıcıya aittir. WCAG 2.1.4 kapsamındaki kontroller, ilgili tek karakter kısayolu açıldığı andan itibaren uygulanır. [VS Code Web kısayol sınırları](https://code.visualstudio.com/docs/remote/vscode-web#_keyboard-shortcuts) · [Eşleme ve çakışma örnekleri](https://code.visualstudio.com/docs/configure/keybindings)
+
+### 5.4. Erişilebilirlik doğrulaması
+
+Her yeni ortak bileşen ve kritik akış için aşağıdaki doğrulamalar yapılmalıdır:
+
+1. Klavye ile uçtan uca kullanım.
+2. Görünür focus ve focus sırası.
+3. Ekran okuyucu ile isim/rol/değer ve durum duyuruları.
+4. Kontrast, zoom/reflow ve hareket azaltma kontrolleri.
+5. Otomatik erişilebilirlik taraması.
+6. Özel etkileşimlerde WAI-ARIA APG desenine uygunluk incelemesi.
+
+Otomatik tarama manuel klavye ve ekran okuyucu testinin yerine geçmez.
+
+**Pilot kabul örnekleri**
+
+- Kullanıcı yalnız klavyeyle dil seçebilmeli, zorunlu işletme alanlarını tamamlayabilmeli ve **Şimdilik geç** ile bağlantısız Genel Bakış'a ulaşabilmelidir. Ekran okuyucu alanın zorunlu olup olmadığını, varsa hatayı ve veri durumunu açıklayabilmelidir.
+- İkas kurulumu, bağlantı hatasından toparlanma ve bağlantı sonucunu okuma klavyeyle tamamlanabilmelidir. İsteğe bağlı muhasebe bağlantısı gösteriliyorsa bağlama ve geçme eylemlerinin ikisi de erişilebilir olmalıdır.
+- Raporun tarih ve kanal filtreleri klavyeyle kullanılabilmelidir. Uygulanan filtre kapsamı ve yenilenen sonuç anlaşılabilir olmalıdır. Arka plan eşitlemesi odağı korur. Odaktaki öğe kaldırılırsa odak mantıklı bir sonraki denetime taşınır.
+- Maliyet düzenleme açılırsa klavyeyle taslak kaydetme, hata düzeltme, önizleme ve açık onayla rapora uygulama sınanır. Pencere kapandığında odak uygun denetime döner ve kaydedilmemiş taslak için tanımlanan çıkış davranışı çalışır.
+
+### 5.5. Sürükle-bırak ve alternatif denetimler
+
+Sürükleme, gerek duyulan yüzeyler için bir özelliktir. Açıldığında aynı sonuç tıklama veya dokunmayla sürüklemeden ve klavyeyle elde edilebilmelidir.
+
+- Dosya yüklemede **Dosya seç** denetimi aynı doğrulama ve önizleme yoluna gider.
+- Kart ve sütun sıralamada konuma uygun **Yukarı taşı**, **Aşağı taşı**, **Sola taşı** veya **Sağa taşı** eylemleri sunulur. Taşıma sonrası odak öğede kalır ve yeni konumu duyurulur.
+- Panel boyutu değiştirilebiliyorsa sürükleme tutamacına ek olarak boyut seçimi veya **Büyüt** ve **Küçült** denetimleri sunulur.
+
+[W3C sürükleme ölçütü ve tek işaretçi alternatifleri](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
+
+---
+

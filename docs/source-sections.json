@@ -1,0 +1,2639 @@
+[
+  {
+    "id": "SRC-001",
+    "section": 1,
+    "title": "Projenin temel amacı",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 3,
+    "line_end": 12,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-002",
+    "section": 2,
+    "title": "Satış kanalları ve entegrasyon altyapısı",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 13,
+    "line_end": 67,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-003",
+    "section": 3,
+    "title": "Merkezi veri modeli ve senkronizasyon",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 68,
+    "line_end": 108,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-004",
+    "section": 4,
+    "title": "Merkezi ürün yönetimi ve ürün eşleştirme",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 109,
+    "line_end": 129,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-005",
+    "section": 5,
+    "title": "Manuel işlem politikası",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 130,
+    "line_end": 154,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-006",
+    "section": 6,
+    "title": "Merkezi maliyet ve gider yönetimi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 155,
+    "line_end": 233,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-007",
+    "section": 7,
+    "title": "Zamansal veri yönetimi ve geçmiş hesaplamaların korunması",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 234,
+    "line_end": 251,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-008",
+    "section": 8,
+    "title": "Global vergi ve finansal hesaplama sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 252,
+    "line_end": 280,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-009",
+    "section": 9,
+    "title": "Çoklu para birimi desteği",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 281,
+    "line_end": 297,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-010",
+    "section": 10,
+    "title": "Kârlılık hesaplama motoru",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 298,
+    "line_end": 331,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-011",
+    "section": 11,
+    "title": "Ödeme sağlayıcısı ve finansal mutabakat entegrasyonları",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 332,
+    "line_end": 345,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-012",
+    "section": 12,
+    "title": "Reklam ve pazarlama entegrasyonları",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 346,
+    "line_end": 401,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-013",
+    "section": 13,
+    "title": "İndirim, kupon ve kampanya analizleri",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 402,
+    "line_end": 435,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-014",
+    "section": 14,
+    "title": "İade, iptal ve ters yönlü finansal işlemler",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 436,
+    "line_end": 456,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-015",
+    "section": 15,
+    "title": "Raporlama ve ticari zekâ sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 457,
+    "line_end": 518,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-016",
+    "section": 16,
+    "title": "Standart ve özgün metrik sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 519,
+    "line_end": 562,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-017",
+    "section": 17,
+    "title": "Müşteri analizi ve segmentasyon",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 563,
+    "line_end": 586,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-018",
+    "section": 18,
+    "title": "Birlikte satın alma ve ürün ilişkilendirme analizleri",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 587,
+    "line_end": 607,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-019",
+    "section": 19,
+    "title": "Gelişmiş filtreleme ve özel rapor oluşturucu",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 608,
+    "line_end": 642,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-020",
+    "section": 20,
+    "title": "Merkezi dashboard ve çoklu satış kanalı yönetimi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 643,
+    "line_end": 664,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-021",
+    "section": 21,
+    "title": "Veri doğruluğu, kaynak güvenilirliği ve denetlenebilirlik",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 665,
+    "line_end": 691,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-022",
+    "section": 22,
+    "title": "Global ürün altyapısı ve yerelleştirme",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 692,
+    "line_end": 708,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-023",
+    "section": 23,
+    "title": "Gelişmiş onboarding sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 709,
+    "line_end": 733,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-024",
+    "section": 24,
+    "title": "Akıllı bildirimler, anomaliler ve karar destek sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 734,
+    "line_end": 759,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-025",
+    "section": 25,
+    "title": "Kullanıcı deneyimi ve tasarım sistemi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 760,
+    "line_end": 773,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-026",
+    "section": 26,
+    "title": "Enterprise mimari ve mühendislik prensipleri",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 774,
+    "line_end": 808,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-027",
+    "section": 27,
+    "title": "Güvenlik, gizlilik ve organizasyon yönetimi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 809,
+    "line_end": 836,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-028",
+    "section": 28,
+    "title": "Performans ve operasyonel sürdürülebilirlik",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 837,
+    "line_end": 850,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-029",
+    "section": 29,
+    "title": "MVP ve geliştirme stratejisi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 851,
+    "line_end": 880,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-030",
+    "section": 30,
+    "title": "Projenin kapsam sınırları ve nihai hedefi",
+    "source": "sources/01-proje-vizyonu.md",
+    "line_start": 881,
+    "line_end": 906,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-031",
+    "section": 31,
+    "title": "Universal Payment Method Architecture",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 3,
+    "line_end": 40,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-032",
+    "section": 32,
+    "title": "Payment Method, Provider & Transaction Separation",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 41,
+    "line_end": 66,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-033",
+    "section": 33,
+    "title": "Payment Cost & Transaction Economics",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 67,
+    "line_end": 104,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-034",
+    "section": 34,
+    "title": "Cash on Delivery Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 105,
+    "line_end": 131,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-035",
+    "section": 35,
+    "title": "Bank Transfer & Direct Payment Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 132,
+    "line_end": 156,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-036",
+    "section": 36,
+    "title": "Payment Behavior Matrix",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 157,
+    "line_end": 192,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-037",
+    "section": 37,
+    "title": "Payment Intelligence & Behavioral Science Integration",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 193,
+    "line_end": 221,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-038",
+    "section": 38,
+    "title": "Payment Conversion & Checkout Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 222,
+    "line_end": 248,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-039",
+    "section": 39,
+    "title": "Payment & Macroeconomic Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 249,
+    "line_end": 268,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-040",
+    "section": 40,
+    "title": "Payment-Based Revenue, Expense & Profitability Filtering",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 269,
+    "line_end": 303,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-041",
+    "section": 41,
+    "title": "Payment Settlement & Cash Flow Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 304,
+    "line_end": 326,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-042",
+    "section": 42,
+    "title": "Payment Risk & Fraud Intelligence",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 327,
+    "line_end": 350,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-043",
+    "section": 43,
+    "title": "Proprietary Payment Indicators",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 351,
+    "line_end": 376,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-044",
+    "section": 44,
+    "title": "Global Payment Localization & Provider Ecosystem",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 377,
+    "line_end": 413,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-045",
+    "section": 45,
+    "title": "Payment Optimization & Scientific Experimentation",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 414,
+    "line_end": 434,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-046",
+    "section": 46,
+    "title": "Payment Security, Privacy & Isolation",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 435,
+    "line_end": 448,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-047",
+    "section": 47,
+    "title": "Transaction-Level Completeness & Independent Discovery",
+    "source": "sources/02-odeme-zekasi.md",
+    "line_start": 449,
+    "line_end": 466,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-048",
+    "section": 48,
+    "title": "Universal Loyalty Program Architecture",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 3,
+    "line_end": 38,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-049",
+    "section": 49,
+    "title": "Loyalty Program Lifecycle & Financial Modeling",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 39,
+    "line_end": 70,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-050",
+    "section": 50,
+    "title": "Reward Funding & Double-Counting Prevention",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 71,
+    "line_end": 93,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-051",
+    "section": 51,
+    "title": "Gift Card, Store Credit & Stored Value Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 94,
+    "line_end": 119,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-052",
+    "section": 52,
+    "title": "Loyalty Intelligence Matrix",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 120,
+    "line_end": 150,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-053",
+    "section": 53,
+    "title": "Loyalty Economics & Incremental Retention",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 151,
+    "line_end": 181,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-054",
+    "section": 54,
+    "title": "Universal Subscription & Recurring Commerce Architecture",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 182,
+    "line_end": 215,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-055",
+    "section": 55,
+    "title": "Subscription Lifecycle Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 216,
+    "line_end": 247,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-056",
+    "section": 56,
+    "title": "Subscription Financial Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 248,
+    "line_end": 287,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-057",
+    "section": 57,
+    "title": "Subscription Behavior Matrix",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 288,
+    "line_end": 316,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-058",
+    "section": 58,
+    "title": "Customer Lifecycle & Customer Equity Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 317,
+    "line_end": 359,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-059",
+    "section": 59,
+    "title": "Promotion, Incentive & Benefit Interaction Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 360,
+    "line_end": 386,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-060",
+    "section": 60,
+    "title": "Referral, Affiliate & Partnership Economics",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 387,
+    "line_end": 412,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-061",
+    "section": 61,
+    "title": "Behavioral & Neuroscientific Incentive Modeling",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 413,
+    "line_end": 444,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-062",
+    "section": 62,
+    "title": "Proprietary Loyalty & Subscription Indicators",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 445,
+    "line_end": 476,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-063",
+    "section": 63,
+    "title": "Unified Revenue, Expense & Incentive Filtering",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 477,
+    "line_end": 504,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-064",
+    "section": 64,
+    "title": "Adaptive Loyalty & Subscription Intelligence",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 505,
+    "line_end": 530,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-065",
+    "section": 65,
+    "title": "Loyalty & Subscription Provider Ecosystem",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 531,
+    "line_end": 561,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-066",
+    "section": 66,
+    "title": "Commercial Incentive Security & Financial Governance",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 562,
+    "line_end": 586,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-067",
+    "section": 67,
+    "title": "Comprehensive Commerce Lifecycle Discovery",
+    "source": "sources/03-sadakat-ve-abonelik.md",
+    "line_start": 587,
+    "line_end": 600,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-068",
+    "section": 68,
+    "title": "Global ticari organizasyon ve çok boyutlu işletme yönetimi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 3,
+    "line_end": 27,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-069",
+    "section": 69,
+    "title": "Global Market Management — Uluslararası pazar yönetimi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 28,
+    "line_end": 60,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-070",
+    "section": 70,
+    "title": "Coğrafi boyutların birbirinden ayrılması",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 61,
+    "line_end": 86,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-071",
+    "section": 71,
+    "title": "Global marka performansı ve ülkeler arası karşılaştırma",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 87,
+    "line_end": 134,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-072",
+    "section": 72,
+    "title": "Global ürün ve pazar etkileşim matrisi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 135,
+    "line_end": 167,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-073",
+    "section": 73,
+    "title": "Global ürün kimliği ve ülkeye özgü ürün yönetimi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 168,
+    "line_end": 190,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-074",
+    "section": 74,
+    "title": "Sınır ötesi ticaret ve uluslararası maliyet yönetimi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 191,
+    "line_end": 224,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-075",
+    "section": 75,
+    "title": "Global finansal konsolidasyon",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 225,
+    "line_end": 251,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-076",
+    "section": 76,
+    "title": "Global reklam, attribution ve bölgesel pazarlama zekâsı",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 252,
+    "line_end": 275,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-077",
+    "section": 77,
+    "title": "Global pazar zekâsı ve ülkeye özgü dış etkenler",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 276,
+    "line_end": 311,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-078",
+    "section": 78,
+    "title": "Pazarlar arası bilgi transferi ve ticari öğrenme",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 312,
+    "line_end": 333,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-079",
+    "section": 79,
+    "title": "Yeni pazarlara giriş ve uluslararası büyüme zekâsı",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 334,
+    "line_end": 368,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-080",
+    "section": 80,
+    "title": "Global fiyatlandırma ve ürün portföyü optimizasyonu",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 369,
+    "line_end": 393,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-081",
+    "section": 81,
+    "title": "Global stok, lojistik ve fulfillment zekâsı",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 394,
+    "line_end": 421,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-082",
+    "section": 82,
+    "title": "Global benchmark ve performans karşılaştırma sistemi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 422,
+    "line_end": 446,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-083",
+    "section": 83,
+    "title": "Global kontrol paneli ve çalışma alanları",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 447,
+    "line_end": 472,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-084",
+    "section": 84,
+    "title": "Global hedef, bütçe ve kaynak dağıtımı yönetimi",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 473,
+    "line_end": 493,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-085",
+    "section": 85,
+    "title": "Global Risk Intelligence",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 494,
+    "line_end": 522,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-086",
+    "section": 86,
+    "title": "Uluslararası veri, performans ve mimari gereksinimler",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 523,
+    "line_end": 553,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-087",
+    "section": 87,
+    "title": "Agent için uluslararası ticaret araştırma talimatları",
+    "source": "sources/04-uluslararasi-ticaret.md",
+    "line_start": 554,
+    "line_end": 587,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-088",
+    "section": 88,
+    "title": "Bilimsel ticari zekâ vizyonu",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 3,
+    "line_end": 16,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-089",
+    "section": 89,
+    "title": "Scientific Research & Development Framework",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 17,
+    "line_end": 70,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-090",
+    "section": 90,
+    "title": "Scientific Knowledge Base",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 71,
+    "line_end": 122,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-091",
+    "section": 91,
+    "title": "Akademik seviyede araştırma süreci",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 123,
+    "line_end": 156,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-092",
+    "section": 92,
+    "title": "Mathematical Knowledge Registry",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 157,
+    "line_end": 199,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-093",
+    "section": 93,
+    "title": "Scientific Computational Core",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 200,
+    "line_end": 235,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-094",
+    "section": 94,
+    "title": "Interconnected Multi-Matrix Intelligence Ecosystem",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 236,
+    "line_end": 293,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-095",
+    "section": 95,
+    "title": "Cross-Matrix Interaction Engine",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 294,
+    "line_end": 326,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-096",
+    "section": 96,
+    "title": "Unified Commercial State Model",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 327,
+    "line_end": 357,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-097",
+    "section": 97,
+    "title": "Quantitative Commerce Indicators",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 358,
+    "line_end": 369,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-098",
+    "section": 98,
+    "title": "Composite Intelligence & Index Construction",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 370,
+    "line_end": 396,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-099",
+    "section": 99,
+    "title": "Mikro ve makro seviyede kârlılık optimizasyonu",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 397,
+    "line_end": 426,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-100",
+    "section": 100,
+    "title": "Multi-Objective Commercial Optimization",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 427,
+    "line_end": 456,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-101",
+    "section": 101,
+    "title": "Advanced Marketing & Advertising Science",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 457,
+    "line_end": 496,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-102",
+    "section": 102,
+    "title": "Causal Intelligence & Counterfactual Modeling",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 497,
+    "line_end": 533,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-103",
+    "section": 103,
+    "title": "External Intelligence & Scientific Data Acquisition",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 534,
+    "line_end": 568,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-104",
+    "section": 104,
+    "title": "Crawling, Scraping & Document Intelligence",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 569,
+    "line_end": 600,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-105",
+    "section": 105,
+    "title": "Research-to-Production Pipeline",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 601,
+    "line_end": 632,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-106",
+    "section": 106,
+    "title": "Model Registry & Model Governance",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 633,
+    "line_end": 669,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-107",
+    "section": 107,
+    "title": "Backtesting & Scientific Validation",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 670,
+    "line_end": 698,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-108",
+    "section": 108,
+    "title": "Probabilistic Intelligence & Uncertainty Engineering",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 699,
+    "line_end": 725,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-109",
+    "section": 109,
+    "title": "Commercial Digital Twin",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 726,
+    "line_end": 754,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-110",
+    "section": 110,
+    "title": "Value of Information & Computational Economics",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 755,
+    "line_end": 777,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-111",
+    "section": 111,
+    "title": "Quantitative Decision Engine",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 778,
+    "line_end": 808,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-112",
+    "section": 112,
+    "title": "Kendi kendini geliştiren bilimsel geri besleme sistemi",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 809,
+    "line_end": 836,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-113",
+    "section": 113,
+    "title": "Commercial Intelligence Signal System",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 837,
+    "line_end": 864,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-114",
+    "section": 114,
+    "title": "Scientific Visualization & Advanced Analytics Workspace",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 865,
+    "line_end": 896,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-115",
+    "section": 115,
+    "title": "Scientific Computing Architecture & Workload Management",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 897,
+    "line_end": 946,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-116",
+    "section": 116,
+    "title": "Scientific Engineering Knowledge Base",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 947,
+    "line_end": 986,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-117",
+    "section": 117,
+    "title": "Independent Scientific Discovery & Open-Ended Research",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 987,
+    "line_end": 1014,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-118",
+    "section": 118,
+    "title": "Nihai bilimsel ekosistem hedefi",
+    "source": "sources/05-bilimsel-ticari-zeka.md",
+    "line_start": 1015,
+    "line_end": 1041,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-119",
+    "section": 119,
+    "title": "Global ve bölgesel olay zekâsı",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 3,
+    "line_end": 37,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-120",
+    "section": 120,
+    "title": "Consumer Spending Redistribution Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 38,
+    "line_end": 73,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-121",
+    "section": 121,
+    "title": "Attention, Hype & Trend Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 74,
+    "line_end": 112,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-122",
+    "section": 122,
+    "title": "Event Anticipation & Future Event Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 113,
+    "line_end": 139,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-123",
+    "section": 123,
+    "title": "Commercial Ripple Effect & Impact Propagation",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 140,
+    "line_end": 169,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-124",
+    "section": 124,
+    "title": "Complex Systems & Emergent Commercial Behavior",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 170,
+    "line_end": 201,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-125",
+    "section": 125,
+    "title": "Counterfactual Worlds & Parallel Scenario Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 202,
+    "line_end": 225,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-126",
+    "section": 126,
+    "title": "Commercial Paradox & Contradiction Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 226,
+    "line_end": 263,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-127",
+    "section": 127,
+    "title": "Global Event Ontology & Event Intelligence Matrix",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 264,
+    "line_end": 303,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-128",
+    "section": 128,
+    "title": "Business-Specific Relevance & Exposure Modeling",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 304,
+    "line_end": 337,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-129",
+    "section": 129,
+    "title": "Cross-Matrix Event Integration",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 338,
+    "line_end": 367,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-130",
+    "section": 130,
+    "title": "Scientific Event Impact Measurement",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 368,
+    "line_end": 408,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-131",
+    "section": 131,
+    "title": "Signal-to-Noise Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 409,
+    "line_end": 436,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-132",
+    "section": 132,
+    "title": "Intelligent Information Filtering & Insight Suppression",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 437,
+    "line_end": 461,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-133",
+    "section": 133,
+    "title": "External Data Federation & Acquisition Architecture",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 462,
+    "line_end": 502,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-134",
+    "section": 134,
+    "title": "External-to-Internal Knowledge Transformation",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 503,
+    "line_end": 532,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-135",
+    "section": 135,
+    "title": "Global Knowledge, Local Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 533,
+    "line_end": 550,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-136",
+    "section": 136,
+    "title": "Commercial Knowledge Graph & Dynamic Relationship Intelligence",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 551,
+    "line_end": 573,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-137",
+    "section": 137,
+    "title": "Adaptive Business Intelligence Models",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 574,
+    "line_end": 600,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-138",
+    "section": 138,
+    "title": "Shared Intelligence Infrastructure & Isolated Execution",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 601,
+    "line_end": 635,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-139",
+    "section": 139,
+    "title": "External Dependency Resilience & Data Sovereignty",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 636,
+    "line_end": 661,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-140",
+    "section": 140,
+    "title": "Scientific Commercial Intelligence Research Expansion",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 662,
+    "line_end": 695,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-141",
+    "section": 141,
+    "title": "Nihai global bilimsel ticari zekâ hedefi",
+    "source": "sources/06-global-olay-zekasi.md",
+    "line_start": 696,
+    "line_end": 723,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-142",
+    "section": 142,
+    "title": "Makroekonomik ve politik ekonomi zekâsı",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 3,
+    "line_end": 55,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-143",
+    "section": 143,
+    "title": "Political & Geopolitical Intelligence",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 56,
+    "line_end": 88,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-144",
+    "section": 144,
+    "title": "Capital Flow & Consumer Financial Allocation Intelligence",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 89,
+    "line_end": 133,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-145",
+    "section": 145,
+    "title": "Monetary Transmission & Economic Impact Propagation",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 134,
+    "line_end": 159,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-146",
+    "section": 146,
+    "title": "Nominal, Real & Purchasing Power Intelligence",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 160,
+    "line_end": 183,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-147",
+    "section": 147,
+    "title": "Macroeconomic & Capital Flow Matrices",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 184,
+    "line_end": 210,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-148",
+    "section": 148,
+    "title": "Economic Regime Detection",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 211,
+    "line_end": 236,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-149",
+    "section": 149,
+    "title": "Adaptive Intelligence Orchestration",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 237,
+    "line_end": 264,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-150",
+    "section": 150,
+    "title": "Dinamik işletme olgunluğu ve kapasite profili",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 265,
+    "line_end": 302,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-151",
+    "section": 151,
+    "title": "Dynamic Metric Eligibility Engine",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 303,
+    "line_end": 332,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-152",
+    "section": 152,
+    "title": "Intelligence Maturity Levels",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 333,
+    "line_end": 403,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-153",
+    "section": 153,
+    "title": "Dynamic Intelligence Activation & Deactivation",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 404,
+    "line_end": 429,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-154",
+    "section": 154,
+    "title": "Adaptive Mathematical Depth",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 430,
+    "line_end": 462,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-155",
+    "section": 155,
+    "title": "Economic Materiality & Micro-Profit Intelligence",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 463,
+    "line_end": 488,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-156",
+    "section": 156,
+    "title": "Adaptive External Data Acquisition",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 489,
+    "line_end": 515,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-157",
+    "section": 157,
+    "title": "Event-Triggered & Value-Driven Computation",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 516,
+    "line_end": 544,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-158",
+    "section": 158,
+    "title": "Intelligence Budget & Computational Governance",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 545,
+    "line_end": 571,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-159",
+    "section": 159,
+    "title": "Intelligence Capability Registry",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 572,
+    "line_end": 601,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-160",
+    "section": 160,
+    "title": "Progressive Intelligence & Self-Evolving Business Models",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 602,
+    "line_end": 628,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-161",
+    "section": 161,
+    "title": "Bilimsel uygunluk, ticari değer ve abonelik ayrımı",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 629,
+    "line_end": 649,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-162",
+    "section": 162,
+    "title": "Open-Ended Adaptive Scientific Research",
+    "source": "sources/07-makroekonomik-zeka.md",
+    "line_start": 650,
+    "line_end": 680,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-163",
+    "section": 163,
+    "title": "Enterprise kullanıcı deneyimi vizyonu",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 3,
+    "line_end": 14,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-164",
+    "section": 164,
+    "title": "Progressive Disclosure Architecture",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 15,
+    "line_end": 35,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-165",
+    "section": 165,
+    "title": "Contextual Information System",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 36,
+    "line_end": 73,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-166",
+    "section": 166,
+    "title": "Tooltip Design System",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 74,
+    "line_end": 102,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-167",
+    "section": 167,
+    "title": "Contextual Knowledge Drawer",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 103,
+    "line_end": 138,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-168",
+    "section": 168,
+    "title": "Explainable Metrics & Explainable Intelligence",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 139,
+    "line_end": 169,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-169",
+    "section": 169,
+    "title": "Interactive Formula & Calculation Explorer",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 170,
+    "line_end": 190,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-170",
+    "section": 170,
+    "title": "Scientific Model Explainability",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 191,
+    "line_end": 217,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-171",
+    "section": 171,
+    "title": "Adaptive Help & Knowledge Experience",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 218,
+    "line_end": 240,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-172",
+    "section": 172,
+    "title": "Explainable Intelligence Activation",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 241,
+    "line_end": 261,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-173",
+    "section": 173,
+    "title": "Context-Aware Insight Presentation",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 262,
+    "line_end": 283,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-174",
+    "section": 174,
+    "title": "Universal Knowledge & Help Infrastructure",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 284,
+    "line_end": 312,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-175",
+    "section": 175,
+    "title": "In-Product Knowledge Search",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 313,
+    "line_end": 333,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-176",
+    "section": 176,
+    "title": "Interactive Onboarding & Guided Learning",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 334,
+    "line_end": 357,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-177",
+    "section": 177,
+    "title": "Advanced Data Visualization Design System",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 358,
+    "line_end": 406,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-178",
+    "section": 178,
+    "title": "Context-Preserving Analytical Navigation",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 407,
+    "line_end": 414,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-179",
+    "section": 179,
+    "title": "Component Semantics & Visual Language",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 415,
+    "line_end": 436,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-180",
+    "section": 180,
+    "title": "Data Confidence & Status Design",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 437,
+    "line_end": 462,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-181",
+    "section": 181,
+    "title": "Contextual Error & Empty State Intelligence",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 463,
+    "line_end": 486,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-182",
+    "section": 182,
+    "title": "Contextual Help Performance",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 487,
+    "line_end": 498,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-183",
+    "section": 183,
+    "title": "Accessibility & Inclusive Interaction",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 499,
+    "line_end": 526,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-184",
+    "section": 184,
+    "title": "Globalized Knowledge & UX Localization",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 527,
+    "line_end": 552,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-185",
+    "section": 185,
+    "title": "UX Research, Design Validation & Continuous Improvement",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 553,
+    "line_end": 580,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-186",
+    "section": 186,
+    "title": "Open-Ended Design & Interaction Discovery",
+    "source": "sources/08-kullanici-deneyimi.md",
+    "line_start": 581,
+    "line_end": 604,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-187",
+    "section": 187,
+    "title": "Fikrî mülkiyet ve ticari sırların korunması",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 3,
+    "line_end": 12,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-188",
+    "section": 188,
+    "title": "Proprietary Scientific & Mathematical Core",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 13,
+    "line_end": 50,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-189",
+    "section": 189,
+    "title": "Server-Only Intelligence Architecture",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 51,
+    "line_end": 84,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-190",
+    "section": 190,
+    "title": "Public Presentation & Private Computation Separation",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 85,
+    "line_end": 118,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-191",
+    "section": 191,
+    "title": "Secure Intelligence Output Contracts",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 119,
+    "line_end": 145,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-192",
+    "section": 192,
+    "title": "Proprietary Intelligence & Explainability Boundaries",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 146,
+    "line_end": 183,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-193",
+    "section": 193,
+    "title": "Public Metrics vs. Proprietary Metrics",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 184,
+    "line_end": 205,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-194",
+    "section": 194,
+    "title": "Protected Scientific Knowledge Base",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 206,
+    "line_end": 226,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-195",
+    "section": 195,
+    "title": "Intellectual Property & Reverse Engineering Protection",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 227,
+    "line_end": 271,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-196",
+    "section": 196,
+    "title": "Secure Internal Research & Administration",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 272,
+    "line_end": 300,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-197",
+    "section": 197,
+    "title": "Private Computational Infrastructure & Isolation",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 301,
+    "line_end": 327,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-198",
+    "section": 198,
+    "title": "Secure AI & Agent Context Architecture",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 328,
+    "line_end": 347,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-199",
+    "section": 199,
+    "title": "Secure UI/UX Knowledge Experience",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 348,
+    "line_end": 367,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-200",
+    "section": 200,
+    "title": "Build, Deployment & Supply Chain Protection",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 368,
+    "line_end": 399,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-201",
+    "section": 201,
+    "title": "Security Verification & Intellectual Property Leakage Testing",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 400,
+    "line_end": 426,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-202",
+    "section": 202,
+    "title": "Open-Ended Proprietary Architecture Research",
+    "source": "sources/09-fikri-mulkiyet-korumasi.md",
+    "line_start": 427,
+    "line_end": 440,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-203",
+    "section": 203,
+    "title": "Analitik kullanıcı deneyimi vizyonu",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 3,
+    "line_end": 28,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-204",
+    "section": 204,
+    "title": "Intelligent Metric Selection & Prioritization",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 29,
+    "line_end": 55,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-205",
+    "section": 205,
+    "title": "Metric Hierarchy & Analytical Semantics",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 56,
+    "line_end": 74,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-206",
+    "section": 206,
+    "title": "Decision-Centric Analytics",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 75,
+    "line_end": 95,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-207",
+    "section": 207,
+    "title": "Adaptive Dashboard Architecture",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 96,
+    "line_end": 115,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-208",
+    "section": 208,
+    "title": "Role-Based Analytical Workspaces",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 116,
+    "line_end": 141,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-209",
+    "section": 209,
+    "title": "Information Density & Cognitive Load Management",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 142,
+    "line_end": 168,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-210",
+    "section": 210,
+    "title": "Intelligent Visualization Selection",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 169,
+    "line_end": 201,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-211",
+    "section": 211,
+    "title": "Scientific Visualization Integrity",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 202,
+    "line_end": 224,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-212",
+    "section": 212,
+    "title": "Multi-Matrix Analytical Experience",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 225,
+    "line_end": 245,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-213",
+    "section": 213,
+    "title": "Intelligent Analytical Drill-Down",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 246,
+    "line_end": 261,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-214",
+    "section": 214,
+    "title": "Unified Analytical Interaction System",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 262,
+    "line_end": 299,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-215",
+    "section": 215,
+    "title": "Intelligent Time & Comparison Architecture",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 300,
+    "line_end": 323,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-216",
+    "section": 216,
+    "title": "Insight Prioritization & Actionability",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 324,
+    "line_end": 347,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-217",
+    "section": 217,
+    "title": "Data Table & Analytical Grid Architecture",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 348,
+    "line_end": 375,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-218",
+    "section": 218,
+    "title": "Custom Analytics Governance & Safe Calculations",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 376,
+    "line_end": 385,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-219",
+    "section": 219,
+    "title": "Semantic Design System & Component Governance",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 386,
+    "line_end": 418,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-220",
+    "section": 220,
+    "title": "Frontend & Analytics Performance Architecture",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 419,
+    "line_end": 468,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-221",
+    "section": 221,
+    "title": "Analytical UX Quality Gates",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 469,
+    "line_end": 492,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-222",
+    "section": 222,
+    "title": "Continuous Analytics & UX Discovery",
+    "source": "sources/10-analitik-deneyim.md",
+    "line_start": 493,
+    "line_end": 524,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-223",
+    "section": 223,
+    "title": "Profesyonel ticari analiz terminali",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 3,
+    "line_end": 14,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-224",
+    "section": 224,
+    "title": "Universal Commercial Entity Analysis",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 15,
+    "line_end": 46,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-225",
+    "section": 225,
+    "title": "Advanced Charting & Visualization Engine",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 47,
+    "line_end": 80,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-226",
+    "section": 226,
+    "title": "Commercial Time Series Architecture",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 81,
+    "line_end": 118,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-227",
+    "section": 227,
+    "title": "Proprietary Commercial Indicator Ecosystem",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 119,
+    "line_end": 204,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-228",
+    "section": 228,
+    "title": "Indicator Composition & Cross-Indicator Intelligence",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 205,
+    "line_end": 224,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-229",
+    "section": 229,
+    "title": "Multi-Matrix Analytical Integration",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 225,
+    "line_end": 238,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-230",
+    "section": 230,
+    "title": "Advanced Commercial Screener",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 239,
+    "line_end": 263,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-231",
+    "section": 231,
+    "title": "Commercial Strategy Lab",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 264,
+    "line_end": 290,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-232",
+    "section": 232,
+    "title": "Historical Event Overlay & Commercial Timeline",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 291,
+    "line_end": 320,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-233",
+    "section": 233,
+    "title": "Commercial Alert & Signal Intelligence",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 321,
+    "line_end": 339,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-234",
+    "section": 234,
+    "title": "Multi-Perspective Intelligence",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 340,
+    "line_end": 374,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-235",
+    "section": 235,
+    "title": "Philosophy of Science & Epistemic Intelligence",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 375,
+    "line_end": 412,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-236",
+    "section": 236,
+    "title": "First-Principles Commercial Modeling",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 413,
+    "line_end": 426,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-237",
+    "section": 237,
+    "title": "Original Scientific Research & Theory Development",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 427,
+    "line_end": 449,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-238",
+    "section": 238,
+    "title": "Protected Indicator & Formula Execution",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 450,
+    "line_end": 463,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-239",
+    "section": 239,
+    "title": "Adaptive Indicator Availability",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 464,
+    "line_end": 487,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-240",
+    "section": 240,
+    "title": "Professional Analytical Workspace & UX",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 488,
+    "line_end": 517,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-241",
+    "section": 241,
+    "title": "High-Performance Analytical Execution",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 518,
+    "line_end": 546,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-242",
+    "section": 242,
+    "title": "Continuous Multidisciplinary Discovery",
+    "source": "sources/11-ticari-analiz-terminali.md",
+    "line_start": 547,
+    "line_end": 579,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-243",
+    "section": 243,
+    "title": "Holistic Enterprise Architecture",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 3,
+    "line_end": 34,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-244",
+    "section": 244,
+    "title": "Security Zones & Trust Boundaries",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 35,
+    "line_end": 74,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-245",
+    "section": 245,
+    "title": "Multi-Tenant Isolation & Data Sovereignty",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 75,
+    "line_end": 112,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-246",
+    "section": 246,
+    "title": "Shared vs. Isolated Resources",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 113,
+    "line_end": 150,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-247",
+    "section": 247,
+    "title": "Identity, Authentication & Authorization",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 151,
+    "line_end": 183,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-248",
+    "section": 248,
+    "title": "Enterprise Role & Permission Architecture",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 184,
+    "line_end": 231,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-249",
+    "section": 249,
+    "title": "Service Communication & Connection Governance",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 232,
+    "line_end": 261,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-250",
+    "section": 250,
+    "title": "Control Plane, Data Plane & Management Plane",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 262,
+    "line_end": 280,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-251",
+    "section": 251,
+    "title": "Server, Infrastructure & Deployment Architecture",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 281,
+    "line_end": 318,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-252",
+    "section": 252,
+    "title": "Security Governance & Verification",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 319,
+    "line_end": 356,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-253",
+    "section": 253,
+    "title": "Collaboration & Shared Workspaces",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 357,
+    "line_end": 392,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-254",
+    "section": 254,
+    "title": "Collaborative Decision Intelligence",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 393,
+    "line_end": 415,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-255",
+    "section": 255,
+    "title": "Interaction Design Research",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 416,
+    "line_end": 445,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-256",
+    "section": 256,
+    "title": "Consumer Neuroscience & Neuromarketing",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 446,
+    "line_end": 475,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-257",
+    "section": 257,
+    "title": "Cognitive & Behavioral Commercial Modeling",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 476,
+    "line_end": 511,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-258",
+    "section": 258,
+    "title": "Neuroscientific Research & Measurement Infrastructure",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 512,
+    "line_end": 540,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-259",
+    "section": 259,
+    "title": "Behavioral Signals vs. Actual Neural Measurements",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 541,
+    "line_end": 558,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-260",
+    "section": 260,
+    "title": "Creative & Brand Intelligence",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 559,
+    "line_end": 591,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-261",
+    "section": 261,
+    "title": "Neuro-Informed Conversion Intelligence",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 592,
+    "line_end": 619,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-262",
+    "section": 262,
+    "title": "Consumer Neuroscience Matrix Ecosystem",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 620,
+    "line_end": 644,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-263",
+    "section": 263,
+    "title": "Neuroeconomics & Consumer Decision Science",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 645,
+    "line_end": 667,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-264",
+    "section": 264,
+    "title": "Ethical Behavioral Intelligence",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 668,
+    "line_end": 691,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-265",
+    "section": 265,
+    "title": "Adaptive Neuroscientific Model Activation",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 692,
+    "line_end": 715,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-266",
+    "section": 266,
+    "title": "Protected Behavioral & Scientific Intellectual Property",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 716,
+    "line_end": 725,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-267",
+    "section": 267,
+    "title": "Enterprise Architecture & Scientific Documentation Deliverables",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 726,
+    "line_end": 762,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-268",
+    "section": 268,
+    "title": "Open-Ended Enterprise & Scientific Discovery",
+    "source": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "line_start": 763,
+    "line_end": 772,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-269",
+    "section": 269,
+    "title": "Holistic Ecosystem Integration",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 3,
+    "line_end": 31,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-270",
+    "section": 270,
+    "title": "Measurement Science & Commercial Metrology",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 32,
+    "line_end": 62,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-271",
+    "section": 271,
+    "title": "Mathematical & Semantic Metric Integrity",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 63,
+    "line_end": 93,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-272",
+    "section": 272,
+    "title": "Temporal Intelligence & Historical Truth",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 94,
+    "line_end": 120,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-273",
+    "section": 273,
+    "title": "Cross-Matrix Uncertainty Propagation",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 121,
+    "line_end": 144,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-274",
+    "section": 274,
+    "title": "Scientific Evidence & Epistemic Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 145,
+    "line_end": 172,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-275",
+    "section": 275,
+    "title": "Enterprise Security & Intelligence Access Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 173,
+    "line_end": 207,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-276",
+    "section": 276,
+    "title": "Privacy-Preserving Scientific Intelligence",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 208,
+    "line_end": 235,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-277",
+    "section": 277,
+    "title": "Collective & Organizational Intelligence",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 236,
+    "line_end": 262,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-278",
+    "section": 278,
+    "title": "Consumer Neuroscience & Behavioral Metric Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 263,
+    "line_end": 305,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-279",
+    "section": 279,
+    "title": "Cross-Disciplinary Matrix Fusion",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 306,
+    "line_end": 328,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-280",
+    "section": 280,
+    "title": "Scientific Integrity & Reproducibility",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 329,
+    "line_end": 358,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-281",
+    "section": 281,
+    "title": "Decision Lifecycle & Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 359,
+    "line_end": 389,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-282",
+    "section": 282,
+    "title": "Experiment Interference & Ecosystem Effects",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 390,
+    "line_end": 417,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-283",
+    "section": 283,
+    "title": "Adversarial Data & Commercial Signal Integrity",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 418,
+    "line_end": 446,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-284",
+    "section": 284,
+    "title": "Commercial Resilience & Extreme Scenario Intelligence",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 447,
+    "line_end": 473,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-285",
+    "section": 285,
+    "title": "Enterprise Financial & Accounting Integrity",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 474,
+    "line_end": 503,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-286",
+    "section": 286,
+    "title": "Business Model Diversity & Sector Intelligence",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 504,
+    "line_end": 533,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-287",
+    "section": 287,
+    "title": "Qualitative Intelligence & Voice of Customer",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 534,
+    "line_end": 558,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-288",
+    "section": 288,
+    "title": "Own Platform Economics & FinOps",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 559,
+    "line_end": 595,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-289",
+    "section": 289,
+    "title": "Reliability, Recovery & Degraded Operation",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 596,
+    "line_end": 628,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-290",
+    "section": 290,
+    "title": "Data Portability & Dependency Exit Strategies",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 629,
+    "line_end": 649,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-291",
+    "section": 291,
+    "title": "Controlled Platform Extensibility & Ecosystem Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 650,
+    "line_end": 676,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-292",
+    "section": 292,
+    "title": "Scientific and Engineering Quality Gates",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 677,
+    "line_end": 705,
+    "status": "source_candidate"
+  },
+  {
+    "id": "SRC-293",
+    "section": 293,
+    "title": "Product Value & Complexity Governance",
+    "source": "sources/13-ekosistem-yonetisimi.md",
+    "line_start": 706,
+    "line_end": 732,
+    "status": "source_candidate"
+  }
+]

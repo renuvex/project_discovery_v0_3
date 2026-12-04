@@ -1,0 +1,86 @@
+[
+  {
+    "path": "sources/01-proje-vizyonu.md",
+    "sha256": "db0676efcb7817b3a29209612f6c702e7077ee35005cdeef11cf7903e96d6e5a",
+    "lines": 906,
+    "numbered_sections": 30
+  },
+  {
+    "path": "sources/02-odeme-zekasi.md",
+    "sha256": "60a898f1b0dccb77e601d64e380a03605896d601756b9276ba33e22a4d527116",
+    "lines": 466,
+    "numbered_sections": 17
+  },
+  {
+    "path": "sources/03-sadakat-ve-abonelik.md",
+    "sha256": "14d9ed31fef3dcdff798e86eb683befbd81afbd101f55e941c880db754c102e6",
+    "lines": 600,
+    "numbered_sections": 20
+  },
+  {
+    "path": "sources/04-uluslararasi-ticaret.md",
+    "sha256": "ac62c991ba83c399134a5948a59d21fdfe47f5bac0860e701a3b3caeff609d31",
+    "lines": 587,
+    "numbered_sections": 20
+  },
+  {
+    "path": "sources/05-bilimsel-ticari-zeka.md",
+    "sha256": "451a0bb49a754d904255fec87b745c78429bab10ac9499a5ca3545c29d398014",
+    "lines": 1041,
+    "numbered_sections": 31
+  },
+  {
+    "path": "sources/06-global-olay-zekasi.md",
+    "sha256": "a1cbcebab5f4f2c42d1a6d9a8c79cdef101332ccdd87878e72efa6371d5aac41",
+    "lines": 723,
+    "numbered_sections": 23
+  },
+  {
+    "path": "sources/07-makroekonomik-zeka.md",
+    "sha256": "68308492bb13a1589e838207276d46c356424d90e4d3740e1fd01df0c9923f47",
+    "lines": 680,
+    "numbered_sections": 21
+  },
+  {
+    "path": "sources/08-kullanici-deneyimi.md",
+    "sha256": "599931e27d805728681ee33ae59646ce58a9dd7d9999d37126f84eb163bfec96",
+    "lines": 604,
+    "numbered_sections": 24
+  },
+  {
+    "path": "sources/09-fikri-mulkiyet-korumasi.md",
+    "sha256": "ddd1b2223e6ea538536f15e8b676d61cab5f1b48944d005eb1f2f1c8c58f85ab",
+    "lines": 440,
+    "numbered_sections": 16
+  },
+  {
+    "path": "sources/10-analitik-deneyim.md",
+    "sha256": "888b15f23915335ea54db333da0d61193bad99804bc766d0f2673c9fa2bfad31",
+    "lines": 524,
+    "numbered_sections": 20
+  },
+  {
+    "path": "sources/11-ticari-analiz-terminali.md",
+    "sha256": "8231ffa4747193cf55f3799e80e20fc2b5685cf3f127a9397c53d77eb977b3e9",
+    "lines": 579,
+    "numbered_sections": 20
+  },
+  {
+    "path": "sources/12-enterprise-guvenlik-ve-davranis.md",
+    "sha256": "40a3ca9f5ad3b6826cd49eafba54da2e988e7296ebdfa28de90a532c5f466313",
+    "lines": 772,
+    "numbered_sections": 26
+  },
+  {
+    "path": "sources/13-ekosistem-yonetisimi.md",
+    "sha256": "b80fcd9aec8d3ec82bf17cf3b12ab46f2af7982f36456eb0f8498a215d8bcadf",
+    "lines": 732,
+    "numbered_sections": 25
+  },
+  {
+    "path": "sources/14-nihai-kesif-talimati.md",
+    "sha256": "44ea1612f8e8ea02f816ae055cf34c4e67ebe56f770de3ff9c1fab1618662a90",
+    "lines": 188,
+    "numbered_sections": 0
+  }
+]
