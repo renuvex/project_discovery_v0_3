@@ -61,4 +61,4 @@ async function main() {
   console.log(`Ürün: ${products} | varyant: ${variants} | yeni fiyat gözlemi: ${inserted}`);
   await db.end();
 }
-main().catch((e) => { console.error(`HATA: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
+main().catch((e) => { console.error(`HATA: ${e instanceof Error ? (e.message || (e as any).code || e.name) : String(e)}`); process.exit(1); });

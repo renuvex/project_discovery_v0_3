@@ -35,7 +35,11 @@ async function main() {
       unique (tenant_id, provider, store_id, source_transaction_id, status, amount)
     );`);
   const storeId: string = (await gql(`{ getMerchant { id } }`)).data?.getMerchant?.id;
-  const { rows } = await db.query(`
+  // Komut satırında sipariş numarası verilirse yalnız o siparişler işlenir (ör. 5640 6483).
+  const wanted = process.argv.slice(2).map((s) => s.replace(/^#/, ""));
+  const { rows } = wanted.length
+    ? await db.query(`select distinct source_order_id from order_version where order_number = any($1)`, [wanted])
+    : await db.query(`
     with latest as (select distinct on (source_order_id) * from order_version order by source_order_id, source_updated_at desc),
     special as (select source_order_id from latest
                 where net_total_final_price <> total_final_price or status <> 'CREATED' or payment_status <> 'PAID'),
@@ -72,4 +76,4 @@ async function main() {
   console.log(`Sipariş: ${orders} | işlem: ${txs} | yeni işlem kaydı: ${inserted} | süre: ${((Date.now() - started) / 1000).toFixed(1)} sn`);
   await db.end();
 }
-main().catch((e) => { console.error(`HATA: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
+main().catch((e) => { console.error(`HATA: ${e instanceof Error ? (e.message || (e as any).code || e.name) : String(e)}`); process.exit(1); });
