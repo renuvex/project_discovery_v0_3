@@ -19,6 +19,7 @@ const ORDER_QUERY = `query($page:Int!, $limit:Int!) {
       currencyCode currencySymbol totalPrice totalFinalPrice netTotalFinalPrice itemCount couponCode
       salesChannelId salesChannel { id name type }
       currencyRates { code originalRate rate }
+      paymentMethods { type paymentGatewayName paymentGatewayCode price isAlternativeGateway }
       orderLineItems { id status quantity price unitPrice finalPrice finalUnitPrice discountPrice taxValue currencyCode deleted originalOrderLineItemId variant { id productId sku name } }
       orderAdjustments { name type amount amountType campaignId campaignType couponId order }
       shippingLines { title price finalPrice taxValue isRefunded paymentMethod cargoCompanyId }

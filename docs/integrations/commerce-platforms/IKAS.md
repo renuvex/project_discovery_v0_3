@@ -157,6 +157,8 @@ Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerd
 
 **Taksit sayısı:** Başarılı satış işleminde `paymentMethodDetail.installment.installmentCount` ile görülebiliyor. Okunan 494 başarılı satışta: 1 taksit 440, 2 taksit 28, 3 taksit 16, 4 taksit 3, 6 taksit 2; 5, 8, 10 ve 12 taksit birer işlem; 1 işlemde taksit bilgisi yok. Bu dağılım iadeli siparişler ağırlıklı bir örnekten geliyor; bütün mağaza için tüm siparişlerin tahsilatı okunmalı.
 
+**Ödeme yöntemi:** Siparişte `paymentMethods { type, paymentGatewayName, paymentGatewayCode, price, isAlternativeGateway }` olarak geliyor; `type` değerleri şemada `CREDIT_CARD`, `MONEY_ORDER` (havale/EFT), `CASH_ON_DELIVERY` (kapıda nakit), `CREDIT_CARD_ON_DELIVERY` (kapıda kart), `BANK_REDIRECT`, `WALLET`, `GIFT_CARD`, `PAY_LATER`, `CASH`, `BUY_ONLINE_PAY_AT_STORE` ve diğerleri. Bu mağazanın 5.516 siparişinin her birinde tek ödeme yöntemi var: 5.500 kredi kartı (PayTR) ve 16 havale/EFT. Kapıda ödeme siparişi bu mağazada yok; o yöntemlerin gerçek veriyle davranışı sınanmadı. Havale siparişlerinden 11'inin ödeme altyapısı adı "TEST"/"test" ve yalnız 1 havale siparişi ödenmiş görünüyor: **mağazada test siparişleri var.** Test siparişlerinin metriklerden nasıl ayrılacağı (işaret, kural veya kullanıcı seçimi) ürün kararı olarak açık.
+
 Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
 
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
