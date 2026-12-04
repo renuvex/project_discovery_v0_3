@@ -163,6 +163,15 @@ Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerd
 
 **Artımlı aktarım için şema (canlı introspection, 4 Aralık 2026):** `listOrder` argümanları arasında `updatedAt` ve `orderedAt` için `DateFilterInput` (`eq, gt, gte, lt, lte, ne, in, nin`, Timestamp) var; `pagination` yalnız `page` ve `limit` alır, imleç (cursor) yok; `sort` serbest metindir ve ikincil sıralama anahtarı sözdizimi belgelenmemiş/doğrulanmamıştır. Sonuç: artımlı aktarım `updatedAt` penceresiyle (alt sınır = önceki filigran − örtüşme, sabit üst sınır) ve pencere başına `count` mutabakatıyla tasarlanır; pencere içinde güncellenen sipariş pencereden çıkıp sayfaları kaydırabileceği için sayı tutmazsa pencere yeniden okunur. Tasarım sahte sunucuyla test edilecek; henüz uygulanmadı.
 
+<a id="kampanya-gozlem-2026-12-04"></a>
+**Kampanya, kupon ve indirim (canlı, 4 Aralık 2026; yalnız sayı):**
+
+- *Siparişteki indirim kaydı (`orderAdjustments`):* 5.518 siparişin 622'sinde var; her kayıt ad, tür, tutar, `campaignId`/`campaignType`/`couponId` taşır ve sipariş anındaki hâliyle saklanır. Dağılım: vade farkı artışı (`INCREMENT`) 568 kayıt / 126.278,03 TL; ücretsiz kargo indirimi 40 / 5.040,00 TL; yüzde indirim (`RATIO`) 22 / 7.042,80 TL; sabit tutar 1 / 150,00 TL. Siparişlerde 3 farklı kampanya ve 1 kupon kimliği geçiyor; 1 siparişte kupon kodu var. Bu alanlar ham yanıtta tutuluyor, henüz ayrı normalize tabloya alınmadı.
+- *Kampanya tanımları:* `read_campaigns` izni var ve erişim çalışıyor. `listCampaign` bugün **yalnız 1** kampanya (yüzde indirim) döndürüyor, `listCoupon` 0 kupon; oysa siparişlerde 3 kampanya ve 1 kupon kimliği geçiyor. Sonuç: biten veya silinen kampanya ve kuponların tanımı API'den sonradan alınamayabilir (filtre veya silinmiş kayıt davranışı belgede doğrulanmadı). Tarihsel kampanya analizi için tanımlar bağlantı anından itibaren **sürümlü olarak saklanmalı**; geçmiş kampanyalar için tek kaynak siparişteki indirim kaydıdır.
+- *Kampanya tanımının içeriği (şema):* `Campaign` tipinde tarih aralığı, hangi ürün/fiyata uygulandığı (`applicablePrice`, `applyCampaignToProductPrice`, `includeDiscountedProducts`), müşteri grubu/segmenti, kullanım sayısı ve limiti, birleştirilebilirlik, kademeli indirim, X al Y kazan ve ücretsiz kargo alanları var. Kampanyaya hangi ürünlerin dahil olduğu bu alanlardan okunacak; alanların gerçek anlamı canlı örnekle doğrulanmadı.
+- *Üst/çapraz satış teklifleri:* `listCampaignOffer` 2 çapraz satış teklifi döndürüyor. Siparişte teklifin uygulandığı alan (`campaignOffers`) sipariş sorgusuna henüz eklenmedi.
+- *Kalem indirimi:* sipariş kalemlerinde `discountPrice` dolu, ama alanın "indirim tutarı" mı yoksa "indirimli birim fiyat" mı olduğu doğrulanmadı; doğrulanmadan indirim metriği hesaplanmaz.
+
 <a id="tam-tahsilat-2026-12-04"></a>
 **Bütün siparişlerin tahsilatı (4 Aralık 2026, 5.516 sipariş, yalnız sayı ve toplam):**
 
@@ -175,7 +184,7 @@ Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerd
 - *Kart markası ve tipi:* Mastercard kredi 2.111, Visa kredi 1.616, Mastercard banka kartı 699, Troy kredi 397, Visa banka kartı 319, Troy banka kartı 256, ön ödemeli 4, American Express 1; 98 işlemde marka boş.
 - *Banka adı:* 63 farklı yazım (aynı banka hem "Garanti Bankası" hem "T.GARANTİ BANKASI A.Ş." gibi); başarılı satışların %21,5'inde boş. Boşlukların 760'ı 2024, 419'u 2025, 2'si 2026 işlemlerinde: alan sonradan dolmaya başlamış görünüyor (çıkarım; ikas belgesiyle doğrulanmadı). Banka analizi için bir eşleme sözlüğü gerekir; boş banka "bilinmiyor" sayılır, hiçbir bankaya dağıtılmaz.
 
-Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), PayTR komisyon ve hakediş dökümüyle karşılaştırma, `OVER_PAID` siparişin panel kontrolü.
+Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), PayTR komisyon ve hakediş dökümüyle karşılaştırma, `OVER_PAID` siparişin panel kontrolü; kampanya tanımlarının sürümlü saklanması, siparişte `campaignOffers` alanının alınması, kalem `discountPrice` anlamının panelle doğrulanması ve indirim kayıtlarının normalize tabloya alınması ([kampanya gözlemi](#kampanya-gozlem-2026-12-04)).
 
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
 
