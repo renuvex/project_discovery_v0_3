@@ -10,7 +10,8 @@ Kapsam ve geçme koşulları: [Mimari deneme](../../docs/ARCHITECTURE-HYPOTHESES
 |---|---|
 | Klasör iskeleti, ortam şablonu, ajan kuralları | Hazır (4 Aralık 2026) |
 | Sahte ikas sunucusu | Başlamadı |
-| Veri çekme işçisi (sahte ve gerçek mağaza) | Başlamadı |
+| Veri çekme işçisi — gerçek mağaza, siparişler | İlk sürüm çalıştı (4 Aralık 2026): 5.513 sipariş, ham + sürümlü kayıt, tekrar çalıştırmada kopya yok. Bulgular: [ikas canlı gözlem](../../docs/integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04). Tahsilat ve ürün henüz yok. |
+| Veri çekme işçisi — sahte sunucuyla hata ve yük senaryoları | Başlamadı |
 | Finans hesabı ve referans örnekler | Başlamadı |
 | API ve izolasyon testleri | Başlamadı |
 | Python işçisi | Başlamadı |
