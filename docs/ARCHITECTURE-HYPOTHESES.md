@@ -90,7 +90,7 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | Backend dili | TypeScript (Node.js); Python bilimsel hesap; Go/Rust tetikle | Faz 0 | D-008 |
 | Oturumlu uygulama arayüzü | React + TypeScript; yoğun etkileşimli çalışma alanı için Vite tabanlı tek sayfa uygulama | Faz 0 | D-008 |
 | İşlemsel veritabanı | PostgreSQL | Faz 0 | D-008 |
-| İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında; iş durumu bizim tablomuz, teslim katmanı için pg-boss ve pgmq mimari denemede karşılaştırılır ([ADR önerisi](#adr-is-kuyrugu)) | Faz 0 | D-008, D-021 |
+| İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında; iş durumu bizim tablomuz, teslim katmanı için pg-boss ve pgmq mimari denemede karşılaştırılır ([ADR](#adr-is-kuyrugu)) | Faz 0 — yön onaylı; kütüphane mimari denemede | D-028, D-021 |
 | Kimlik ve oturum | İki yol: uygulama içi kütüphane veya kimlik sağlayıcı (kendi barındırılan: Keycloak, Zitadel; yönetilen: Auth0, Clerk vb.). Ölçütler: MFA ve passkey, kurumsal SSO/SAML ve SCIM ([SRC-247](sources/12-enterprise-guvenlik-ve-davranis.md)), D-020 çok şirketli üyelik, veri yerleşimi, maliyet ve bağımlılık riski | Faz 0; pilotta iç giriş gerektiği için | D-022, D-006 |
 | İşlem e-postası | Şifre sıfırlama, davet, e-posta doğrulama ve bildirimler için gönderim servisi; SPF/DKIM/DMARC | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-022 |
 | Sır ve anahtar yönetimi | Zarf şifreleme; yerelde yerel anahtar, sunucuda yönetilen anahtar servisi | Faz 0 (yerel); sunucuya geçişte (yönetilen, D-023) | D-007 |
@@ -103,7 +103,9 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | Yardım merkezi ve durum sayfası | Barındırılan veya statik | Açılış hazırlığı | D-022 |
 
 <a id="adr-is-kuyrugu"></a>
-**İş kuyruğu ve iş yaşam döngüsü (ADR önerisi, 4 Aralık 2026; kullanıcı onayı bekliyor)**
+**İş kuyruğu ve iş yaşam döngüsü (ADR; 4 Aralık 2026'da kullanıcı onayladı: [D-028](DECISION-REGISTER.md#onaylı-kararlar))**
+
+*Onaylanan:* yön ve iş sözleşmesi. *Açık:* teslim katmanı kütüphanesi (aşağıdaki ölçütlerle mimari denemede seçilir).
 
 *Bağlam.* Veri çekme, yeniden hesaplama, dışa aktarım ve bilimsel işler uzun sürer, kesilebilir ve tekrar edilebilir. [D-021](DECISION-REGISTER.md#onaylı-kararlar) gereği karar hedef duruma (çok bölge, çok mağaza, çok entegrasyon) göre verilir. Dış denetim listesi iş yaşam döngüsü, kalıcı sahiplik, checkpoint ve kiracı adaletini ürün öncesi işler arasında sayar.
 
@@ -115,7 +117,7 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | Uzun, çok adımlı süreç | Günler süren, zamanlayıcılı, adım adım ilerleyen bilimsel iş | Önce aynı yapı; ölçülen ihtiyaçla iş akışı motoru (ör. Temporal) |
 | Yüksek hacimli olay akışı | Reklam, site davranışı, tıklama olayları | İş kuyruğundan geçmez; ayrı alım hattı ve analitik depo (ölçümle, ClickHouse benzeri) |
 
-*Önerilen karar.*
+*Karar.*
 1. **İş durumu bizim sözleşmemizdir, kütüphanenin değil.** Bir `job` kaydı: tenant, bölge, sağlayıcı/mağaza, iş türü, tekrar önleme anahtarı, durum (bekliyor, çalışıyor, tekrar denenecek, durduruldu, iptal, kısmen tamamlandı, tamamlandı, kalıcı hata, karantina), deneme sayısı ve bütçesi, sahiplik süresi (lease) ve son yaşam sinyali, ilerleme ve checkpoint, hata kodu, sürüm bilgileri. Checkpoint, verinin yazıldığı işlemle birlikte ilerler (mimari denemede uygulandı: [README](../experiments/arch-spike/README.md#testler)). Bu kayıt ürün durumudur; kullanıcıya gösterilen ilerleme buradan okunur.
 2. **İş oluşturma veriyle aynı işlemde yapılır.** Sipariş yazıldı ve hesaplama işi oluştu birlikte kalıcı olur veya hiçbiri olmaz; ayrı bir kuyruk sisteminde bunun için ek bir aktarım katmanı (outbox) gerekirdi.
 3. **Teslim katmanı (işi bir işçiye verme, bekleme, tekrar zamanlama) değiştirilebilir bir modülün arkasındadır.** Kod yalnız iş sözleşmesini görür; motor değişirse bu modül değişir, ürün değişmez.

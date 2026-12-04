@@ -9,7 +9,7 @@ Faz, Faz 0 işleri ve faz geçişi listesi: [Current_Status → Mevcut faz](01_P
 ## Bilinmesi gereken sınırlar
 
 - Yeni görev önce [AGENTS.md](../../AGENTS.md) ve [merkez indeks](../INDEX.md) üzerinden yönlendirilir; bütün uzun belgeler her oturumda yeniden okunmaz.
-- [D-008/013/014/016/017/018/019/020/021/023/024/025/026/027](../DECISION-REGISTER.md) onaylı kapsam/entegrasyon/pilot kararlarıdır. D-002'nin ilk satış altyapısı kısmı ikas olarak belirlendi; diğer sağlayıcılar ve D-001–012/015'in geri kalanı açıktır. Araştırma belgelerindeki adaylar teslimat onayı değildir.
+- [D-008/013/014/016/017/018/019/020/021/023/024/025/026/027/028](../DECISION-REGISTER.md) onaylı kapsam/entegrasyon/pilot kararlarıdır. D-002'nin ilk satış altyapısı kısmı ikas olarak belirlendi; diğer sağlayıcılar ve D-001–012/015'in geri kalanı açıktır. Araştırma belgelerindeki adaylar teslimat onayı değildir.
 - Bir yetenek üzerinde çalışmadan önce [ortak yetenek haritasından](../CAPABILITY-MAP.md) ilgili OY grubunu ve katmanını bul; pilot görevlerinde Y/U katmanı belgelerini açma.
 - [sources/](../sources) içindeki 14 kopya sabittir. Dışarıdaki `rapor.md` ve `rapor-parcalari` kaynak indeksine eklenmez.
 - [Entegrasyon kaydında](../INDEX.md#api-entegrasyon-kaydi) ilk satış sağlayıcısı ikas'tır. [İkas sözleşmesi](../integrations/commerce-platforms/IKAS.md) resmî v2 şemayı ve sınırlı başka proje gözlemini ayırır; bu ürün için canlı veri akışı veya finansal kabul varsayılmaz. OAuth kurulum yalnız ürün sahibi ayrıca isterse ele alınır.
