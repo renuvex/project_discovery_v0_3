@@ -1,7 +1,7 @@
 ---
 id: PILOT-SLICE
-status: inceleme taslağı
-date: 2026-12-03
+status: Faz 1 onaylı (2026-12-05); Faz 2–4 doldurulacak
+date: 2026-12-05
 ---
 # Pilot dilimi — kapsam ve kabul kriterleri
 
@@ -9,7 +9,7 @@ date: 2026-12-03
 
 **Ne işe yarar:** Uygulama sırasında "bu faz bitti mi?" sorusunun tek cevap yeridir. Kapsamı, kapsam dışını ve ölçülebilir kabul kriterlerini fazlara göre toplar. Ayrıntılı alan kuralları kendi belgelerinde kalır; burada yalnız bağlantı verilir.
 
-**Durum:** Faz 1 bölümü yazıldı; kabul kriterleri **öneridir, kullanıcı onayı bekliyor**. Faz 2–4 bölümleri, ihtiyaç duydukları girdiler geldikçe doldurulur. Hiçbir kriter henüz çalıştırılmadı.
+**Durum:** Faz 1 kapsamı, 16 kabul kriteri ve paralel iz planı **5 Aralık 2026'da kullanıcı tarafından onaylandı**. Faz 2–4 bölümleri, ihtiyaç duydukları girdiler geldikçe doldurulur. Hiçbir kriter henüz ürün koduyla çalıştırılmadı ([ön kanıt](#on-kanit)).
 
 ## 1. Pilotun tanımı
 
@@ -22,7 +22,7 @@ date: 2026-12-03
 
 | Faz | Amaç | Çıktı | Durum |
 |---|---|---|---|
-| **1** | ikas'tan salt okunur veri; ham ve normalize kayıt | Doğrulanmış veri tabanı ve veri sağlığı raporu | Kriterler yazıldı (§3), onay bekliyor |
+| **1** | ikas'tan salt okunur veri; ham ve normalize kayıt | Doğrulanmış veri tabanı ve veri sağlığı raporu | Kapsam ve kriterler onaylı (5 Aralık 2026); uygulanmadı |
 | **2** | Maliyet, iade, kargo, ödeme kesintisi ve mutabakat | Finansal hesap motoru ve referans örneklerle geçen testler | Girdi bekliyor (§4) |
 | **3** | Denetlenebilir kârlılık paneli | Panel ekranları ve sayıdan kaynak kayda iniş | Arayüz yönü bekliyor (§4) |
 | **4** | Panel, veri akışı ve UI/UX'in gerçek veriyle canlı ayarı | Ayarlanmış panel ve ölçüm sonuçları | Faz 3'e bağlı (§4) |
@@ -30,7 +30,7 @@ date: 2026-12-03
 Fazlar sırayla kapanır; bir fazın kabul kriterleri geçmeden sonraki fazın sonucu "doğrulanmış" sayılmaz. Çoklu entegrasyon, çok mağaza ve kullanıcıya açılış ayrı kararla gelir.
 
 <a id="paralel-izler"></a>
-### 2.1. Paralel izler (öneri, onay bekliyor)
+### 2.1. Paralel izler (onaylı, 5 Aralık 2026)
 
 Fazlar veri ve finans doğruluğunun sırasıdır; panel ve hesap ekranlarının bunu beklemesi gerekmez. [D-023](DECISION-REGISTER.md#onaylı-kararlar) gereği **İz A ve İz B yerelde yürür**; İz C ancak yerel pilot tamamlanıp ürün sahibi emin olduktan sonra başlar. Bütün izlerde metinler merkezi dil sisteminden gelir ([D-024](DECISION-REGISTER.md#onaylı-kararlar)).
 
@@ -56,8 +56,8 @@ Bu ürüne ait ikas özel uygulamasıyla bir mağazanın ürün, sipariş ve tah
 | Alan | Faz 1'de yapılan | Kaynak |
 |---|---|---|
 | Bağlantı | Özel uygulama kimlik bilgisiyle sunucu tarafında token alma; sırrın şifreli saklanması; mağaza kimliğinin ve izinlerin doğrulanması | [ikas §3.A](integrations/commerce-platforms/IKAS.md#3-kurulum-yolları-ve-kullanıcı-onboardingi) |
-| Okunan veri | Mağaza bilgisi; ürün ve varyantlar (fiyatlar ve `buyPrice` dahil); siparişler ve kalemleri, indirim (`orderAdjustments`), kargo satırları, vergi satırları; siparişlerin tahsilat işlemleri (`listOrderTransactions`); izin verilmişse kampanya ve kupon tanımları | [ikas §4](integrations/commerce-platforms/IKAS.md#4-yetki-ve-yetenek-matrisi) |
-| İlk aktarım | Kullanıcının belirlediği analiz başlangıcından aktarım anına kadar, küçük ve tekrar çalıştırılabilir parçalarla | [Çoklu kaynak §3, §10.1](discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#3-kurulumdan-sonraki-tarih-ve-veri-yeterliliği) |
+| Okunan veri | Mağaza bilgisi; ürün ve varyantlar (fiyatlar ve `buyPrice` dahil); siparişler ve kalemleri, panelde görünen paket durumu (`orderPackageStatus`), indirim (`orderAdjustments`), siparişe uygulanan üst/çapraz satış teklifleri (`campaignOffers`), kargo satırları, vergi satırları, ödeme yöntemi; siparişlerin tahsilat işlemleri (`listOrderTransactions`) ve kart markası/tipi/ailesi, banka ve taksit alanları (kart numarası ve BIN alınmaz); kampanya, kupon ve teklif tanımları — biten kampanyalar API'de görünmediği için bağlantı anından itibaren **sürümlü** saklanır ([kampanya gözlemi](integrations/commerce-platforms/IKAS.md#kampanya-gozlem-2026-12-04)). Eklemeler 5 Aralık 2026 onayı. | [ikas §4](integrations/commerce-platforms/IKAS.md#4-yetki-ve-yetenek-matrisi) |
+| İlk aktarım | Analiz başlangıcından aktarım anına kadar, küçük ve tekrar çalıştırılabilir parçalarla. Başlangıç işletme/bağlantı bazında bir ayardır; varsayılanı kaynağın erişebildiği en eski kayıttır, pilotta 4 Ekim 2024 ([D-030](DECISION-REGISTER.md#onaylı-kararlar)) | [Çoklu kaynak §3, §10.1](discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#3-kurulumdan-sonraki-tarih-ve-veri-yeterliliği) |
 | Artımlı aktarım | `updatedAt` filtresiyle zamanlanmış okuma; ürün ve kupon için sayfalı yeniden tarama | [ikas §6](integrations/commerce-platforms/IKAS.md#6-senkronizasyon-ve-değişiklik-güvenliği) |
 | Ham kayıt | Her API yanıtının değiştirilmeden saklanması: sorgu, API sürümü, alınma zamanı ve içerik özeti (hash) | [ADR taslağı](ARCHITECTURE-HYPOTHESES.md#adr-d008-taslak) |
 | Normalize kayıt | Mağaza, ürün, varyant, sipariş, sipariş kalemi, indirim, kargo satırı, vergi satırı ve tahsilat işlemi için sağlayıcıdan bağımsız kayıtlar; her değişiklik yeni sürüm | [SRC-003](sources/01-proje-vizyonu.md#3-merkezi-veri-modeli-ve-senkronizasyon) |
@@ -74,6 +74,7 @@ Bu ürüne ait ikas özel uygulamasıyla bir mağazanın ürün, sipariş ve tah
 - Admin uygulaması / OAuth kurulumu ([D-019](DECISION-REGISTER.md#onaylı-kararlar)).
 - ikas dışındaki sağlayıcılar ([D-002](DECISION-REGISTER.md)).
 - Bulut barındırma; Faz 1 yerelde çalışabilir ([D-007](DECISION-REGISTER.md)).
+- Stok miktarı ve stok lokasyonları (kârlılık için gerekmez; sonraki faza bırakıldı, 5 Aralık 2026).
 
 ### 3.4. Faz 1'de hedef mimariye göre kurulacak yapılar
 
@@ -124,10 +125,10 @@ Her kriter, bu ürüne ait özel uygulama ve izinli mağaza üzerinde çalışt�
 
 ### 3.7. Faz 1'in açık soruları
 
-- Analiz başlangıcı ne olacak: belirli bir tarih mi, mağazanın erişilebilen en eski kaydı mı?
+- ~~Analiz başlangıcı ne olacak?~~ Varsayılan en eski erişilebilen kayıt, bağlantı bazında değiştirilebilir ([D-030](DECISION-REGISTER.md#onaylı-kararlar)).
 - ~~`read_campaigns` izni verilecek mi?~~ Verildi ve erişim çalışıyor. Ancak biten kampanya ve kuponlar API'de görünmüyor; tanımların bağlantı anından itibaren sürümlü saklanması gerekiyor ([kampanya gözlemi](integrations/commerce-platforms/IKAS.md#kampanya-gozlem-2026-12-04)).
 - `read_customers` izni: kullanıcı kararıyla verilir ve korunur; müşteri analizi, segmentasyon ve demografik çalışmalar ileriki fazlarda yapılacak ([D-027](DECISION-REGISTER.md#onaylı-kararlar)). Faz 1 kârlılık için müşteri alanı okumaz.
-- Stok verisi Faz 1'de alınacak mı, yoksa sonraya mı kalacak?
+- ~~Stok verisi Faz 1'de alınacak mı?~~ Sonraki faza kaldı (§3.3).
 - Yalnız v1'de bulunan bir işleme ihtiyaç var mı (ör. silinmiş ürünleri listeleme)?
 
 <a id="on-kanit"></a>
