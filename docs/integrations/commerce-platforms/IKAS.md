@@ -109,6 +109,26 @@ Bu oturumda `gift-box-creator` projesindeki mevcut mağazaya ait sır ekrana vey
 
 Yerel örneklerin taşınabilir dersi: ürün sahibinin bu klasörle aynı yerde duran kardeş projelerinden `gift-box-creator/KURULUM.md` v2 özel uygulama bağlantısını ve işlem bazında v1 ihtiyacını kaydeder; `renuvex-product-reviews/docs/wiki/07_Ikas/Ikas_API_Notes.md` resmî `listProduct` sayfalama metni ile bir mağazadaki canlı yanıt farkını kaydeder. Bu projelerin token'ları, veri modeli veya mağaza gözlemleri bu ürünün üretim kanıtı yerine geçmez. **Not:** Bu iki kardeş proje yolu yalnız yerel çalışma ortamında geçerlidir; başka makinedeki ajan resmî URL'leri ve bu belgedeki tespitleri kullanır.
 
+<a id="canli-gozlem-2026-12-04"></a>
+### Bu ürünün uygulamasıyla canlı gözlem (4 Aralık 2026, mimari deneme)
+
+Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamayla, yalnız okuma sorgularıyla ve kişisel alanlar sorguya eklenmeden yapıldı ([mimari deneme](../../../experiments/arch-spike/README.md)). Sonuçlar sayı ve toplam düzeyindedir; müşteri verisi okunmadı.
+
+| Gözlem | Sonuç |
+|---|---|
+| Kimlik ve izin | Token `client_credentials` ile alındı. `me.scopes` dolu, `me.scope` boş döndü (resmî örneğin tersi). Verilen izinler: `READ_PRODUCTS`, `READ_ORDERS`, `READ_CUSTOMERS`, `READ_CAMPAIGNS`, `READ_INVENTORIES`. `READ_CUSTOMERS` kârlılık için gerekmiyor; veri en aza indirme için kaldırılması önerilir. |
+| Şema incelemesi | GraphQL şema incelemesi açık; `listOrder` 23 filtre parametresi, `pagination { page, limit }` ve `sort` alır. Fiyat alanları `Float`, zaman alanları `Timestamp`. |
+| Geçmiş erişimi | `listOrder` 5.513 siparişin tamamını döndürdü; en eskisi 4 Ekim 2024 (`orderedAt`). Sayfa başına 50 kayıtla 111 sayfa, 62 saniye; 429 yanıtı alınmadı. API'nin bildirdiği `count` okunan kayıt sayısıyla eşleşti. |
+| Tekrarsızlık | Aynı aktarım ikinci kez çalıştırıldı; yeni sipariş veya kalem sürümü oluşmadı. |
+| Para birimi | Bütün siparişler TRY; `currencyRates` hiçbir siparişte dolu değil. Çok para birimli mağazada ayrıca sınanmalı. |
+| **Toplam eşitliği** | 5.513 siparişin **hepsinde**, kuruşu kuruşuna: `totalFinalPrice = totalPrice + Σ shippingLines.finalPrice + Σ INCREMENT düzeltmeleri − Σ DECREMENT düzeltmeleri (FREE_SHIPPING hariç)`. `FREE_SHIPPING` türündeki indirim kargo satırına zaten yansımış durumda; ikinci kez düşülürse toplam bozulur. |
+| Vade farkı | 568 siparişte `INCREMENT` türünde `INTEREST` adlı düzeltme var (toplam 126.278,03 TL). Bu, müşteriden alınan taksit vade farkıdır; ürün satışı değildir ve büyük olasılıkla ödeme kuruluşuna gider. Net satış tanımında ayrı tutulmalı; gerçek karşılığı ödeme dökümüyle doğrulanacak. |
+| Kargo geliri | 5.513 siparişte kargo satırı var; müşteriden alınan kargo toplamı 738.405 TL. Bu taşıyıcıya ödenen gider değildir. |
+| İade ve ödeme durumu | 125 sipariş `REFUNDED`, 153 sipariş ödeme durumu `REFUNDED`; 114 siparişte `netTotalFinalPrice = 0`. 15 `WAITING`, 7 `PARTIALLY_PAID`, 1 `OVER_PAID` ödeme durumu mutabakat incelemesine aday. |
+| Kanal | Bütün siparişler tek satış kanalından ve `createdBy = CUSTOMER`. Elle, POS veya pazar yeri kökenli sipariş bu mağazada yok. |
+
+Açık kalanlar: panelle sayı ve 10 sipariş karşılaştırması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), tahsilat işlemleri (`listOrderTransactions`), ürün ve maliyet alanları.
+
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
 
 | Kaynak alan / olay | Merkezi kayıt ve kural | Yanlış yorumdan kaçınma |

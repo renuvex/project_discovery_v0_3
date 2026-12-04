@@ -1,0 +1,15 @@
+{
+  "name": "@arch-spike/ingest",
+  "private": true,
+  "description": "Mimari deneme — ikas salt okunur veri çekme işçisi. Ürün kodu değildir.",
+  "type": "module",
+  "scripts": {
+    "live:check": "node --env-file=../../.env src/live-check.ts",
+    "live:orders": "node --env-file=../../.env src/live-orders.ts"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0",
+    "lossless-json": "4.3.4",
+    "pg": "8.23.1"
+  }
+}
