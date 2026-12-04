@@ -11,7 +11,7 @@ Yeni bir çalışma bağlamında, işe başlamadan önce şu sırayı izle:
 1. [Merkez indeksteki görev tablosundan](docs/INDEX.md#goreve-gore-okuma) göreve uygun belgeyi veya bölüm bağlantısını bul. Önce o bölümü oku.
 2. [Kısa çalışma bağlamı](docs/wiki/Hot_Context.md) ve [güncel durum](docs/wiki/01_Project/Current_Status.md) üzerinden mevcut fazı, açık kapıyı ve son yerel kontrol tarihini gör. Uygulama kanıtı için ilgili kaynak veya test kaydına git.
 3. Görevi ilgilendiren ürün tanımı, ilk dilim ve veri/finans sınırlarını [PRODUCT-BASELINE.md](docs/PRODUCT-BASELINE.md) içinden kontrol et.
-4. Görevi etkileyen kararları [DECISION-REGISTER.md](docs/DECISION-REGISTER.md) içinden doğrula. Onaylı D-008/013/014/016/017/018/019/020/021/023/024/025/026/027/028/029 ile açık kararları ve D-002'nin yalnız ilk satış altyapısı için çözülmüş kısmını ayır.
+4. Görevi etkileyen kararları [DECISION-REGISTER.md](docs/DECISION-REGISTER.md) içinden doğrula. Onaylı D-008/013/014/016/017/018/019/020/021/023/024/025/026/027/028/029/030 ile açık kararları ve D-002'nin yalnız ilk satış altyapısı için çözülmüş kısmını ayır.
 5. AI ile ilgili görevlerde kullanıcıya açık sohbet sınırını ve AI/hesaplama ayrımını [AI-AGENT-POLICY.md](docs/AI-AGENT-POLICY.md) içinden kontrol et.
 6. Mimari görevlerde [ARCHITECTURE-HYPOTHESES.md](docs/ARCHITECTURE-HYPOTHESES.md) içindeki ilgili mantıksal alanları incele. Teknoloji ve fiziksel servis seçimini onaylı kararlardan doğrula.
 
