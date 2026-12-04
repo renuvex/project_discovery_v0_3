@@ -65,6 +65,7 @@ node --env-file=../../.env --test test/ingest-db.test.ts      # veritabanı: tek
 - Sipariş aktarımı sayfa numarası + `updatedAt` sıralamasıyla yapılır. Aktarım sırasında güncellenen bir sipariş sayfa sınırını kaydırıp başka bir siparişin atlanmasına yol açabilir; bu yüzden sayfa numarası checkpoint olarak kullanılmaz ve her çalıştırma sonunda API sayısı karşılaştırılır. Artımlı aktarım (örtüşen zaman penceresi + mutabakat) ürün öncesi işidir.
 - Hash sütunundan önce yazılmış sipariş sürümlerinin hash'i sonraki ilk gözlemden doldurulur; o kayıtlar için önceki içeriğin hash'i bilinmez.
 - 4 Aralık 2026'dan önceki çalıştırmalarda aynı sayfanın ham yanıtı birden çok kez yazıldı (yaklaşık 4 kopya); silinmedi, normalize kayıtlar bunlara bağlıdır.
+- Ham yanıt tekrarını önleme **sayfa düzeyinde kısmen etkili**: gerçek mağazada 2 yeni sipariş gelince 111 sayfanın hiçbiri yeniden kullanılmadı, çünkü her sayfa toplam sipariş sayısını (`count`) da taşıyor. Aynı yanıtın tekrarında (ör. tahsilat sorgusu) çalışır. Kalıcı çözüm ham kaydı sipariş başına (içerik hash'iyle) tutmak ve sayfa zarfını ayrı saklamaktır; artımlı aktarımla birlikte yapılır ([T2](../../docs/wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)).
 
 ## Kaynak adresler (sır değildir)
 
