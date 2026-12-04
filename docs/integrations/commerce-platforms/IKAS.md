@@ -128,7 +128,20 @@ Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamay
 | Kanal | Bütün siparişler tek satış kanalından ve `createdBy = CUSTOMER`. Elle, POS veya pazar yeri kökenli sipariş bu mağazada yok. |
 | İadede net tutar | `netTotalFinalPrice` ile `totalFinalPrice` 131 siparişte farklı. Tam iadelerin 114'ünde net sıfır. "Net = son toplam − iade/iptal edilen kalemler − iade edilen kargo" kuralı yalnız 24 tam iadede ve 6 kısmi iadenin 5'inde tutuyor; 2 `CREATED` siparişte fark açıklanamadı. İade tutarının kesin kaynağı tahsilat işlemleri (`listOrderTransactions` REFUND) ile doğrulanmalı. |
 
-Açık kalanlar: panelle sayı ve 10 sipariş karşılaştırması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), tahsilat işlemleri (`listOrderTransactions`), ürün ve maliyet alanları.
+**Ürün ve tahsilat ölçümü (aynı gün, ikinci tur):**
+
+| Gözlem | Sonuç |
+|---|---|
+| Ürün alış fiyatı | 635 ürün, 1.960 varyant okundu; **hiçbir varyantta `buyPrice` dolu değil**. Bu mağazada ürün maliyeti tamamen kullanıcı girişi veya dış kaynaktan gelecek ([maliyet yönlendirmesi](../../discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#kullanici-yonlendirmesi-2026-12-04)). Fiyat gözlemleri tarihleriyle saklanmaya başlandı. |
+| Silinmiş ürünler | Satılmış 13.090 kalemin 3.010'unun (%23) varyantı bugünkü katalogda yok. Maliyet editörü ve raporlar katalogdan silinmiş varyantları sipariş kalemindeki bilgilerle göstermelidir. |
+| Tahsilat kapsamı | 509 siparişin (131 iadeli/olağan dışı + 78 diğer özel + 300 rastgele olağan) 669 işlemi okundu; kart numarası, BIN ve iade gerekçesi metni sorguya eklenmedi. Ödeme altyapısı PayTR (kredi kartı); 1 "Havale / EFT test" işlemi var. |
+| Olağan siparişler | Rastgele 300 olağan siparişin **hepsinde** başarılı tahsilat = `totalFinalPrice` ve iade yok. |
+| **İade ve sipariş tutarı ayrışması** | 27 sipariş `CREATED` durumda ama ödeme `REFUNDED` ve para iade edilmiş; 12 sipariş `REFUND_REQUESTED` durumda ama para iade edilmiş. Bu siparişlerde `netTotalFinalPrice` iadeyi yansıtmıyor. **Sonuç: tahsil edilen ve iade edilen para için kesin kaynak sipariş tutarı değil, tahsilat işlemleridir.** Sipariş tutarı ile tahsilat arasındaki fark mutabakat incelemesine düşmelidir. |
+| Diğer olağan dışı durumlar | 5 `PARTIALLY_PAID` siparişte tahsilat net tutardan az; 1 `OVER_PAID` iade edilmiş siparişte para kalmış; 14 `CANCELLED`/`WAITING` siparişte hiç tahsilat yok (ödeme öncesi iptal; ciroya girmemeli). |
+| Kayan nokta izi | 669 işlemden birinin tutarı kaynakta `1495.1999999999998` olarak geldi. Tutarlar ham haliyle saklanıp para birimi basamağına (TRY için 2) belgelenmiş kuralla yuvarlanmalı ([para kuralı](../../ARCHITECTURE-HYPOTHESES.md#para-kurali)). |
+| Taksit | Vade farkı olan 53 örnek siparişin hepsi 2–12 taksitli; işlem tutarı taksit toplamıyla yalnız 12'sinde eşit. Taksit alanlarının anlamı ödeme kuruluşu dökümüyle doğrulanmalı. |
+
+Açık kalanlar: panelle sayı ve 10 sipariş karşılaştırması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
 
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
 
