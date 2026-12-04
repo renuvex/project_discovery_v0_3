@@ -229,6 +229,15 @@ Kullanıcının kendi ikas mağazasıyla yapılan [canlı gözlemden](../integra
 | **Ödeme kesintisi (POS/ödeme kuruluşu)** | Komisyon ve kesinti ikas'ta yok. Siparişlerde müşteriden alınan vade farkı (`INTEREST`) görünüyor; kuruluşa giden tutarla ilişkisi doğrulanmadı. | **İlk tercih:** Ödeme altyapısının API entegrasyonu (gerçek komisyon, kesinti ve hakediş). **Yoksa:** Satış kanalı ve ödeme yöntemi başına kural: komisyon oranı, işlem başı sabit ücret, taksit maliyeti ve ülkeye özgü vergi kalemleri. Oran ve tutarlar kullanıcıdan veya sağlayıcı belgesinden gelir; ürün varsayılan oran uydurmaz. |
 | **Reklam gideri** | ikas'ta yok. | Meta, Google ve diğer reklam platformlarının entegrasyonuyla, kullanıcının kullandığı platforma göre ([D-002](../DECISION-REGISTER.md)). |
 
+<a id="test-siparisleri"></a>
+**Test siparişleri (öneri, 4 Aralık 2026):** Kullanıcının mağazasında ödeme altyapısı adı "TEST"/"test" olan havale siparişleri bulundu ([ikas canlı gözlem](../integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04)). Hangi siparişin test olduğuna işletme karar verir; ürünün sorumluluğu bunu kolay, tutarlı ve görünür kılmaktır.
+
+- **Önce tahsilat:** Ödemesi alınmamış veya iptal edilmiş sipariş zaten tahsil edilen ciroya girmez; test siparişlerinin çoğu bu yüzden kendiliğinden dışarıda kalır. Sorun, ödemesi alınmış görünen test siparişidir.
+- **Olası test işareti:** Ürün güçlü sinyallerde (ödeme altyapısı adında "test", bilinen test ödeme yöntemi, sağlayıcının test/taslak işareti) siparişi "olası test" olarak işaretler ve kullanıcıya gösterir; kendiliğinden silmez veya hariç tutmaz.
+- **Kullanıcı kuralı:** Kullanıcı satış kanalı bazında kalıcı kural tanımlayabilir: ödeme altyapısı adı, sipariş etiketi, belirli bir test müşteri hesabı veya tek tek sipariş seçimi. Kural geçerlilik tarihiyle ve kimin tanımladığıyla saklanır.
+- **Tek yerden uygulanır:** Test olarak işaretlenen sipariş ciroda, sipariş sayısında, ödeme yöntemi, müşteri ve ürün raporlarında, simülasyonlarda ve dışa aktarımlarda aynı şekilde hariç tutulur; her metrik bu kararı aynı kaynaktan okur.
+- **Görünürlük:** Raporlar kaç siparişin ve ne kadar tutarın test olarak hariç tutulduğunu gösterir; kullanıcı istediği an listeyi görüp işareti kaldırabilir. Ham kayıt hiçbir zaman silinmez.
+
 **Bölgeye ve sağlayıcıya göre görünürlük:** Gider kalemleri ülke ve sağlayıcı şablonlarından gelir. Türkiye'ye özgü bir kalem (ör. BSMV) yalnız Türkiye'deki ve o kalemi uygulayan ödeme sağlayıcısını kullanan işletmede görünür; başka ülkedeki işletme o alanı hiç görmez. Şablon, işletmenin ülkesi, satış kanalı ve seçilen ödeme/lojistik sağlayıcısına göre seçilir ([özellik erişimi katmanı](../ARCHITECTURE-HYPOTHESES.md#ozellik-erisimi), [yerelleştirme](../platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi)). Hangi ülkede hangi kalemin bulunduğu her ülke açılmadan önce resmî kaynak ve finans uzmanıyla doğrulanır.
 
 ## 11. Satış kanalları arasında kârlılık karşılaştırması ve fırsat araştırması — inceleme taslağı
