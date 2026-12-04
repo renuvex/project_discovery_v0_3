@@ -145,7 +145,7 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 
 Dil karşılaştırması artık yapılmaz; kanıt yeterli. Seçilen yığında, kısa ve süresi baştan belirlenmiş bir denemeyle **mimarinin zor kısımları** sınanır:
 
-1. **Sahte ikas sunucusu:** Resmî v2 şemasına göre sentetik ürün, sipariş ve tahsilat verisi; 10 saniyede 50 istek sınırı ve 429 yanıtı; `updatedAt` filtresi ve sayfalama; aynı olayın tekrar ve sırasız gelmesi. Gerçek mağaza verisi kullanılmaz.
+1. **Sahte ikas sunucusu:** Resmî v2 şemasına göre sentetik ürün, sipariş ve tahsilat verisi; 10 saniyede 50 istek sınırı ve 429 yanıtı; `updatedAt` filtresi ve sayfalama; aynı olayın tekrar ve sırasız gelmesi. Gerçek mağaza verisi kullanılmaz. (Uygulamada gerçek mağazanın salt okunur okuması 4 Aralık 2026'da kullanıcı isteğiyle bundan önce yapıldı; hata ve yük senaryoları yine yalnız bu sahte sunucuyla yapılır.)
 2. **Veri çekme işçisi:** Ham yanıtı hash ve alınma zamanıyla saklama; idempotent normalize etme; iki zaman ekseni; (tenant, sağlayıcı) başına hız sınırı ve adil zamanlama; kaldığı yerden devam.
 3. **Finans hesabı:** Kısmi iade, kupon, kargo geliri, komisyon yüzdesi ve yuvarlama için referans örneklerle; [para kuralı](#para-kurali) uygulanır.
 4. **API:** `GET /o/{isletme}/orders` sayfalama ve filtreyle; başka işletmenin verisine erişimin reddedildiği negatif test.
