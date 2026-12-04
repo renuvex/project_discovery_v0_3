@@ -2,6 +2,26 @@
 
 Kararların asıl kaydı [DECISION-REGISTER.md](../../DECISION-REGISTER.md) dosyasındadır. Bu sayfa kararları çoğaltmaz; araştırma sırasında henüz kanıtı bulunmayan veya yönlendirme gerektiren sorular için kısa giriş noktasıdır.
 
+<a id="teknik-belirsizlikler"></a>
+## Teknik belirsizlikler ve riskler (mimari deneme, 4 Aralık 2026)
+
+Her satır kapanış yöntemi ve kapısıyla izlenir; kapısı gelmeden kapanmamış sayılmaz. Kapanınca sonuç ilgili belgeye işlenir ve satır "kapandı" olur.
+
+| # | Belirsizlik / risk | Nasıl kapanır | Kapı | Durum |
+|---|---|---|---|---|
+| T1 | İş kuyruğu teslim katmanı (pg-boss / pgmq / ince katman), tablo şişmesi, eşzamanlı işçi sınırı | Sahte sunucu ve sentetik çok mağazalı yükle ölçüm; [ADR ölçütleri](../../ARCHITECTURE-HYPOTHESES.md#adr-is-kuyrugu) | Ürün kodundan önce | Açık |
+| T2 | Artımlı sipariş aktarımında sayfa kayması ve atlanan kayıt | `updatedAt` penceresi + pencere başına sayı mutabakatı; sahte sunucuda aktarım sırasında güncelleme senaryosu ([ikas şema gözlemi](../../integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04)) | Faz 1 kabulü | Açık (şema doğrulandı) |
+| T3 | Yuvarlama politikası; decimal.js / PostgreSQL / Python varsayılan yuvarlama farkı; ikas Float artefaktı | Kaynak değer + ISO 4217 küçük birimine kanonik tutar kuralı; diller arası referans testi | Faz 2 başlamadan | Açık |
+| T4 | Tenant kimliğinin sunucu bağlamından gelmesi, izolasyon | [PILOT-SLICE kriter 15](../../PILOT-SLICE.md#faz-1-kabul) negatif testi | Ürün kodundan önce | Açık |
+| T5 | Para sözleşmesinin çalışma zamanında doğrulanması, TS/Python tiplerinin tek kaynaktan üretimi | Mimari denemenin sözleşme parçası | Ürün kodundan önce | Açık |
+| T6 | Gece yarısı gün sınırı, PayTR ekstresiyle mutabakat, test siparişi kuralı | Faz 1/2 kabul örnekleri ([test siparişleri](../../discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#test-siparisleri)) | Faz 1–2 kabulü | Açık |
+| T7 | Yedekten gerçek geri yükleme, belirli ana dönüş, gözlem | [Bileşen tablosu](../../ARCHITECTURE-HYPOTHESES.md#sistem-bilesenleri) | Gerçek veri sunucuya girmeden önce | Açık |
+| T8 | Mimari denemenin süre sınırı ve kabul eşikleri yazılmadı ([poc-d008](../../ARCHITECTURE-HYPOTHESES.md#poc-d008) şartı) | Kullanıcıyla belirlenir | Denemenin kalan parçalarından önce | Kullanıcı kararı |
+| T9 | GitHub deposu herkese açık; belgelerde mağazanın gerçek ticari toplamları var | Depoyu özel yapmak veya gerçek rakamları depo dışında tutmak | Sonraki gönderimden önce önerilir | Kullanıcı kararı |
+| T10 | Hash sütunundan önceki sipariş sürümlerinin önceki içeriği bilinemez | Kabul edilen sınır; yeni kayıtlarda çakışma tablosu var ([README](../../../experiments/arch-spike/README.md#testler)) | — | Kabul edildi |
+
+Kapananlar (4 Aralık 2026): pg-boss güncel sürümü (12.41.0, MIT) ve PostgreSQL `SKIP LOCKED` uyarısının resmî metni doğrulandı ([ADR](../../ARCHITECTURE-HYPOTHESES.md#adr-is-kuyrugu)); ikas `listOrder` için `updatedAt` aralık filtresi var, imleç yok ([ikas](../../integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04)).
+
 ## Mevcut karar kapıları
 
 - İlk müşteri/ülke ve MVP iş akışı: D-001 ve [G1](../../DECISION-REGISTER.md).

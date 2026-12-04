@@ -127,11 +127,11 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 
 | Aday | Lisans | Dil desteği | Not |
 |---|---|---|---|
-| [pg-boss](https://github.com/timgit/pg-boss) | MIT | Node (22.12+); README'ye göre Node dışı çalışma ortamları için işlemlerin çoğunda SQL desteği | Tekrar ve üstel bekleme, dead letter, öncelik, zamanlama, eşzamanlılık politikaları hazır. PostgreSQL 13+. Güncel sürüm npm'den doğrulanamadı (erişim engeli). |
+| [pg-boss](https://github.com/timgit/pg-boss) | MIT | Node (22.12+); README'ye göre Node dışı çalışma ortamları için işlemlerin çoğunda SQL desteği | Tekrar ve üstel bekleme, dead letter, öncelik, zamanlama, eşzamanlılık politikaları hazır. PostgreSQL 13+. npm'de güncel sürüm 12.41.0, 4 Aralık 2026'da güncellenmiş (`npm view`). |
 | [pgmq](https://github.com/pgmq/pgmq) | PostgreSQL License | Resmî Python ve Rust istemcisi; TypeScript istemcileri topluluk yapımı | SQS benzeri mesaj kuyruğu; görünürlük süresi dolunca mesaj yeniden görünür. Eklenti olmadan yalnız SQL ile kurulabilir; PostgreSQL 15–18. İş yaşam döngüsü (tekrar politikası, zamanlama) üstüne bizim yazmamız gerekir. |
 | [Graphile Worker](https://worker.graphile.org/docs/sql-add-job) | MIT | İş SQL ile her dilden eklenir; işçiler Node | `add_job` veritabanı sahibi yetkisi ister (SECURITY DEFINER sarmalayıcı önerilir). Python işçisi için uygun değil. |
 | [Procrastinate](https://github.com/procrastinate-org/procrastinate) | MIT | Python | PostgreSQL 15+, Python 3.11+; proje ek bakımcı arıyor. Node tarafını karşılamaz. |
-| Kendi ince teslim katmanımız | — | Dilden bağımsız SQL | `FOR UPDATE SKIP LOCKED` ile iş alma (PostgreSQL 9.5'ten beri; [SELECT, kilitleme maddesi](https://www.postgresql.org/docs/current/sql-select.html)). Bağımlılık yok, ama tekrar, temizlik ve zamanlama bakımı bize kalır. |
+| Kendi ince teslim katmanımız | — | Dilden bağımsız SQL | `FOR UPDATE SKIP LOCKED` ile iş alma (PostgreSQL 9.5'ten beri; [SELECT, kilitleme maddesi](https://www.postgresql.org/docs/current/sql-select.html): resmî belge bunu genel amaçlı iş için değil, kuyruk benzeri tablolarda birden çok tüketicinin kilit çekişmesini önlemek için uygun bulur; tablo düzeyi kilit yine alınır). Bağımlılık yok, ama tekrar, temizlik ve zamanlama bakımı bize kalır. |
 
 Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin aynı işi alabilmesi, kiracı başına adil zamanlama ve kota, sahiplik süresi ve yaşam sinyali, iş oluşturmanın veri işlemine katılması, tablo şişmesi altında davranış, bakım yükü. Rails 8'in veritabanı tabanlı kuyruğu (Solid Queue) varsayılan yapması ve aynı `SKIP LOCKED` yöntemini kullanması bu yaklaşımın ana akımda olduğunu gösterir ([solid_queue](https://github.com/rails/solid_queue)); bizim yük profilimizi kanıtlamaz.
 
