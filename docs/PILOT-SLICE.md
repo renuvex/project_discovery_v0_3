@@ -126,7 +126,7 @@ Her kriter, bu ürüne ait özel uygulama ve izinli mağaza üzerinde çalışt�
 
 - Analiz başlangıcı ne olacak: belirli bir tarih mi, mağazanın erişilebilen en eski kaydı mı?
 - `read_campaigns` izni verilecek mi? Verilmezse sipariş üzerindeki indirim tutarları yine okunur; kampanya ve teklif tanımları okunamaz.
-- `read_customers` izni: öneri, kârlılık için gerekmediğinden verilmemesi.
+- `read_customers` izni: kullanıcı kararıyla verilir ve korunur; müşteri analizi, segmentasyon ve demografik çalışmalar ileriki fazlarda yapılacak ([D-027](DECISION-REGISTER.md#onaylı-kararlar)). Faz 1 kârlılık için müşteri alanı okumaz.
 - Stok verisi Faz 1'de alınacak mı, yoksa sonraya mı kalacak?
 - Yalnız v1'de bulunan bir işleme ihtiyaç var mı (ör. silinmiş ürünleri listeleme)?
 
@@ -137,7 +137,7 @@ Kullanıcının mevcut ikas mağazası gerçek veri kaynağı olarak kullanılı
 
 - **Ayrı ve salt okunur uygulama:** Bu ürün için mağazada yeni bir özel uygulama açılır; yalnız okuma izinleri verilir, yazma izni verilmez ([D-019](DECISION-REGISTER.md#onaylı-kararlar)). Başka projelerin uygulamaları ve anahtarları kullanılmaz.
 - **Sırlar sohbete yazılmaz:** `client_id` ve `client_secret` kullanıcı tarafından yalnız yerel, git'e girmeyen bir ortam dosyasına yazılır; sohbete, belgelere, loglara, test kayıtlarına veya ekran görüntüsüne girmez. Sızdığından şüphelenilirse ikas panelinden yenilenir.
-- **Kişisel veri en aza indirilir:** Kârlılık için gerekmeyen kişisel alanlar (ad, adres, telefon, e-posta) ham kayıtta saklansa bile normalize kayıtlara alınmaz veya maskelenir; loglarda ve hata mesajlarında yer almaz.
+- **Kişisel veri amaca göre ve aşamalı alınır:** Müşteri verisi ürünün kapsamındadır ([D-027](DECISION-REGISTER.md#onaylı-kararlar)), ama her alan ancak onu kullanan özellik geliştirilirken alınır. Kârlılık aşamasında müşteri yalnız ikas müşteri kimliğiyle (tekrar alım gibi ölçümler için) izlenir; ad, adres, telefon ve e-posta müşteri analizi özelliği başlarken amacı, KVKK aydınlatması ve saklama süresiyle birlikte alınır. Kişisel alanlar loglarda ve hata mesajlarında yer almaz.
 - **Yapay zekâ ajanları ile gerçek veri ayrılır:** Kodu yazan ajanlar gerçek müşteri kayıtlarını okumaz; hata ayıklama ve testlerde sentetik veya maskelenmiş örnek kullanılır. Gerçek veriyle yapılan kabul kontrollerinin sonucu yalnız sayılar ve maskeli referanslarla kaydedilir ([AGENTS.md kanıt kuralı](../AGENTS.md); [ikas §7.1](integrations/commerce-platforms/IKAS.md#71-açık-doğrulamalar-ve-istenecek-kayıtlar)).
 - **Sıra:** Mimari deneme önce sahte ikas sunucusuyla yapılır; gerçek mağaza bağlantısı Faz 1 kabul kriterleri için kullanılır.
 

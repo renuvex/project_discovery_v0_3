@@ -116,7 +116,7 @@ Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamay
 
 | Gözlem | Sonuç |
 |---|---|
-| Kimlik ve izin | Token `client_credentials` ile alındı. `me.scopes` dolu, `me.scope` boş döndü (resmî örneğin tersi). Verilen izinler: `READ_PRODUCTS`, `READ_ORDERS`, `READ_CUSTOMERS`, `READ_CAMPAIGNS`, `READ_INVENTORIES`. `READ_CUSTOMERS` kârlılık için gerekmiyor; veri en aza indirme için kaldırılması önerilir. |
+| Kimlik ve izin | Token `client_credentials` ile alındı. `me.scopes` dolu, `me.scope` boş döndü (resmî örneğin tersi). Verilen izinler: `READ_PRODUCTS`, `READ_ORDERS`, `READ_CUSTOMERS`, `READ_CAMPAIGNS`, `READ_INVENTORIES`. `READ_CUSTOMERS` ileride müşteri analizi ve segmentasyon için kullanıcı kararıyla korunuyor ([D-027](../../DECISION-REGISTER.md#onaylı-kararlar)); bu denemede müşteri alanı okunmadı. |
 | Şema incelemesi | GraphQL şema incelemesi açık; `listOrder` 23 filtre parametresi, `pagination { page, limit }` ve `sort` alır. Fiyat alanları `Float`, zaman alanları `Timestamp`. |
 | Geçmiş erişimi | `listOrder` 5.513 siparişin tamamını döndürdü; en eskisi 4 Ekim 2024 (`orderedAt`). Sayfa başına 50 kayıtla 111 sayfa, 62 saniye; 429 yanıtı alınmadı. API'nin bildirdiği `count` okunan kayıt sayısıyla eşleşti. |
 | Tekrarsızlık | Aynı aktarım ikinci kez çalıştırıldı; yeni sipariş veya kalem sürümü oluşmadı. |
@@ -126,6 +126,7 @@ Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamay
 | Kargo geliri | 5.513 siparişte kargo satırı var; müşteriden alınan kargo toplamı 738.405 TL. Bu taşıyıcıya ödenen gider değildir. |
 | İade ve ödeme durumu | 125 sipariş `REFUNDED`, 153 sipariş ödeme durumu `REFUNDED`; 114 siparişte `netTotalFinalPrice = 0`. 15 `WAITING`, 7 `PARTIALLY_PAID`, 1 `OVER_PAID` ödeme durumu mutabakat incelemesine aday. |
 | Kanal | Bütün siparişler tek satış kanalından ve `createdBy = CUSTOMER`. Elle, POS veya pazar yeri kökenli sipariş bu mağazada yok. |
+| İadede net tutar | `netTotalFinalPrice` ile `totalFinalPrice` 131 siparişte farklı. Tam iadelerin 114'ünde net sıfır. "Net = son toplam − iade/iptal edilen kalemler − iade edilen kargo" kuralı yalnız 24 tam iadede ve 6 kısmi iadenin 5'inde tutuyor; 2 `CREATED` siparişte fark açıklanamadı. İade tutarının kesin kaynağı tahsilat işlemleri (`listOrderTransactions` REFUND) ile doğrulanmalı. |
 
 Açık kalanlar: panelle sayı ve 10 sipariş karşılaştırması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), tahsilat işlemleri (`listOrderTransactions`), ürün ve maliyet alanları.
 
