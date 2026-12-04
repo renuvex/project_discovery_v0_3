@@ -70,7 +70,7 @@ Bu ürüne ait ikas özel uygulamasıyla bir mağazanın ürün, sipariş ve tah
 - Finansal hesap: net satış, maliyet, kâr, mutabakat (Faz 2).
 - Panel ve kullanıcı arayüzü tasarımı (Faz 3).
 - ikas'a her türlü yazma: webhook kaydı dahil. Webhook ayrı bir yazma kararıdır; o zamana kadar artımlı okuma kullanılır ([ikas §3.A madde 7](integrations/commerce-platforms/IKAS.md#3-kurulum-yolları-ve-kullanıcı-onboardingi)).
-- Müşteri kataloğu ve kişisel veri (`read_customers`), ayrı karar verilmedikçe.
+- Müşterinin kişisel alanları (ad, adres, iletişim). İzin verilidir ve korunur, ama Faz 1'de müşteri yalnız ikas müşteri kimliğiyle izlenir ([D-027](DECISION-REGISTER.md#onaylı-kararlar)).
 - Admin uygulaması / OAuth kurulumu ([D-019](DECISION-REGISTER.md#onaylı-kararlar)).
 - ikas dışındaki sağlayıcılar ([D-002](DECISION-REGISTER.md)).
 - Bulut barındırma; Faz 1 yerelde çalışabilir ([D-007](DECISION-REGISTER.md)).
@@ -116,19 +116,34 @@ Her kriter, bu ürüne ait özel uygulama ve izinli mağaza üzerinde çalışt�
 
 | Girdi | Kimden | Gerektiği an |
 |---|---|---|
-| Backend dili kararı ([D-008](DECISION-REGISTER.md)) | Kullanıcı | Kodlamadan önce |
-| Bu ürüne ait ikas özel uygulaması ve izinli mağaza; panel erişimi | Kullanıcı — 4 Aralık 2026: kullanıcının mevcut ikas mağazası kullanılacak; bu ürün için ayrı, salt okunur özel uygulama açılır ([§3.8](#gercek-veri)) | Gerçek veriyle ilk testten önce (mimari deneme sahte sunucuyla başlayabilir) |
+| Backend dili kararı ([D-008](DECISION-REGISTER.md)) | Kullanıcı — **tamam**, 4 Aralık 2026 | Kodlamadan önce |
+| Bu ürüne ait ikas özel uygulaması ve izinli mağaza; panel erişimi | Kullanıcı — **tamam**, 4 Aralık 2026: kullanıcının mevcut mağazasında bu ürün için ayrı, salt okunur özel uygulama açıldı ([§3.8](#gercek-veri)) | Gerçek veriyle ilk testten önce (mimari deneme sahte sunucuyla başlayabilir) |
 | Analiz başlangıç tarihi | Kullanıcı | İlk aktarımdan önce |
-| Karşılaştırma için seçilmiş 10 sipariş (farklı türlerden: kuponlu, kargolu, iadeli, gece yarısına yakın) | Kullanıcı | Kriter 4 ve 11'den önce |
-| Git deposu ve yerel geliştirme ortamı | Kullanıcı kararı, kurulum birlikte | Kodlamadan önce |
+| Karşılaştırma için seçilmiş 10 sipariş (farklı türlerden: kuponlu, kargolu, iadeli, gece yarısına yakın) | Kullanıcı — mimari denemede 10 sipariş verildi ve tutarları kullanıcı doğruladı; gece yarısına yakın örnek henüz panelle karşılaştırılmadı | Kriter 4 ve 11'den önce |
+| Git deposu ve yerel geliştirme ortamı | **Tamam**, 4 Aralık 2026 (Git, Node 24, PostgreSQL 18 Docker'da) | Kodlamadan önce |
 
 ### 3.7. Faz 1'in açık soruları
 
 - Analiz başlangıcı ne olacak: belirli bir tarih mi, mağazanın erişilebilen en eski kaydı mı?
-- `read_campaigns` izni verilecek mi? Verilmezse sipariş üzerindeki indirim tutarları yine okunur; kampanya ve teklif tanımları okunamaz.
+- ~~`read_campaigns` izni verilecek mi?~~ Verildi ve erişim çalışıyor. Ancak biten kampanya ve kuponlar API'de görünmüyor; tanımların bağlantı anından itibaren sürümlü saklanması gerekiyor ([kampanya gözlemi](integrations/commerce-platforms/IKAS.md#kampanya-gozlem-2026-12-04)).
 - `read_customers` izni: kullanıcı kararıyla verilir ve korunur; müşteri analizi, segmentasyon ve demografik çalışmalar ileriki fazlarda yapılacak ([D-027](DECISION-REGISTER.md#onaylı-kararlar)). Faz 1 kârlılık için müşteri alanı okumaz.
 - Stok verisi Faz 1'de alınacak mı, yoksa sonraya mı kalacak?
 - Yalnız v1'de bulunan bir işleme ihtiyaç var mı (ör. silinmiş ürünleri listeleme)?
+
+<a id="on-kanit"></a>
+### 3.7.1. Mimari denemeden gelen ön kanıt (kriter geçti sayılmaz)
+
+Kabul kriterleri ürün koduyla çalıştırılır; mimari deneme kodu ürün kodu değildir. Aşağıdakiler kriterlerin gerçek mağazada uygulanabilir olduğunu gösteren ön kanıttır (4 Aralık 2026; [canlı gözlem](integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04), [deneme testleri](../experiments/arch-spike/README.md#testler)):
+
+| Kriter | Ön kanıt |
+|---|---|
+| 1 | Mağaza kimliği ve izinler okundu (`me.scopes`). |
+| 4 | API sayısı panel sayısıyla tuttu; kullanıcının verdiği 10 siparişin tutarlarını kullanıcı doğruladı. Durum metninin panelde `orderPackageStatus` alanından geldiği öğrenildi. |
+| 7 | 5.516 siparişin tahsilatı okundu; 15 siparişte işlem yok ("kayıt yok", hepsi ödenmemiş havale); sipariş ile tahsilat farkı tamamen açıklandı ([D-029](DECISION-REGISTER.md#onaylı-kararlar)). |
+| 8 | Tekrar çalıştırmada yeni sipariş veya kalem oluşmadı. |
+| 10 | Her normalize kayıt ham yanıta bağlı; ham kayıt şimdilik sayfa düzeyinde, sipariş düzeyine geçecek ([T2](wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)). |
+| 13 | Sahte sunucuyla 429, zaman aşımı, 5xx ve kaldığı yerden devam testleri geçti. |
+| 2, 3, 5, 6, 9, 11, 12, 14, 15, 16 | Henüz sınanmadı. |
 
 <a id="gercek-veri"></a>
 ### 3.8. Gerçek mağaza verisiyle çalışma kuralları
