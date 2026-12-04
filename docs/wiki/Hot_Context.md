@@ -2,7 +2,7 @@
 
 ## Şu an
 
-Bu klasör keşif/dokümantasyon paketidir; mevcut klasörde uygulama kodu ve Git deposu bulunmadığı 27 Kasım 2026'da yerel dosya incelemesiyle görüldü. İlk satış altyapısı ikas ve ilk kurulum yolu mağazaya özel uygulama olarak seçildi; bu projede ikas bağlantısı henüz geliştirilmedi. Ayrıntı: [Current_Status.md](01_Project/Current_Status.md).
+Bu klasör keşif/dokümantasyon paketidir; ürün kodu yoktur. 4 Aralık 2026'dan beri Git deposu (`origin`: GitHub) ve `experiments/arch-spike/` altında kısa ömürlü bir mimari deneme vardır. İlk satış altyapısı ikas ve ilk kurulum yolu mağazaya özel uygulama olarak seçildi; mimari deneme kullanıcının kendi mağazasından salt okunur sipariş, ürün ve tahsilat verisi okudu ([canlı gözlem](../integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04)). Bu deneme ürün kodu veya üretim bağlantısı değildir. Ayrıntı: [Current_Status.md](01_Project/Current_Status.md).
 
 Faz, Faz 0 işleri ve faz geçişi listesi: [Current_Status → Mevcut faz](01_Project/Current_Status.md#mevcut-faz).
 

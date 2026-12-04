@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "live:check": "node --env-file=../../.env src/live-check.ts",
-    "live:orders": "node --env-file=../../.env src/live-orders.ts"
+    "live:orders": "node --env-file=../../.env src/live-orders.ts",
+    "test:client": "node --test test/ikas-client.test.ts",
+    "test:db": "node --env-file=../../.env --test test/ingest-db.test.ts"
   },
   "dependencies": {
     "decimal.js": "10.6.0",

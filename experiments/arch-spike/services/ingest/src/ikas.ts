@@ -1,12 +1,21 @@
 // ikas Admin API v2 için salt okunur istemci (mimari deneme).
 // Kurallar: sır hiçbir yere yazdırılmaz; yalnız sorgu (query) gönderilir; tutarlar kayıpsız okunur.
+// Dayanıklılık: her istekte zaman aşımı; ağ hatası, 408/425/429/5xx için üstel bekleme + jitter (Retry-After önceliklidir);
+// 401'de token bir kez yenilenir; 400/403 ve diğer kalıcı hatalar tekrar denenmez. Hata mesajlarına yanıt gövdesi yazılmaz.
+// Adresler ve süreler ortamdan değiştirilebilir (sahte sunucu ve testler için); varsayılanlar gerçek ikas'tır.
 import { parse as losslessParse } from "lossless-json";
 
-const TOKEN_URL = "https://api.myikas.com/api/admin/oauth/token";
-const GRAPHQL_URL = "https://api.myikas.com/api/v2/admin/graphql";
+const TOKEN_URL = process.env.IKAS_TOKEN_URL || "https://api.myikas.com/api/admin/oauth/token";
+const GRAPHQL_URL = process.env.IKAS_GRAPHQL_URL || "https://api.myikas.com/api/v2/admin/graphql";
+const TIMEOUT_MS = Number(process.env.IKAS_TIMEOUT_MS) || 30_000;
+const BACKOFF_BASE_MS = Number(process.env.IKAS_BACKOFF_BASE_MS) || 1_000;
+const MAX_BACKOFF_MS = 60_000;
+const MAX_ATTEMPTS = 6;
+const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 // ikas yayımlanan sınır: 10 saniyede 50 istek. Güvenli tarafta kalmak için istekler arası en az 250 ms.
-const MIN_INTERVAL_MS = 250;
+// Not: bu sınır süreç içidir; aynı mağazaya paralel çalışan iki süreç sınırı birlikte aşabilir.
+const MIN_INTERVAL_MS = Number(process.env.IKAS_MIN_INTERVAL_MS) || 250;
 let lastRequestAt = 0;
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
@@ -16,62 +25,117 @@ function requireEnv(name: string): string {
   return v;
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function pace(): Promise<void> {
   const wait = lastRequestAt + MIN_INTERVAL_MS - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  if (wait > 0) await sleep(wait);
   lastRequestAt = Date.now();
+}
+
+// Tam jitter: 0 ile üstel tavan arasında rastgele bekleme (eşzamanlı tekrarların aynı anda çarpmasını önler).
+function backoffMs(attempt: number): number {
+  return Math.round(Math.random() * Math.min(MAX_BACKOFF_MS, BACKOFF_BASE_MS * 2 ** attempt));
+}
+
+// Retry-After saniye ya da HTTP tarihi olabilir (RFC 9110 §10.2.3).
+function retryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const secs = Number(header);
+  const ms = Number.isFinite(secs) ? secs * 1000 : Date.parse(header) - Date.now();
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_BACKOFF_MS) : null;
+}
+
+// Ağ hatasının yalnız türünü ve kodunu verir (adres, gövde, sır içermez).
+function errKind(e: unknown): string {
+  const err = e as { name?: string; cause?: { code?: string } };
+  return [err?.name, err?.cause?.code].filter(Boolean).join("/") || "bilinmeyen";
+}
+
+type Attempt = { res: Response; text: string };
+
+// Tek bir isteği zaman aşımı ve tekrar politikasıyla yürütür. 401 çağırana bırakılır.
+async function send(label: string, url: string, init: () => Promise<RequestInit>): Promise<Attempt> {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt + 1 >= MAX_ATTEMPTS;
+    await pace();
+    let res: Response, text: string;
+    try {
+      res = await fetch(url, { ...(await init()), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      text = await res.text();
+    } catch (e) {
+      if (last) throw new Error(`${label}: ağ hatası veya zaman aşımı, ${MAX_ATTEMPTS} denemede başarısız (${errKind(e)})`);
+      await sleep(backoffMs(attempt));
+      continue;
+    }
+    if (RETRYABLE_STATUS.has(res.status)) {
+      if (last) throw new Error(`${label}: HTTP ${res.status}, ${MAX_ATTEMPTS} denemede başarısız`);
+      await sleep(retryAfterMs(res.headers.get("retry-after")) ?? backoffMs(attempt));
+      continue;
+    }
+    return { res, text };
+  }
 }
 
 export async function getToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 30_000) return cachedToken.value;
-  await pace();
-  const body = new URLSearchParams({
-    grant_type: "client_credentials",
-    client_id: requireEnv("IKAS_CLIENT_ID"),
-    client_secret: requireEnv("IKAS_CLIENT_SECRET"),
-  });
-  const res = await fetch(TOKEN_URL, {
+  const { res, text } = await send("Token isteği", TOKEN_URL, async () => ({
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  if (!res.ok) {
-    // Yanıt gövdesi yazdırılmaz; yalnız durum kodu.
-    throw new Error(`Token alınamadı: HTTP ${res.status}`);
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: requireEnv("IKAS_CLIENT_ID"),
+      client_secret: requireEnv("IKAS_CLIENT_SECRET"),
+    }),
+  }));
+  // Yanıt gövdesi yazdırılmaz; yalnız durum kodu.
+  if (!res.ok) throw new Error(`Token alınamadı: HTTP ${res.status}`);
+  let json: { access_token?: string; expires_in?: number };
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`Token yanıtı JSON değil (HTTP ${res.status})`);
   }
-  const json = (await res.json()) as { access_token?: string; expires_in?: number };
   if (!json.access_token) throw new Error("Token yanıtında access_token yok");
-  cachedToken = { value: json.access_token, expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000 };
+  cachedToken = { value: json.access_token, expiresAt: Date.now() + (Number(json.expires_in) || 3600) * 1000 };
   return cachedToken.value;
 }
 
 export type GqlResult = { data?: any; errors?: Array<{ message: string }>; rawText: string };
 
-// Yalnız okuma: mutation içeren istek reddedilir.
+// Yalnız okuma: mutation/subscription içeren istek reddedilir. Bu, ikinci savunma hattıdır;
+// asıl sınır ikas uygulamasına yalnız okuma izinlerinin verilmiş olmasıdır.
 export async function gql(query: string, variables: Record<string, unknown> = {}): Promise<GqlResult> {
-  if (/^\s*mutation\b/i.test(query) || /\bmutation\s*[{(]/i.test(query)) {
-    throw new Error("Mimari deneme yalnız okuma yapar; mutation gönderilemez.");
+  if (/^\s*(mutation|subscription)\b/i.test(query) || /\b(mutation|subscription)(\s+\w+)?\s*[{(]/i.test(query)) {
+    throw new Error("Mimari deneme yalnız okuma yapar; mutation/subscription gönderilemez.");
   }
-  for (let attempt = 0; attempt < 5; attempt++) {
+  let refreshed = false;
+  for (;;) {
     const token = await getToken();
-    await pace();
-    const res = await fetch(GRAPHQL_URL, {
+    const { res, text } = await send("GraphQL isteği", GRAPHQL_URL, async () => ({
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ query, variables }),
-    });
-    if (res.status === 429) {
-      const retryAfter = Number(res.headers.get("retry-after")) || 2 ** attempt;
-      await new Promise((r) => setTimeout(r, retryAfter * 1000));
+    }));
+    if (res.status === 401 && !refreshed) {
+      // Token süresinden önce geçersizleşmiş olabilir: bir kez yenile. İkinci 401 kalıcı hatadır.
+      cachedToken = null;
+      refreshed = true;
       continue;
     }
-    const rawText = await res.text();
     if (!res.ok) throw new Error(`GraphQL isteği başarısız: HTTP ${res.status}`);
-    // Sayılar kayıpsız okunur (LosslessNumber); para hiçbir zaman JS number'a dönmez.
-    const parsed = losslessParse(rawText) as { data?: any; errors?: Array<{ message: string }> };
-    return { ...parsed, rawText };
+    let parsed: unknown;
+    try {
+      // Sayılar kayıpsız okunur (LosslessNumber); para hiçbir zaman JS number'a dönmez.
+      parsed = losslessParse(text);
+    } catch {
+      throw new Error(`GraphQL yanıtı JSON değil (HTTP ${res.status}, ${text.length} bayt)`);
+    }
+    if (!parsed || typeof parsed !== "object" || (!("data" in parsed) && !("errors" in parsed))) {
+      throw new Error("GraphQL yanıtında data veya errors alanı yok");
+    }
+    return { ...(parsed as { data?: any; errors?: Array<{ message: string }> }), rawText: text };
   }
-  throw new Error("GraphQL isteği 429 nedeniyle 5 denemede başarısız oldu");
 }
 
 // Tip adını sarmalayıcılardan (NON_NULL, LIST) arındırarak yazdırır.
