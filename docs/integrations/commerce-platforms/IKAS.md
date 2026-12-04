@@ -141,7 +141,21 @@ Kullanıcının kendi mağazasında **bu ürün için açılan** özel uygulamay
 | Kayan nokta izi | 669 işlemden birinin tutarı kaynakta `1495.1999999999998` olarak geldi. Tutarlar ham haliyle saklanıp para birimi basamağına (TRY için 2) belgelenmiş kuralla yuvarlanmalı ([para kuralı](../../ARCHITECTURE-HYPOTHESES.md#para-kurali)). |
 | Taksit | Vade farkı olan 53 örnek siparişin hepsi 2–12 taksitli; işlem tutarı taksit toplamıyla yalnız 12'sinde eşit. Taksit alanlarının anlamı ödeme kuruluşu dökümüyle doğrulanmalı. |
 
-**Panel karşılaştırması (aynı gün, üçüncü tur):** Kullanıcının ikas panelinde gördüğü toplam sipariş sayısı 5.515; yeniden yapılan aktarımda API'nin bildirdiği ve okunan sayı da 5.515. Arada gelen 2 yeni sipariş ve 1 güncellenmiş sipariş yeni sürüm olarak alındı, diğerlerinde kopya oluşmadı. Kullanıcının seçtiği 10 siparişin (#4932, #5426, #5640, #5881, #6263, #6305, #6344, #6352, #6483, #6508) tutar dökümü çıkarıldı; 9'u iade, kısmi iade veya iptal durumunda. Dökümde de "sipariş net tutarı iadeyi yansıtmıyor, tahsilat işlemleri yansıtıyor" bulgusu tekrar görüldü. Panel tarafındaki tutar ve tarih karşılaştırması kullanıcının onayını bekliyor.
+**Panel karşılaştırması (aynı gün, üçüncü tur):** Kullanıcının ikas panelinde gördüğü toplam sipariş sayısı 5.515; yeniden yapılan aktarımda API'nin bildirdiği ve okunan sayı da 5.515. Arada gelen 2 yeni sipariş ve 1 güncellenmiş sipariş yeni sürüm olarak alındı, diğerlerinde kopya oluşmadı. Kullanıcının seçtiği 10 siparişin (#4932, #5426, #5640, #5881, #6263, #6305, #6344, #6352, #6483, #6508) tutar dökümü çıkarıldı; 9'u iade, kısmi iade veya iptal durumunda. Dökümde de "sipariş net tutarı iadeyi yansıtmıyor, tahsilat işlemleri yansıtıyor" bulgusu tekrar görüldü. Kullanıcı 10 siparişin bütün tutarlarının panelle aynı olduğunu doğruladı.
+
+**Panel durum metinlerinin kaynağı (kullanıcı karşılaştırması, 4 Aralık 2026):** Panelde "sipariş durumu" olarak görünen metin `Order.status` değil, **`orderPackageStatus`** alanıdır; ödeme durumu `orderPaymentStatus` alanıdır. `Order.status` panelde doğrudan gösterilmeyen ayrı bir yaşam döngüsü alanıdır. Doğrulanan eşleşmeler:
+
+| API alanı ve değeri | Paneldeki metin |
+|---|---|
+| `orderPackageStatus = DELIVERED` | Teslim Edildi |
+| `orderPackageStatus = FULFILLED` | Gönderildi |
+| `orderPackageStatus = REFUND_REQUEST_ACCEPTED` | İade Talebi Onaylandı |
+| `orderPaymentStatus = REFUNDED` | Ödeme İade Edildi |
+| `orderPaymentStatus = PARTIALLY_PAID` | Kısmi Ödendi |
+
+Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerde `orderPackageStatus` dağılımı: DELIVERED 3.645, FULFILLED 1.611, REFUNDED 125, UNFULFILLED 52, READY_FOR_SHIPMENT 32, CANCELLED 14, REFUND_REQUEST_ACCEPTED 14, REFUND_REQUESTED 8, REFUND_REJECTED 7, PARTIALLY_REFUNDED 6, PARTIALLY_DELIVERED 1. Ürünün kendi ekranlarında durumlar kendi terim sözlüğümüzle ([D-024](../../DECISION-REGISTER.md#onaylı-kararlar)) gösterilir; kaynak alan adı ve değeri ayrıntıda izlenebilir kalır.
+
+**Taksit sayısı:** Başarılı satış işleminde `paymentMethodDetail.installment.installmentCount` ile görülebiliyor. Okunan 494 başarılı satışta: 1 taksit 440, 2 taksit 28, 3 taksit 16, 4 taksit 3, 6 taksit 2; 5, 8, 10 ve 12 taksit birer işlem; 1 işlemde taksit bilgisi yok. Bu dağılım iadeli siparişler ağırlıklı bir örnekten geliyor; bütün mağaza için tüm siparişlerin tahsilatı okunmalı.
 
 Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
 
