@@ -90,7 +90,7 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | Backend dili | TypeScript (Node.js); Python bilimsel hesap; Go/Rust tetikle | Faz 0 | D-008 |
 | Oturumlu uygulama arayüzü | React + TypeScript; yoğun etkileşimli çalışma alanı için Vite tabanlı tek sayfa uygulama | Faz 0 | D-008 |
 | İşlemsel veritabanı | PostgreSQL | Faz 0 | D-008 |
-| İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında | Faz 0 | D-008 |
+| İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında; iş durumu bizim tablomuz, teslim katmanı için pg-boss ve pgmq mimari denemede karşılaştırılır ([ADR önerisi](#adr-is-kuyrugu)) | Faz 0 | D-008, D-021 |
 | Kimlik ve oturum | İki yol: uygulama içi kütüphane veya kimlik sağlayıcı (kendi barındırılan: Keycloak, Zitadel; yönetilen: Auth0, Clerk vb.). Ölçütler: MFA ve passkey, kurumsal SSO/SAML ve SCIM ([SRC-247](sources/12-enterprise-guvenlik-ve-davranis.md)), D-020 çok şirketli üyelik, veri yerleşimi, maliyet ve bağımlılık riski | Faz 0; pilotta iç giriş gerektiği için | D-022, D-006 |
 | İşlem e-postası | Şifre sıfırlama, davet, e-posta doğrulama ve bildirimler için gönderim servisi; SPF/DKIM/DMARC | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-022 |
 | Sır ve anahtar yönetimi | Zarf şifreleme; yerelde yerel anahtar, sunucuda yönetilen anahtar servisi | Faz 0 (yerel); sunucuya geçişte (yönetilen, D-023) | D-007 |
@@ -101,6 +101,43 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | Alan adı, DNS, CDN | Marka adı seçildikten sonra; pilot geçici teknik alan adıyla çalışabilir | Açılış hazırlığı | D-015, D-022 |
 | Abonelik ve ödeme alma | Paket ve kota modeline göre | Açılış hazırlığı | D-011 |
 | Yardım merkezi ve durum sayfası | Barındırılan veya statik | Açılış hazırlığı | D-022 |
+
+<a id="adr-is-kuyrugu"></a>
+**İş kuyruğu ve iş yaşam döngüsü (ADR önerisi, 4 Aralık 2026; kullanıcı onayı bekliyor)**
+
+*Bağlam.* Veri çekme, yeniden hesaplama, dışa aktarım ve bilimsel işler uzun sürer, kesilebilir ve tekrar edilebilir. [D-021](DECISION-REGISTER.md#onaylı-kararlar) gereği karar hedef duruma (çok bölge, çok mağaza, çok entegrasyon) göre verilir. Dış denetim listesi iş yaşam döngüsü, kalıcı sahiplik, checkpoint ve kiracı adaletini ürün öncesi işler arasında sayar.
+
+*Ayrım — üç farklı ihtiyaç tek kuyruğa konmaz:*
+
+| İhtiyaç | Örnek | Yön |
+|---|---|---|
+| İş yönetimi | Bir mağazanın bir akışını eşitle, maliyeti yeniden hesapla, araştırmayı çalıştır | PostgreSQL içinde (bu öneri) |
+| Uzun, çok adımlı süreç | Günler süren, zamanlayıcılı, adım adım ilerleyen bilimsel iş | Önce aynı yapı; ölçülen ihtiyaçla iş akışı motoru (ör. Temporal) |
+| Yüksek hacimli olay akışı | Reklam, site davranışı, tıklama olayları | İş kuyruğundan geçmez; ayrı alım hattı ve analitik depo (ölçümle, ClickHouse benzeri) |
+
+*Önerilen karar.*
+1. **İş durumu bizim sözleşmemizdir, kütüphanenin değil.** Bir `job` kaydı: tenant, bölge, sağlayıcı/mağaza, iş türü, tekrar önleme anahtarı, durum (bekliyor, çalışıyor, tekrar denenecek, durduruldu, iptal, kısmen tamamlandı, tamamlandı, kalıcı hata, karantina), deneme sayısı ve bütçesi, sahiplik süresi (lease) ve son yaşam sinyali, ilerleme ve checkpoint, hata kodu, sürüm bilgileri. Checkpoint, verinin yazıldığı işlemle birlikte ilerler (mimari denemede uygulandı: [README](../experiments/arch-spike/README.md#testler)). Bu kayıt ürün durumudur; kullanıcıya gösterilen ilerleme buradan okunur.
+2. **İş oluşturma veriyle aynı işlemde yapılır.** Sipariş yazıldı ve hesaplama işi oluştu birlikte kalıcı olur veya hiçbiri olmaz; ayrı bir kuyruk sisteminde bunun için ek bir aktarım katmanı (outbox) gerekirdi.
+3. **Teslim katmanı (işi bir işçiye verme, bekleme, tekrar zamanlama) değiştirilebilir bir modülün arkasındadır.** Kod yalnız iş sözleşmesini görür; motor değişirse bu modül değişir, ürün değişmez.
+4. **İki dil:** TypeScript ve Python işçileri aynı sözleşmeyi kullanır; sözleşme belgelenmiş tablolar ve SQL fonksiyonlarıdır ([çok dilli sözleşme](#cok-dilli-sozlesme)).
+
+*Teslim katmanı adayları (birincil kaynaklardan, 4 Aralık 2026):*
+
+| Aday | Lisans | Dil desteği | Not |
+|---|---|---|---|
+| [pg-boss](https://github.com/timgit/pg-boss) | MIT | Node (22.12+); README'ye göre Node dışı çalışma ortamları için işlemlerin çoğunda SQL desteği | Tekrar ve üstel bekleme, dead letter, öncelik, zamanlama, eşzamanlılık politikaları hazır. PostgreSQL 13+. Güncel sürüm npm'den doğrulanamadı (erişim engeli). |
+| [pgmq](https://github.com/pgmq/pgmq) | PostgreSQL License | Resmî Python ve Rust istemcisi; TypeScript istemcileri topluluk yapımı | SQS benzeri mesaj kuyruğu; görünürlük süresi dolunca mesaj yeniden görünür. Eklenti olmadan yalnız SQL ile kurulabilir; PostgreSQL 15–18. İş yaşam döngüsü (tekrar politikası, zamanlama) üstüne bizim yazmamız gerekir. |
+| [Graphile Worker](https://worker.graphile.org/docs/sql-add-job) | MIT | İş SQL ile her dilden eklenir; işçiler Node | `add_job` veritabanı sahibi yetkisi ister (SECURITY DEFINER sarmalayıcı önerilir). Python işçisi için uygun değil. |
+| [Procrastinate](https://github.com/procrastinate-org/procrastinate) | MIT | Python | PostgreSQL 15+, Python 3.11+; proje ek bakımcı arıyor. Node tarafını karşılamaz. |
+| Kendi ince teslim katmanımız | — | Dilden bağımsız SQL | `FOR UPDATE SKIP LOCKED` ile iş alma (PostgreSQL 9.5'ten beri; [SELECT, kilitleme maddesi](https://www.postgresql.org/docs/current/sql-select.html)). Bağımlılık yok, ama tekrar, temizlik ve zamanlama bakımı bize kalır. |
+
+Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin aynı işi alabilmesi, kiracı başına adil zamanlama ve kota, sahiplik süresi ve yaşam sinyali, iş oluşturmanın veri işlemine katılması, tablo şişmesi altında davranış, bakım yükü. Rails 8'in veritabanı tabanlı kuyruğu (Solid Queue) varsayılan yapması ve aynı `SKIP LOCKED` yöntemini kullanması bu yaklaşımın ana akımda olduğunu gösterir ([solid_queue](https://github.com/rails/solid_queue)); bizim yük profilimizi kanıtlamaz.
+
+*Bilinen riskler ve işletme kuralları* ([Microsoft, Nisan 2026](https://techcommunity.microsoft.com/blog/adforpostgresql/potential-consequences-of-using-postgres-as-a-job-queue/4514332)): sık güncellenen kuyruk tablolarında ölü satır birikmesi ve vacuum'un yetişememesi, yabancı anahtar kilitlerinden MultiXact beklemeleri, yüksek WAL hacmi. Karşılıkları: kuyruk tablolarına özel daha sık autovacuum, biten işlerin bölümlenip (partition) toptan silinmesi, sıcak kuyruk tablosunda yabancı anahtar kullanmamak, ölü satır ve kuyruk derinliğinin izlenmesi. Kaynağın kaba eşiği (yaklaşık 100 eşzamanlı işçinin altı sorunsuz) bizim ölçümümüz değildir; [yük testinde](#poc-d008) doğrulanır.
+
+*Geçiş tetikleri (ölçümle, ADR ile):* iş hızı veya iş alma gecikmesi hedefi kuyruk ayarı ve bölümlemeye rağmen aşılırsa; bölgeler arası iş dağıtımı gerekirse; çok adımlı, zamanlayıcılı süreçler elle yönetilemez olursa (iş akışı motoru); olay hacmi iş kuyruğuna girmeye başlarsa (akış sistemi). Taşınan yalnız teslim katmanıdır; iş sözleşmesi aynı kalır.
+
+*Alternatifler.* Baştan Kafka/NATS veya Redis tabanlı kuyruk: ikinci altyapı, iş ile veri arasında ek outbox ve ikinci yedek/izleme noktası gerektirir; bugünkü iş hacmi için gerekçesi ölçülmedi. Baştan Temporal: kalıcı iş akışı için güçlü, ama ayrı bir hizmet ve kendi veritabanı demektir ([persistence](https://docs.temporal.io/self-hosted-guide/persistence)); çok adımlı süreç ihtiyacı doğunca değerlendirilir. *Geri alınabilirlik:* teslim katmanı değiştirilebilir; iş sözleşmesi pahalı değişir, bu yüzden ürün kodundan önce sabitlenir.
 
 <a id="alan-adi-ve-url"></a>
 **Alan adı ve URL yapısı ilkeleri (öneri)**
