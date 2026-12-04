@@ -1,0 +1,214 @@
+# Mantıksal mimari hipotezleri — karar değildir
+
+[Merkez indeks](INDEX.md) · [Ürün başlangıcı](PRODUCT-BASELINE.md) · [Karar kaydı](DECISION-REGISTER.md)
+
+| Mantıksal alan | Sorumluluk | Güven sınırı |
+|---|---|---|
+| Experience | Panel, terminal, kullanıcı dokümantasyonu | Sadece güvenli ve yetkili sonuçlar |
+| Control | Tenant, kimlik, entitlement, politika, quota | Yönetim yetkisi ayrı |
+| Integration | Connector, kaynak veri, retry, karantina; [sağlayıcı sözleşmesi](INTEGRATION-STANDARD.md) | Dış veri güvenilmez; kimlik bilgileri izole |
+| Commerce/Finance | Kanonik olaylar, finans kuralları, mutabakat | Tenant bazında özel veri ve sonuç |
+| Semantic/Query | Metrik, boyut, filtre, toplama, veri kalitesi | Türetilmiş veri yetkisi |
+| Shared Knowledge | Lisanslı global olay/ekonomi/bilim verisi | Özel müşteri girdisi içermez |
+| Restricted Intelligence | Bilimsel yürütme, hesaplama grafiği, etki, tahmin | Sunucu tarafında, tenant kapsamı |
+| Research | Deney, model registry, benchmark, release | Üretimden ayrılmış; yetkili erişim |
+| Management | Telemetri, yedek, kurtarma, güvenlik | Ayrı operasyon rolleri |
+
+Bu alanlar fiziksel servis listesi değildir. Kritik finansal sonuçların doğruluğu ile dış istihbarat/AI kullanılabilirliği birbirinden bağımsız olmalıdır (SRC-115, 138, 245–251, 289).
+
+<a id="teknoloji-adaylari"></a>
+## İlk teknoloji karşılaştırması (öneri)
+
+- Ana backend: Go, Java + Spring Boot/Modulith, TypeScript + Fastify, C# + ASP.NET Core. Rust/Axum ve Rails de alternatif olarak değerlendirilir.
+- Panel: React/Vite ve Next.js aynı yoğun analitik senaryoda karşılaştırılır; kamu sitesi ve oturumlu uygulama ayrı ihtiyaçtır.
+- İşlemsel veri: PostgreSQL güçlü aday; alternatifler ve tenant modeli doğrulanmalıdır.
+- Bilimsel yürütme: Python ekosistemi; DuckDB/Polars/Arrow gibi açık araçlar, gerekli durumda Rust; üretim hesaplaması referans testlere tabi.
+- Analitik: PostgreSQL özetleri ile ClickHouse veya uygun analitik motorlar karşılaştırılır. Başlangıçtan her veri sistemi kurulmaz.
+- Başlangıç topolojisi: modüler çekirdek, ayrılabilir worker, özel araştırma ve hesaplama güven sınırları. Fiziksel ayrımlar tehdit, iş yükü ve operasyon maliyetine göre seçilir.
+
+İlk araştırma referansları: [Go diagnostics](https://go.dev/doc/diagnostics), [Spring Modulith](https://spring.io/projects/spring-modulith/), [Fastify plugins](https://fastify.dev/docs/latest/Reference/Plugins/), [ASP.NET Core performance](https://learn.microsoft.com/en-us/aspnet/core/performance/overview), [DuckDB Python](https://duckdb.org/docs/stable/clients/python/overview). Bu kaynaklar araç yeteneklerini destekler; projeye özgü performans üstünlüğünü kanıtlamaz.
+
+**3 Aralık 2026 — adayların ölçüm kapsamı.** API ve bağlayıcı için Go, JVM, TypeScript veya .NET arasından iş yüküne ve bakım kapasitesine göre kısa liste oluşturulur. Rust/Axum uygun bir API adayı olarak aynı koşullarda denenebilir. Hesaplamada önce uygun hazır motor ölçülür. Örneğin Python üzerinden Polars'ın Rust çekirdeği kullanılabilir. Özel bir Rust uygulaması, profil belirli bir hesaplama darboğazı gösterdiğinde aynı veri, doğruluk koşulları ve kaynak bütçesinde karşılaştırılır. Dağıtım ve yönetilen servis kararı D-007, uygulama adayları D-008, bilimsel yöntem ve veri uygunluğu D-009 kapsamında açık. [Axum](https://github.com/tokio-rs/axum) · [Rust bellek sahipliği](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html) · [Polars](https://docs.pola.rs/) · [G3 ölçüm planı](platform/PERFORMANCE_ENGINEERING_STANDARD.md#teknoloji-poc-olcum-plani)
+
+Shopify'ın modüler çekirdek deneyimi, bileşen bağımlılıklarının yönetimi için bir örnektir. Discord'un Read States vakası, belirli bir Go servisinde ölçülen gecikme sıçramalarının Rust alternatifini deneme gerekçesi olduğunu gösterir. Projemiz için karar kanıtı, kendi iş yükümüzün sonuçlarıdır. [Shopify mühendislik yazısı](https://shopify.engineering/shopify-monolith) · [Discord Read States vakası](https://discord.com/blog/why-discord-is-switching-from-go-to-rust)
+
+<a id="adr-d008-taslak"></a>
+## ADR taslağı — D-008 teknoloji ve fiziksel sınırlar (dil ve yığın 4 Aralık 2026 onaylı; diğer bileşenler öneri)
+
+**Durum:** 3 Aralık 2026 ilk öneri; **4 Aralık 2026'da kanıtla revize edildi** (aşağıda). Dil karşılaştırma PoC'si yapılmadı ve artık önerilmiyor; yerine mimari deneme önerilir. [D-021](DECISION-REGISTER.md#onaylı-kararlar) uyarınca hedef duruma göre değerlendirilir: çok bölgeli, çok sağlayıcılı (pazar yeri, ödeme, muhasebe, reklam), çok mağazalı veri çekme; simülasyon ve kişiselleştirilebilir arayüz; mobil, tablet ve masaüstü istemciler. Kütüphane olgunluğu, lisans ve mevzuat uygunluğu kesinleşmeden güncel birincil kaynakla yeniden kontrol edilir.
+
+**Önerilen dil ve iş yükü eşlemesi**
+
+| İş yükü | Doğası | Önerilen dil | Gerekçe |
+|---|---|---|---|
+| Entegrasyon ve veri çekme | Yoğun eşzamanlı ağ isteği, sağlayıcı limitleri, webhook, yeniden deneme | TypeScript (Node.js) | Ağ beklemesi ağırlıklı iş; Node.js'in olay döngüsü bu iş için uygundur. Ölçek, işçi sayısı, kuyruk ve adil zamanlamayla büyür. Ölçülen bir darboğaz çıkarsa yalnız o parça Go'ya taşınır (tetik aşağıda). |
+| Finans çekirdeği ve ürün API'si | İş kuralı, finansal doğruluk, tenant ve yetki | TypeScript (Node.js) | Finansal kurallar tek dilde ve tek yerde kalır; para kuralı aşağıda |
+| Simülasyon, tahmin, istatistik | Ağır sayısal hesap | Python | Bilimsel ekosistem; sıcak noktalar Rust uzantısıyla (PyO3) hızlandırılabilir |
+| Arayüz | Yoğun etkileşim, büyük tablo/grafik, cihaz profilleri | TypeScript + React | Arka uçla aynı dil; tipler sözleşmeden üretilir |
+| Kullanıcı formülü yürütme | Güvenli ve sınırlı hesap | SQL'e derlenen kısıtlı ifade dili; gerekirse Rust/WASM sandbox | `eval` yok; [güvenli yürütme ilkeleri](platform/tooling/DATA-VIEWS-AND-EDITORS.md#362-güvenli-yürütme-ilkeleri) |
+
+Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekme) ve **Python** (bilimsel hesap). Go ve Rust yalnız aşağıdaki tetiklerle, tanımlı sınırlarda ve ADR ile eklenir.
+
+**4 Aralık 2026 revizyonunun kanıtı:** 3 Aralık önerisi (Go veya .NET) akıl yürütmeye dayanıyordu. Kanıt farklı yönü gösterdi:
+- Bu sektörde büyük ölçekte çalışan firmalar ana dil olarak TypeScript/Node.js veya Ruby kullanıyor; ölçeği dil değiştirerek değil mimariyle (kuyruk, analitik veritabanı, iş akışı motoru) çözüyor. ikas yalnız TypeScript kullandığını belirtiyor ([ikas](https://support.ikas.com/which-programming-language-is-used-for-development)); Triple Whale Node.js, TypeScript ve Python ile ClickHouse ve Temporal kullanıyor ([iş ilanı](https://job-boards.greenhouse.io/triplewhale/jobs/5003348008), [ClickHouse](https://www.triplewhale.com/blog/clickhouse-triple-whale)); Shopify Ruby modüler monolit ve yalnız sistem işlerinde Go/Rust kullanıyor ([Shopify](https://shopify.engineering/shopify-monolith)); Lifetimely Ruby on Rails kullanıyor (iş ilanı). Bunlar iş ilanı ve firma yazılarıdır; tam teknik mimari belgesi değildir.
+- Kodu ağırlıkla yapay zekâ ajanları yazacak (kullanıcı girdisi). GitHub Octoverse 2025'e göre TypeScript GitHub'ın en çok kullanılan dili oldu ve GitHub bunu kısmen yapay zekâ araçlarına bağlıyor ([Octoverse](https://github.blog/news-insights/octoverse/octoverse-a-new-developer-joins-github-every-second-as-ai-leads-typescript-to-1/)). Kod modelleri eğitim verisinde çok bulunan dillerde daha başarılıdır ([MultiPL-E](https://arxiv.org/pdf/2208.08227)). Go ve C# için güncel modellerle doğrudan karşılaştırma bulunamadı.
+- Arayüz ve arka uç aynı dilde olunca tipler ve araç zinciri ortaktır; ajanın ve bakımın bilmesi gereken dil sayısı düşer.
+
+**Değerlendirilip seçilmeyenler:** Go ve .NET ana dil olarak (bu sektörde ana dil örneği bulunamadı; üçüncü dil maliyeti). Ruby on Rails (olgun ve verimli, ancak arayüzle tip paylaşımı yok, üçüncü dil olur ve bizim ihtiyacımızda TypeScript + Python'ın karşılamadığı bir yetenek getirmez; Shopify ve Lifetimely örnekleri ekiplerinin Rails uzmanlığına dayanır).
+
+<a id="para-kurali"></a>
+**Para kuralı:** Tutarlar sağlayıcıdan gelir (ör. ikas `netTotalFinalPrice`), ama ürün bu tutarlarla **yeni hesaplar** yapar: toplamlar, komisyon yüzdeleri, iade düşümü, gider paylaştırma, kur çevirisi. Bilgisayarların varsayılan ondalıklı sayı tipi (JavaScript `number`, Python `float`) bazı ondalıkları tam tutamaz (`0,1 + 0,2 = 0,30000000000000004`); binlerce işlemde bu küçük hatalar birikir ve mutabakat birkaç kuruşla tutmaz. Bu yüzden: (1) Sağlayıcıdan gelen tutar ilk okunduğu anda tam ondalık olarak alınır, kayan noktalı sayıya hiç dönüştürülmez. (2) Veritabanında `NUMERIC` kullanılır. (3) Kodda tutar her zaman tam ondalık tip (decimal kütüphanesi; Python'da `Decimal`) veya en küçük para birimi cinsinden tam sayı olarak, para birimi koduyla birlikte taşınır. (4) Yuvarlama yöntemi ve yuvarlamanın satırda mı toplamda mı yapılacağı tek yerde tanımlanır ve referans örneklerle test edilir. Kayan noktalı sayının para için kullanımı otomatik kontrolle (lint) yasaklanır. Sağlayıcı biçimleri (Shopify metin ondalık, ikas `Float`, ödeme sağlayıcılarında en küçük birim), kuruş basamakları, çoklu para birimi ve yerel gösterim: [para tipi sözleşmesi](platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi).
+
+**Go ve Rust tetikleri (baştan yeri belli, ölçümle açılır)**
+
+| Yer | Tetik koşulu |
+|---|---|
+| Python hesaplama çekirdeği (PyO3) | Profil, hazır motorların (Polars/DuckDB/NumPy) aynı doğruluk ve kaynak bütçesinde hedefi karşılamadığı belirli bir sıcak noktayı gösterir. |
+| Tarayıcıda WASM modülü | Hedef cihaz profilinde büyük veri hesabı veya çizimi etkileşim bütçesini aşar ve sunucu tarafı toplama çözüm değildir. |
+| Formül/ifade sandbox'ı | SQL'e derleme ihtiyacı karşılamaz ve kullanıcı tanımlı hesabın izole yürütülmesi gerekir. |
+| Bağlayıcı veya API sıcak yolu (Go veya Rust) | Node.js, ölçülen bir eşzamanlılık, gecikme veya bellek sorununu işçi sayısı ve mimari ayarla aynı yükte çözemez; yalnız o parça ayrı süreç olarak taşınır (örnek: [Discord Read States](https://discord.com/blog/why-discord-is-switching-from-go-to-rust); Shopify'ın sistem işlerinde Go/Rust kullanımı). |
+
+**Hedefe göre baştan kurulacak yapılar (altyapı miktarı yükle büyür)**
+
+- **Modüler sınırlar ve fiziksel parçalar:** başlangıçta API + alan modülleri, aynı kod tabanından ayrı süreç olarak entegrasyon/arka plan işçisi ve Python hesaplama işçisi. Mikroservis sayısı artırılmaz; ayrı servis yalnız güven sınırı, iş yükü veya bölge gerektirdiğinde çıkarılır.
+- **Bölge farkında tenant modeli:** her işletmenin ev bölgesi ve tenant kimliği bütün kayıtlarda; ölçek yeni hücre (cell) ekleyerek büyür. Veri yerelleştirme kuralları (KVKK, GDPR vb.) birincil kaynak ve hukuki inceleme ile doğrulanır ([D-007](DECISION-REGISTER.md)).
+- <a id="ozellik-erisimi"></a>**Özellik erişimi (paket) katmanı:** Paketler ([D-011](DECISION-REGISTER.md)) henüz belli değil, ama kod paket adı bilmez. Her ekran ve işlem "bu işletme bu özelliği kullanabilir mi?" sorusunu tek bir merkezi kontrol üzerinden sorar; özellik listesi, paket → özellik eşlemesi ve kota sınırları kodda değil, yapılandırma verisinde tutulur. Pilotta tek bir "pilot" paketi bütün özellikleri açar; paketler sonradan yalnız veri değiştirilerek tanımlanır. Kullanıcı rolü (yetki), paket (erişim hakkı), veri yeterliliği ve bilimsel uygunluk ayrı kontrollerdir (SRC-161).
+  - **Görünürlük durumları (öneri):** *açık*; *kilitli* (pakette yok, görünür, kısa değer açıklaması ve gerçek müşteri verisi yerine sentetik örnek veriyle önizleme, yükseltme yolu); *gizli* (bu işletme için anlamsız olan, ör. bağlı olmayan bir entegrasyonun ekranı); *yetkisiz* (rolü olmayan kullanıcıdan gizlenir). Kilit işaretleri seçici kullanılır: ana menü kalabalıklaşmaz, boş veya bozuk ekran gösterilmez. Hangi özelliğin kilitli mi gizli mi görüneceği her özelliğin yapılandırmasında tutulur. Tanıtım sitesindeki demo hesap bu önizlemenin yerine geçmez, onu tamamlar.
+- **Veri çekme hattı:** sağlayıcı başına bağlayıcı; (tenant, sağlayıcı) başına hız sınırı ve adil zamanlama; imza doğrulama → ham kaydı kalıcı yaz → kabul → asenkron işleme; karantina; idempotent tekilleştirme ([ikas §6](integrations/commerce-platforms/IKAS.md#6-senkronizasyon-ve-değişiklik-güvenliği)).
+- **Ham ve normalize kayıt, iki zaman ekseni:** ham yanıt hash ve alınma zamanıyla saklanır; finansal kayıtlarda olay zamanı ile öğrenilme zamanı ayrıdır. Geç gelen düzeltme ve "o tarihte bilinen" görünüm ([OY-26](CAPABILITY-MAP.md#oy-26)) buna dayanır.
+- **Para temsili:** tutarlar kayan noktalı sayı ile tutulmaz; veritabanında `NUMERIC`, uygulamada decimal tip veya en küçük para birimi cinsinden tam sayı; yuvarlama kuralı referans örneklerle sabitlenir.
+- **Olay ve kuyruk sözleşmesi (outbox):** başlangıçta PostgreSQL tabanlı kuyruk; yük gerektirirse aynı sözleşmeyle NATS/Kafka benzeri bir sisteme geçilir.
+- **Analitik ayrımı:** metrik sorguları semantik katman üzerinden; arkadaki motor PostgreSQL özetlerinden ClickHouse benzeri bir motora ölçümle geçebilir, API değişmez.
+- **Hesaplama iş sözleşmesi:** simülasyon ve uzun işler kabul/durum/iptal/kota sözleşmesiyle; motor ve dil bu sözleşmenin arkasındadır.
+- **API ve istemci:** REST + OpenAPI, uzun işlerde kabul + durum, ilerleme için SSE; mobil, tablet ve masaüstü [istemci profilleri](platform/PERFORMANCE_ENGINEERING_STANDARD.md#istemci-performans-profilleri) sayfalama ve sunucu tarafı toplama sözleşmesine girer.
+
+<a id="sistem-bilesenleri"></a>
+**Sistem bileşenleri ve karar zamanı (öneri)**
+
+| Bileşen | Önerilen yön ve adaylar | Ne zaman kararlaşır | Bağlı karar |
+|---|---|---|---|
+| Backend dili | TypeScript (Node.js); Python bilimsel hesap; Go/Rust tetikle | Faz 0 | D-008 |
+| Oturumlu uygulama arayüzü | React + TypeScript; yoğun etkileşimli çalışma alanı için Vite tabanlı tek sayfa uygulama | Faz 0 | D-008 |
+| İşlemsel veritabanı | PostgreSQL | Faz 0 | D-008 |
+| İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında | Faz 0 | D-008 |
+| Kimlik ve oturum | İki yol: uygulama içi kütüphane veya kimlik sağlayıcı (kendi barındırılan: Keycloak, Zitadel; yönetilen: Auth0, Clerk vb.). Ölçütler: MFA ve passkey, kurumsal SSO/SAML ve SCIM ([SRC-247](sources/12-enterprise-guvenlik-ve-davranis.md)), D-020 çok şirketli üyelik, veri yerleşimi, maliyet ve bağımlılık riski | Faz 0; pilotta iç giriş gerektiği için | D-022, D-006 |
+| İşlem e-postası | Şifre sıfırlama, davet, e-posta doğrulama ve bildirimler için gönderim servisi; SPF/DKIM/DMARC | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-022 |
+| Sır ve anahtar yönetimi | Zarf şifreleme; yerelde yerel anahtar, sunucuda yönetilen anahtar servisi | Faz 0 (yerel); sunucuya geçişte (yönetilen, D-023) | D-007 |
+| Barındırma ve bölge | Yönetilen konteyner + yönetilen PostgreSQL | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-007 |
+| Gözlem ve hata izleme | OpenTelemetry + hata izleme | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-005 |
+| Yedekleme ve geri yükleme | Yönetilen veritabanı yedeği ve düzenli geri yükleme testi | Gerçek veri sunucuya girmeden önce | D-005, D-007 |
+| Tanıtım web sitesi | Uygulamadan ayrı; arama motoru için sunucu tarafında veya statik üretilen sayfalar (ör. Next.js, Astro) | Açılış hazırlığı | D-022 |
+| Alan adı, DNS, CDN | Marka adı seçildikten sonra; pilot geçici teknik alan adıyla çalışabilir | Açılış hazırlığı | D-015, D-022 |
+| Abonelik ve ödeme alma | Paket ve kota modeline göre | Açılış hazırlığı | D-011 |
+| Yardım merkezi ve durum sayfası | Barındırılan veya statik | Açılış hazırlığı | D-022 |
+
+<a id="alan-adi-ve-url"></a>
+**Alan adı ve URL yapısı ilkeleri (öneri)**
+
+- **Marka bağımsızlığı ([D-014](DECISION-REGISTER.md#onaylı-kararlar)):** Alan adı kodda sabit yazılmaz, yapılandırmadan gelir. Ad seçilene kadar pilot geçici bir teknik alan adıyla çalışır.
+- **Yüzeylerin ayrılması** (`ornek.com` yer tutucudur): `ornek.com` tanıtım sitesi (`www.` ana adrese kalıcı yönlenir); `app.` oturumlu uygulama; `help.` veya `docs.` yardım; `status.` durum sayfası; `api.` dışa açık API (ileride). Tanıtım sitesi ile uygulama ayrı yayınlanır; biri diğerinin yayınını beklemez.
+- **Uygulama adresi için öneri: `app.ornek.com`.** Alternatif olarak ayrı bir alan adı (`ornek.app` gibi) değerlendirildi. `app.` alt alan adı tercih edilir: kullanıcı tek markayı ve tek alan adını görür (sahte giriş sayfalarına karşı daha anlaşılır), alınacak ve yenilenecek tek alan adı vardır, e-posta da aynı alan adından gider. Ayrı alan adının tek üstünlüğü tanıtım sitesiyle çerezlerin tamamen ayrılmasıdır; aynı ayrım oturum çerezini yalnız `app.` alanına bağlayarak sağlanır. Marka adı seçildiğinde `.app` ve benzeri uzantılar savunma amaçlı alınıp ana adrese yönlendirilebilir. Kesin karar [D-022](DECISION-REGISTER.md) ve D-015 ile verilir.
+- **İşletme bağlamı yolda, alt alan adında değil:** `app.ornek.com/o/{isletme}/...`. Gerekçe: D-020 şirketler arası geçiş, tek oturum çerezi, sertifika ve DNS sadeliği. İşletmeye özel alan adı kurumsal talep doğarsa ayrıca değerlendirilir.
+- **İşletme kimliği adda değil, kalıcı kimlikte:** `{isletme}` işletmenin değişmeyen kısa kimliğidir; işletme adı değişince paylaşılmış bağlantılar kırılmaz.
+- **Hesap sayfaları ([D-025](DECISION-REGISTER.md#onaylı-kararlar)):** İngilizce ve dilden bağımsız: `/login`, `/signup`, `/forgot-password`, `/reset-password/{belirteç}`, `/invite/{belirteç}`, `/verify-email/{belirteç}`. Barındığı alt alan adı (`app.ornek.com` veya ayrı kimlik servisi için `accounts.ornek.com`) kimlik altyapısı seçimiyle [D-022](DECISION-REGISTER.md) kapsamında belirlenir. Belirteçler tek kullanımlık ve sürelidir; URL'de e-posta veya kişisel veri bulunmaz. Şifre sıfırlama, hesabın var olup olmadığını açığa vurmaz ("Bu e-posta kayıtlıysa bağlantı gönderildi").
+- **Demo:** Ayrı bir kod tabanı değil, uygulamanın içinde salt okunur bir sentetik işletmedir. Tanıtım sitesindeki "Demoyu incele" bu işletmeye geçici oturumla girer. Demo verisi sentetik sınıfta tutulur ve gerçek finansal sonuçlara hiçbir zaman karışmaz ([veri sınıfları](discovery/HOLISTIC-ECOSYSTEM-CAPABILITY-AUDIT.md)). Bu yüzden veri modeli sentetik işletme işaretini baştan taşır.
+- **Tanıtım sitesinde dil ([D-025](DECISION-REGISTER.md#onaylı-kararlar)):**
+  - **Her dil önek alır, İngilizce dahil:** `ornek.com/en/...`, `ornek.com/tr/...`, `ornek.com/de/...`. Önekler yalnız dil kodudur (ISO 639-1); bölgeye göre içerik gerçekten farklılaşırsa (fiyat, para birimi, yasal metin) `en-gb` gibi bölgeli önek o zaman eklenir. Para birimi dilden ayrı bir seçimdir.
+  - **Adresin geri kalanı o dilde:** `ornek.com/tr/fiyatlar`, `ornek.com/en/pricing`, `ornek.com/tr/araclar/kargo-gideri-hesaplama`. Küçük harf, kelimeler arası tire, parametresiz. Türkçe karakterler adrese ASCII karşılığıyla yazılır (ı→i, ş→s, ğ→g, ü→u, ö→o, ç→c); Google ASCII dışı karakterleri önermez ve sayfa metninde Türkçe kalır.
+  - **Kök adres (`ornek.com/`) içerik taşımaz; yönlendirir ve `x-default` olur.** Sıra: (1) kullanıcının daha önce dil seçiciyle yaptığı seçim, (2) yoksa tarayıcı dili destekleniyorsa o dil, (3) yoksa `/en/`. IP veya konuma göre yönlendirme yapılmaz. Google bu tür yönlendiren ana sayfaları `x-default` kullanım alanı olarak anar.
+  - **İç sayfalar asla yönlendirmez.** `ornek.com/tr/blog/...` adresine gelen herkes, tarayıcısı hangi dilde olursa olsun o sayfayı görür. Dil yalnız dil seçiciyle değişir; seçici aynı sayfanın diğer dildeki karşılığına götürür ve seçimi hatırlar.
+  - **Her sayfada karşılıklı `hreflang` etiketleri, kendine işaret eden kanonik adres ve her dil için site haritası bulunur.** Sayfa karşılıkları ve adres çevirileri merkezi dil ve içerik sisteminden üretilir ([D-024](DECISION-REGISTER.md#onaylı-kararlar)); adres değişirse eski adres kalıcı (301) yönlendirilir.
+- **Uygulamada dil:** Adresler İngilizce ve dilden bağımsızdır (`app.ornek.com/o/{isletme}/orders`); dil hesap ayarından gelir ve değişince adres değişmez. Paylaşılan bağlantı herkeste kendi dilinde açılır. Henüz oturum yokken giriş sayfası, ziyaretçinin geldiği site dilinde açılır.
+- **Ülke alan adları:** Marka adı seçilince `ornek.com.tr` gibi ülke alan adları alınır ve ilgili dil önekine kalıcı (301) yönlendirilir; içerik tek sitede kalır.
+- **Çok bölge ([D-021](DECISION-REGISTER.md#onaylı-kararlar)):** Kullanıcı tek `app.` adresine girer; işletmenin ev bölgesine yönlendirme arka planda yapılır. Bölgesel alt alan adı yalnız ölçüm gerektirirse kullanılır.
+- **Güvenlik:** Oturum çerezi yalnız `app.` alanında geçerlidir; tanıtım sitesi oturum çerezini görmez.
+- **Arama ve yapay zekâ görünürlüğü (SEO, AEO, GEO):** Google'ın güncel rehberine göre AI Overviews ve AI Mode için ayrı bir dosya, özel işaretleme veya içeriği yapay zekâ için yeniden yazmak gerekmez; aynı temel SEO geçerlidir. Bir sayfanın bu özelliklerde görünebilmesi için dizinde olması ve snippet ile gösterilebilir olması gerekir. Bu yüzden tanıtım sitesi sunucuda veya önceden üretilen, taranabilir HTML ile yayınlanır; yapılandırılmış veri zorunlu değildir ama zengin sonuçlar için uygun yerlerde kullanılır. Google Search `llms.txt` dosyasını kullanmaz. [Google: AI özellikleri ve siteniz](https://developers.google.com/search/docs/appearance/ai-features) · [URL yapısı](https://developers.google.com/search/docs/crawling-indexing/url-structure) · [Yerelleştirilmiş sürümler](https://developers.google.com/search/docs/specialty/international/localized-versions)
+- **Tarayıcı (bot) politikası:** Uygulama (`app.`) ve hesap sayfaları dizine eklenmez. Bu `robots.txt` engeliyle değil, her yanıtta `X-Robots-Tag: noindex` başlığı ve oturum zorunluluğuyla sağlanır; Google'a göre `robots.txt` bir sayfayı dizinden uzak tutmaz ve tarama engellenirse `noindex` görülemez. Tanıtım sitesinde arama için kullanılan tarayıcılara izin verilir (Googlebot; ChatGPT aramasında görünmek için `OAI-SearchBot`). Model eğitimi için kullanılan tarayıcılar (`GPTBot`, `Google-Extended` ve sağlayıcıların resmî belgelerinde eğitim amaçlı tanımlanan diğerleri) engellenir ([D-026](DECISION-REGISTER.md#onaylı-kararlar)); `Google-Extended` engellense de Google Search'te görünürlük etkilenmez. AI Overviews/AI Mode katılımı Search Console'daki ayrı ayarla yönetilir. [OpenAI tarayıcıları](https://developers.openai.com/api/docs/bots) · [Google-Extended](https://developers.google.com/crawling/docs/google-extended)
+
+<a id="tarama-ve-dizin"></a>
+**Tarama, site haritası ve Search Console planı (öneri, 4 Aralık 2026 belge kontrolü)**
+
+| Konu | Plan | Dayanak |
+|---|---|---|
+| `robots.txt` her alt alan adı için ayrı | `ornek.com/robots.txt` yalnız tanıtım sitesini kapsar; `app.`, `help.`, `status.` kendi dosyalarını taşır. | [robots.txt kapsamı](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec) |
+| Tanıtım sitesi `robots.txt` | Arama tarayıcılarına izin; eğitim tarayıcıları kendi `User-agent` kurallarıyla engellenir (D-026); `Sitemap:` satırı kök site haritası dizinini gösterir. | [robots.txt girişi](https://developers.google.com/search/docs/crawling-indexing/robots/intro) |
+| Uygulama `robots.txt` | Taramayı engellemez; dizinden uzak tutma `X-Robots-Tag: noindex` ve oturumla yapılır. Demo da dizine girmez; tanıtım sitesindeki demo tanıtım sayfası (ör. `ornek.com/tr/demo`) dizine girer. | [Dizine eklemeyi engelleme](https://developers.google.com/search/docs/crawling-indexing/block-indexing) |
+| Site haritası yapısı | Kökte tek dizin dosyası: `ornek.com/sitemap.xml`. Her dilin haritası kendi klasöründe: `ornek.com/tr/sitemap.xml`, `ornek.com/en/sitemap.xml`; içerik büyüyünce dil içinde türe göre bölünür (`/tr/sitemap-blog.xml`). Dizin dosyası yalnız kendi klasöründeki veya daha derindeki haritaları gösterebildiği için kök dizin bütün dilleri kapsar. Bir harita en çok 50.000 adres veya 50 MB (sıkıştırılmamış) taşır; iç içe dizin dosyası desteklenmez. | [Site haritası oluşturma](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) · [Büyük site haritaları](https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps) |
+| hreflang | Birincil yöntem sayfa başındaki `<link rel="alternate" hreflang>` etiketleri; her sayfa kendini ve bütün karşılıklarını listeler, `x-default` kök adresi gösterir. Site haritasına da eklenirse aynı merkezi kaynaktan üretilir; Google'a göre birden fazla yöntemin ek faydası yoktur, tutarsızlık ise etiketleri geçersiz kılar. | [Yerelleştirilmiş sürümler](https://developers.google.com/search/docs/specialty/international/localized-versions) |
+| Search Console | Ana mülk: DNS ile doğrulanan **alan adı mülkü** `ornek.com`; bütün alt alan adlarını, protokolleri ve dilleri kapsar, kök site haritası dizini burada gönderilir. Ek olarak her dil için **URL öneki mülkü** (`https://ornek.com/tr/`, `https://ornek.com/en/` …): dil bazında rapor, o dilin site haritasının ayrıca gönderilmesi ve yalnız o dilden sorumlu kişiye erişim verilmesi için. AI Overviews/AI Mode katılım ayarı da Search Console'dadır. | [Mülk ekleme](https://support.google.com/webmasters/answer/34592) |
+| Diğer arama motorları | Bing ve diğer motorların kayıt araçları ayrıca değerlendirilir; bu plan yalnız Google ve OpenAI belgeleriyle doğrulandı. | — |
+
+**Başlangıçta kurulmayacaklar (gerekçe ölçümle ortaya çıkınca):** Kubernetes, Kafka, ikinci işlemsel veritabanı, GraphQL, CRDT/ortak düzenleme altyapısı, LLM.
+
+<a id="poc-d008"></a>
+**Mimari deneme (dil PoC'si yerine, öneri 4 Aralık 2026)**
+
+Dil karşılaştırması artık yapılmaz; kanıt yeterli. Seçilen yığında, kısa ve süresi baştan belirlenmiş bir denemeyle **mimarinin zor kısımları** sınanır:
+
+1. **Sahte ikas sunucusu:** Resmî v2 şemasına göre sentetik ürün, sipariş ve tahsilat verisi; 10 saniyede 50 istek sınırı ve 429 yanıtı; `updatedAt` filtresi ve sayfalama; aynı olayın tekrar ve sırasız gelmesi. Gerçek mağaza verisi kullanılmaz.
+2. **Veri çekme işçisi:** Ham yanıtı hash ve alınma zamanıyla saklama; idempotent normalize etme; iki zaman ekseni; (tenant, sağlayıcı) başına hız sınırı ve adil zamanlama; kaldığı yerden devam.
+3. **Finans hesabı:** Kısmi iade, kupon, kargo geliri, komisyon yüzdesi ve yuvarlama için referans örneklerle; [para kuralı](#para-kurali) uygulanır.
+4. **API:** `GET /o/{isletme}/orders` sayfalama ve filtreyle; başka işletmenin verisine erişimin reddedildiği negatif test.
+5. **Python işçisi:** Sözleşmeden üretilen tiplerle bir iş alıp sonucunu kendi tablosuna yazan basit bir hesap; işlem kayıtlarına yazma yetkisi yoktur.
+6. **Yük:** Hedef profil — çok sayıda sentetik mağaza, bir büyük ve çok sayıda küçük tenant, eşzamanlı API sorguları ([ölçüm planı](platform/PERFORMANCE_ENGINEERING_STANDARD.md#teknoloji-poc-olcum-plani)).
+
+*Geçme koşulları:* finansal referans örneklerin hepsi kuruşu kuruşuna doğru; tekrar gelen olay kopya oluşturmuyor; izolasyon testlerinin hepsi geçiyor. *Ölçülenler:* aktarım hızı, API p95/p99, bellek ve CPU, büyük tenantın diğerlerine etkisi; ajanla geliştirmede düzeltme turu ve hata sayısı. Bir ölçüm Go/Rust tetiğini karşılarsa yalnız ilgili parça için ADR açılır.
+
+*Sınırlar:* Deneme kodu ürün kodu değildir; öğrenilenlerle ürün kodu temiz yazılır. Süre sınırı ve kabul eşikleri başlamadan yazılır. Makinede (4 Aralık 2026) Node, Python, Docker ve git kurulu; ek SDK gerekmez.
+
+<a id="cok-dilli-sozlesme"></a>
+**Birden fazla dil ve servis kaos olmadan nasıl büyür (yapı sözleşmesi)**
+
+| Kural | Uygulama |
+|---|---|
+| Tek depo | Bütün diller tek depoda (monorepo); ortak CI ve ortak kurallar. |
+| Dil sınırı = süreç sınırı | Farklı diller kod veya tablo paylaşmaz; yalnız sözleşmeyle konuşur. |
+| Tek sözleşme kaynağı | HTTP API'leri OpenAPI ile, iş ve olay yükleri JSON Schema ile `contracts/` klasöründe tanımlanır; TypeScript ve Python (ileride Go) tipleri buradan **üretilir**, elle yazılmaz. Para, para birimi, tarih, kimlik, işletme bağlamı ve hata kodu tipleri yalnız burada tanımlanır. |
+| Veri sahipliği | Her modül kendi tablolarının sahibidir; başkası yalnız API, olay veya salt okunur görünüm üzerinden okur. Python işçisi sabitlenmiş veri kesitini okur, sonucu kendi tablosuna yazar; finansal kayıtlara yazamaz. |
+| İşletme bağlamı | Her istek, iş ve olay işletme kimliğini taşır; yetki her serviste sunucu tarafında yeniden doğrulanır. |
+| Ortak parametreler | Yapılandırma ve özellik bayrakları tek kaynaktan gelir; kodda sabit ortam değeri yoktur. Hata kodları ve kullanıcı metinleri [D-024](DECISION-REGISTER.md#onaylı-kararlar) kataloğundan gelir. |
+| Gözlem | Bütün dillerde aynı log biçimi ve OpenTelemetry iz kimliği; bir isteğin bütün servislerdeki yolu izlenebilir. |
+| Sürümleme | Sözleşmeler sürümlenir; geriye uyumsuz değişiklik yeni sürümle gelir; CI'da sözleşme testleri çalışır. |
+| Arayüzün sınırı | Panel yalnız ürün API'siyle konuşur; Python veya ileride Go servisleriyle doğrudan konuşmaz. |
+| Yeni dil kuralı | Yeni dil yalnız ölçülen tetik, ADR ve sahiplik kaydıyla eklenir; izinli diller listesi bu belgededir. |
+| Ajan kuralları | Kod deposunda ayrı bir ajan rehberi: klasör yapısı, isimlendirme, para kuralı, test zorunluluğu; ajanın her değişikliği referans ve izolasyon testlerinden geçmeden kabul edilmez. |
+
+<a id="api-ve-hesaplama-sinirlari"></a>
+## API ve hesaplama sınırları
+
+| Alan | Başlangıç yaklaşımı |
+|---|---|
+| Ürün API'si | Web, mobil ve eklenti için sürümlü veri, hata, sayfalama ve iş durumu sözleşmeleri. Her istek ve sonuç erişiminde işletme, kanal ve işlem yetkisi sunucuda doğrulanır. OpenAPI, HTTP sözleşmesini tanımlamak için bir adaydır. |
+| İçe aktarım ve finans | Sağlayıcıya özgü kimlik, izin, hız sınırı ve tekrar davranışı bağlayıcıda ele alınır. Kanonik sipariş, iade ve maliyet kayıtları finansal hesapların kaynağıdır. Para birimi, hassasiyet, yuvarlama ve eksik maliyet davranışı referans örneklerle doğrulanır. |
+| Formül ve simülasyon | Kullanıcı formülleri izinli ve tür denetimli ifadelerle hesaplanır. Uzun iş için API kabul ve durum bilgisi döndürür. Çalışan, yetkili ve sürümü sabitlenmiş veri kesitini kaynak kotasıyla işler. Senaryo sonucu kendi kaydına yazılır ve işlem kayıtları üzerinde yazma yetkisi bulunmaz. |
+| Rapor sorguları | Temsilî filtre, sıralama ve kayıt dağılımında sorgu planı ve yazma yükü ölçülür. İndeks, önceden hesaplanan özet ve analitik motor seçenekleri bu ölçümle değerlendirilir. |
+
+Modül sahipliği ve veri sözleşmesi başlangıçta tanımlanır. API ile çalışanların fiziksel ayrımı eşzamanlı yük, gecikme, güven sınırı ve işletim maliyetiyle değerlendirilir. İş kabulü, ilerleme, tekrar ve iptal durumu istemciden bağımsız izlenebilir. [OpenAPI](https://spec.openapis.org/oas/latest.html) · [Asenkron istek ve yanıt](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply) · [PostgreSQL sayısal türleri](https://www.postgresql.org/docs/current/datatype-numeric.html) · [PostgreSQL sorgu planı](https://www.postgresql.org/docs/current/sql-explain.html) · [Formül ve simülasyon sözleşmeleri](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md#4-semantik-ve-güvenli-hesaplama)
+
+<a id="mobil-ve-chrome-hazirligi"></a>
+## Mobil ve Chrome eklentisi hazırlığı
+
+- Web ve ilerideki istemciler ortak ürün API'sini, kimlik ve erişim kurallarını kullanabilir. İstemciye gereken veri miktarı, sayfalama ve iş durumu olayları sözleşmede açık tutulur. Yoğun tablo ve senaryo düzenleme masaüstü için, özet, uyarı ve iş takibi mobil için örnek kapsamdır. Yerel mobil kapsamı ve çerçevesi kullanım kanıtıyla belirlenir. Yerel uygulamada OAuth seçilirse sistem tarayıcısı ve PKCE, giriş tasarımının referansıdır. [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html)
+- Chrome eklentisi seçilirse kullanıcı eylemine ve izin verilen sitelere göre dar yetki kapsamı tanımlanır. Sağlayıcı sırları sunucuda kalır. Sekme kapanması veya service worker'ın durması sonrasında iş durumu, yetki yeniden denetlenerek API'den okunabilir. Uygun siteler ve işlemler sağlayıcı izinlerine göre belirlenir. [Chrome izinleri](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) · [Chrome service worker yaşam döngüsü](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)
+- Yerel mobil ve eklenti ayrı teslimat adaylarıdır. Mobil yüzey seçilirse yayın öncesi ilgili mağaza kuralları yeniden doğrulanır. [İstemci ölçüm profilleri](platform/PERFORMANCE_ENGINEERING_STANDARD.md#istemci-performans-profilleri) · [Apple App Review](https://developer.apple.com/app-store/review/guidelines/) · [Google Play politikaları](https://play.google/developer-content-policy/)
+
+## Önemli sınırlar
+
+- Çoklu matris = ortak boyut/metrikler + hesaplama sözleşmeleri; her matris ayrı tablo/servis değildir.
+- Adapter, gerçek sağlayıcı sınırına konur; her kütüphane için gereksiz abstraction oluşturulmaz.
+- Lisanslı ortak veri bir kez edinilebilir; özel tenant analizleri ve çıktılar paylaşılmaz.
+- Kullanıcı rolü, abonelik yetkisi, veri ve bilimsel uygunluk ayrı kararlardır (SRC-161).
+- Keşif belgelerindeki mimari öğeler adaydır ([belge durumu sözlüğü](INDEX.md#belge-durumu)); hiçbiri yeni fiziksel servis kararı değildir. Bir yetenek grubu ayrı servis gerektirmez; gruplama için [ortak yetenek haritası](CAPABILITY-MAP.md) kullanılır. Belgeye özgü ek sınırlar:
+
+| Belge | Mimari aday | Ayrıca karar değildir |
+|---|---|---|
+| [Kurumsal ekosistem](discovery/ENTERPRISE-ECOSYSTEM-INTEGRATION.md) | Özel veri girişi/çıkışı, sektörel semantik uzantılar | Hazır sektör desteği |
+| [Uyarlanabilir bilimsel ekosistem](discovery/ADAPTIVE-SCIENTIFIC-ECOSYSTEM-AND-INNOVATION.md) | Model bağlama, kontrollü dinamikler, Ar-Ge yaşam döngüsü | Doğrulanmış bilimsel model |
+| [Erken öngörü ve aksiyon](discovery/ANTICIPATORY-INTELLIGENCE-AND-EARLY-ACTION.md) | Sinyal yaşam döngüsü, etki grafiği, uyarı sözleşmesi | Otonom işlem, ayrı uyarı servisi |
+| [Bilimsel yetenek evrimi](discovery/SCIENTIFIC-CAPABILITY-EVOLUTION-AND-DECISION-INTELLIGENCE.md) | Model uygunluğu, karar bağımlılığı, yetenek bileşimi | 26 yeni servis, onaylı model |
+| [Kültürel ve davranışsal yatkınlık](discovery/CULTURAL-AND-BEHAVIORAL-PROPENSITY-INTELLIGENCE.md) | Ortak bilimsel sözleşmelere bağlı bağlam, tercih ve müdahale modelleri | Ayrı servis, kişisel hassas profil |
+| [Yaşayan bilimsel deneyim](discovery/LIVING-SCIENTIFIC-EXPERIENCE-ARCHITECTURE.md) | Nesne ve bağlam sürekliliği, bağlı görünümler (UX) | Frontend mimarisi, renderer seçimi |
+
+## AI ve ajan sınırı (onaylı ürün kısıtı)
+
+Çalışma zamanı AI/ajan yetenekleri arka plan görevleri ve yetkilendirilmiş yapılandırılmış sonuçlarla sınırlandırılır. Metrik ve bilimsel motorlar doğruluk kaynağıdır; LLM bunların yerine geçmez. Son kullanıcıya AI sohbet arayüzü sunulmaz. Ayrıntılar: [AI-AGENT-POLICY.md](AI-AGENT-POLICY.md).

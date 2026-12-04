@@ -1,0 +1,34 @@
+# Sırlar ve yerel ortam dosyaları — asla commit edilmez
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Yerel veri ve ölçüm çıktıları (gerçek mağaza verisi içerebilir)
+**/.data/
+**/raw-dumps/
+**/*.local.json
+
+# Obsidian kişisel pencere durumu
+docs/.obsidian/workspace.json
+docs/.obsidian/workspace-mobile.json
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
