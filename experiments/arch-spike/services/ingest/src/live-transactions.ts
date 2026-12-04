@@ -1,5 +1,6 @@
 // Seçili siparişlerin tahsilat işlemlerini salt okunur çeker.
-// Kart verisi (BIN, son dört hane, banka adı) ve iade gerekçesi metni sorguya HİÇ eklenmez.
+// Kart numarasına ait veri (BIN, son dört hane) ve iade gerekçesi metni sorguya HİÇ eklenmez.
+// Kart markası, kart tipi, kart ailesi ve banka adı analiz için alınır.
 // Kapsam: net tutarı farklı/iadeli/ödeme durumu olağan dışı siparişlerin hepsi + rastgele 300 olağan sipariş.
 import { createHash } from "node:crypto";
 import pg from "pg";
@@ -10,7 +11,7 @@ const TENANT_ID = "pilot-1", PROVIDER = "ikas", SAMPLE = 300;
 const QUERY = `query($id:String!) { listOrderTransactions(orderId:$id) {
   id orderId type status amount currencyCode createdAt processedAt deleted
   paymentGatewayCode paymentGatewayName paymentMethod
-  paymentMethodDetail { paymentMethodName cardAssociation cardType installment { installmentCount installmentPrice originalRate rate totalPrice } }
+  paymentMethodDetail { paymentMethodName cardAssociation cardType cardFamily bankName installment { installmentCount installmentPrice originalRate rate totalPrice } }
   lineItems { id quantity price finalPrice }
 } }`;
 const dec = (v: unknown): string | null => (v instanceof LosslessNumber ? v.value : v == null ? null : String(v));
@@ -33,7 +34,9 @@ async function main() {
       installment_count numeric, installment_rate numeric, installment_original_rate numeric, installment_total numeric,
       learned_at timestamptz not null default now(), raw_response_id bigint not null,
       unique (tenant_id, provider, store_id, source_transaction_id, status, amount)
-    );`);
+    );
+    alter table payment_transaction_version add column if not exists card_family text;
+    alter table payment_transaction_version add column if not exists bank_name text;`);
   const storeId: string = (await gql(`{ getMerchant { id } }`)).data?.getMerchant?.id;
   // Komut satırında sipariş numarası verilirse yalnız o siparişler işlenir (ör. 5640 6483).
   const wanted = process.argv.slice(2).map((s) => s.replace(/^#/, ""));
@@ -63,12 +66,15 @@ async function main() {
       const ins = await db.query(
         `insert into payment_transaction_version (tenant_id, provider, store_id, source_transaction_id, source_order_id, type, status, amount,
            currency_code, created_at, processed_at, deleted, gateway_code, gateway_name, payment_method, method_name, card_association, card_type,
-           installment_count, installment_rate, installment_original_rate, installment_total, raw_response_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) on conflict do nothing`,
+           installment_count, installment_rate, installment_original_rate, installment_total, raw_response_id, card_family, bank_name)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+         on conflict (tenant_id, provider, store_id, source_transaction_id, status, amount)
+         do update set card_family = excluded.card_family, bank_name = excluded.bank_name`,
         [TENANT_ID, PROVIDER, storeId, t.id, orderId, t.type, t.status, dec(t.amount), t.currencyCode, ts(t.createdAt), ts(t.processedAt),
          t.deleted, t.paymentGatewayCode, t.paymentGatewayName, t.paymentMethod, t.paymentMethodDetail?.paymentMethodName,
          t.paymentMethodDetail?.cardAssociation, t.paymentMethodDetail?.cardType,
-         dec(inst?.installmentCount), dec(inst?.rate), dec(inst?.originalRate), dec(inst?.totalPrice), raw.rows[0].id],
+         dec(inst?.installmentCount), dec(inst?.rate), dec(inst?.originalRate), dec(inst?.totalPrice), raw.rows[0].id,
+         t.paymentMethodDetail?.cardFamily, t.paymentMethodDetail?.bankName],
       );
       inserted += ins.rowCount ?? 0;
     }
