@@ -1,0 +1,13 @@
+{
+  "name": "arch-spike",
+  "private": true,
+  "description": "Mimari deneme — ürün kodu değildir. Bkz. README.md",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
