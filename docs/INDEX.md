@@ -40,7 +40,7 @@ Projede birden çok kimlik sistemi bilinçli olarak bulunur; her biri farklı bi
 | Kimlik | Neyi tanımlar | Nerede | Durum |
 |---|---|---|---|
 | `SRC-001`–`SRC-293` | Sabit özgün kaynağın numaralı bölümü; atomik gereksinim değildir | [SOURCE-INDEX.md](SOURCE-INDEX.md) | Sabit |
-| `D-001`–`D-027` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
+| `D-001`–`D-028` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
 | `G0`–`G5` | Proje çapında keşif → üretim kapıları | [DECISION-REGISTER.md](DECISION-REGISTER.md#kesif-kapilari) | Mevcut kapı [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) |
 | `A0`–`A4` | Tek bir sağlayıcı entegrasyonunun aşaması; G kapılarından ayrıdır | [INTEGRATION-STANDARD.md](INTEGRATION-STANDARD.md) ve sağlayıcı belgesi | Sağlayıcı başına |
 | Faz 0–4 | Uygulama fazları (hazırlık → veri → finans → panel → canlı UI/UX ayarı); hepsi pilot iç test ortamında (D-021) | [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) | Öneri |
