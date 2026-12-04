@@ -161,6 +161,8 @@ Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerd
 
 **Kart bilgisi:** Tahsilat işleminde `paymentMethodDetail` altında kart markası (`cardAssociation`: VISA, MASTER_CARD, TROY, AMERICAN_EXPRESS), kart tipi (`cardType`: CREDIT, DEBIT, PREPAID), kart ailesi (`cardFamily`, ör. bonus, paraf) ve banka adı (`bankName`) geliyor. Okunan 494 başarılı satışta: Mastercard kredi 188, Visa kredi 145, Mastercard banka kartı 52, Troy kredi 42, Visa banka kartı 32, Troy banka kartı 24; 11 işlemde marka boş. Banka ve kart ailesi iki örnekte dolu geldi; bütün işlemlerde doluluğu tam aktarımda ölçülecek. Kart numarasına ait alanlar (`binNumber`, `lastFourDigits`) analiz için gerekmediğinden alınmaz.
 
+**Artımlı aktarım için şema (canlı introspection, 4 Aralık 2026):** `listOrder` argümanları arasında `updatedAt` ve `orderedAt` için `DateFilterInput` (`eq, gt, gte, lt, lte, ne, in, nin`, Timestamp) var; `pagination` yalnız `page` ve `limit` alır, imleç (cursor) yok; `sort` serbest metindir ve ikincil sıralama anahtarı sözdizimi belgelenmemiş/doğrulanmamıştır. Sonuç: artımlı aktarım `updatedAt` penceresiyle (alt sınır = önceki filigran − örtüşme, sabit üst sınır) ve pencere başına `count` mutabakatıyla tasarlanır; pencere içinde güncellenen sipariş pencereden çıkıp sayfaları kaydırabileceği için sayı tutmazsa pencere yeniden okunur. Tasarım sahte sunucuyla test edilecek; henüz uygulanmadı.
+
 Açık kalanlar: 10 siparişin panel değerleriyle kullanıcı tarafından karşılaştırılması (Faz 1 kriter 4), gece yarısı gün sınırı (kriter 11), bütün siparişlerin tahsilatı (ölçüm örneklemle yapıldı), PayTR komisyon ve hakediş dökümüyle karşılaştırma.
 
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
