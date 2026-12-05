@@ -109,7 +109,7 @@ Her kriter, bu ürüne ait özel uygulama ve izinli mağaza üzerinde çalışt�
 | 13 | **İstek sınırı ve kaldığı yerden devam** | İlk aktarım sırasında süreci durdurup yeniden başlat; 429 yanıtını taklit et | 10 saniyede 50 istek aşılmaz; 429'da geri çekilip yeniden denenir; yeniden başlayınca kopya kayıt oluşmaz. |
 | 14 | **Bilinmeyen değer** | Beklenmeyen bir durum değeri veya eksik zorunlu alan içeren bir yanıtı işle | Kayıt karantinaya alınır, iş durmaz, rapor karantinayı gösterir. |
 | 15 | **Tenant izolasyonu** | İki sahte işletme tanımla; birine veri yükle; diğerinin bağlamından sorgula | Diğer işletmenin hiçbir kaydı dönmez. |
-| 16 | **Veri sağlığı raporu** | Faz 1 sonunda raporu üret | Veri türü bazında: kayıt sayıları, istenen / taranan / doğrulanan aralıklar, boşluklar, karantina, son başarılı aktarım, izin durumu. |
+| 16 | **Veri sağlığı raporu** | Faz 1 sonunda raporu üret | Veri türü bazında: kayıt sayıları, istenen / taranan / doğrulanan aralıklar, boşluklar, karantina, son başarılı aktarım, izin durumu; aynı `updatedAt` ile farklı içerik çakışmaları, kaynakta artık dönmeyen işlemler ve sipariş ile tahsilat arasındaki sınıflandırılmış fark (eklendi 5 Aralık 2026). |
 
 **Ölçülecek, eşik konmayacak:** ilk aktarımın toplam süresi, istek sayısı ve karşılaşılan 429 sayısı; artımlı aktarımın süresi ([ölçüm senaryoları](platform/PERFORMANCE_ENGINEERING_STANDARD.md#26-pilot-için-ilk-ölçüm-senaryoları)). Sayısal hedefler [D-005](DECISION-REGISTER.md) kapsamında sonra konur.
 

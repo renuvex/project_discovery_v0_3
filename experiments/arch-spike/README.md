@@ -10,8 +10,9 @@ Kapsam ve geçme koşulları: [Mimari deneme](../../docs/ARCHITECTURE-HYPOTHESES
 |---|---|
 | Klasör iskeleti, ortam şablonu, ajan kuralları | Hazır (4 Aralık 2026) |
 | Sahte ikas sunucusu | Başlamadı |
-| Veri çekme işçisi — gerçek mağaza, siparişler | İlk sürüm çalıştı (4 Aralık 2026): 5.513 sipariş, ham + sürümlü kayıt, tekrar çalıştırmada kopya yok. Bulgular: [ikas canlı gözlem](../../docs/integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04). Ürün fiyat gözlemleri (635 ürün, 1.960 varyant) ve 509 siparişin tahsilat işlemleri de okundu. |
+| Veri çekme işçisi — gerçek mağaza, siparişler | İlk sürüm çalıştı (4 Aralık 2026): 5.513 sipariş, ham + sürümlü kayıt, tekrar çalıştırmada kopya yok. Bulgular: [ikas canlı gözlem](../../docs/integrations/commerce-platforms/IKAS.md#canli-gozlem-2026-12-04). Ürün fiyatları (635 ürün, 1.960 varyant) ve bütün siparişlerin (5.516) tahsilat işlemleri de okundu; sipariş ile tahsilat farkı tamamen açıklandı ([tam tahsilat](../../docs/integrations/commerce-platforms/IKAS.md#tam-tahsilat-2026-12-04)). |
 | Veri çekme işçisi — dayanıklılık (4 Aralık 2026, dış denetim sonrası) | Yapıldı ve testli: istek zaman aşımı; ağ hatası, 408/425/429/5xx için üstel bekleme + jitter (Retry-After önceliği); 401'de tek token yenileme; sayfa/sipariş başına tek işlem (atomik yazım); aynı ham yanıtın tekrar yazılmaması; aynı `updatedAt` ile farklı içeriğin çakışma kaydına düşmesi; tahsilat `--all` için checkpoint ile kaldığı yerden devam; güncel durum görünümleri (`order_current`, `order_line_current`). Testler aşağıda. |
+| Veri çekme işçisi — sürümleme ve ölçeklenen yazım (5 Aralık 2026, ikinci dış denetim sonrası) | Yapıldı ve testli: fiyat ve tahsilat için "güncel durum + değişince geçmiş satırı" (Kimball SCD Type 2) yapısı; A → B → A fiyat değişimi ve aynı işlemin düzeltme/durum değişimi artık doğru; `VOID`, silinmiş ve kaynakta artık dönmeyen işlem toplamlardan çıkar; sorgu metnine bağlı içerik özeti (alan eklemek sahte çakışma üretmez); sipariş, kalem, fiyat ve tahsilat yazımı sayfa/sipariş başına **sabit sayıda toplu SQL deyimi** (kayıt sayısıyla artmaz); tam tahsilat çekiminde tek çalıştırma kilidi; tahsilatların ikas'a istek gönderilmeden ham yanıttan yeniden kurulması (`src/reprocess-transactions.ts`, 5.516 sipariş 34 sn, toplamlar aynı). |
 | Veri çekme işçisi — sahte sunucuyla sırasız olay, çok mağaza ve yük senaryoları | Başlamadı |
 | Finans hesabı ve referans örnekler | Başlamadı |
 | API ve izolasyon testleri | Başlamadı |
@@ -49,19 +50,22 @@ docker compose up -d
 
 ## Testler
 
-Gerçek ikas'a istek göndermez; yerel sahte HTTP sunucusu kullanır. Veritabanı testi gerçek verinin olduğu veritabanına değil, her çalıştırmada baştan kurulan `arch_spike_test` veritabanına yazar.
+Gerçek ikas'a istek göndermez; yerel sahte HTTP sunucusu kullanır. Veritabanı testi gerçek verinin olduğu veritabanına değil, her çalıştırmada baştan kurulan `arch_spike_test` veritabanına yazar; bu veritabanı yalnız yerel sunucuda (localhost) kurulabilir.
 
 ```
 cd services/ingest
-node --test test/ikas-client.test.ts                          # istemci: zaman aşımı, tekrar, 401, kalıcı hata, kayıpsız sayı
-node --env-file=../../.env --test test/ingest-db.test.ts      # veritabanı: tekrar aktarım, çakışma, sürüm, atomiklik, checkpoint
+node --test test/ikas-client.test.ts                          # 13 test — istemci: zaman aşımı, tekrar, 401, kalıcı hata, 400 mesajı, uzun Retry-After, yanıt boyutu, kayıpsız sayı
+node --env-file=../../.env --test test/ingest-db.test.ts      # 10 test — veritabanı: tekrar aktarım, çakışma, sürüm, atomiklik, checkpoint, fiyat A→B→A, tahsilat sürümleri, kilit, sorgu değişikliği
 ```
 
-**Sorgu kuralı:** Güncel durum (ciro, durum, sayım) `order_current` / `order_line_current` görünümünden okunur. `order_version` ve `order_line_version` tarihçedir; doğrudan toplanırsa birden çok sürümü olan sipariş çift sayılır.
+**Sorgu kuralı:** Sipariş sayısı ve durumu `order_current` / `order_line_current` görünümünden; net tahsilat, geri ödeme ve iptal `payment_transaction_current` görünümünden (silinmiş ve kaynakta olmayan hariç) okunur ([D-029](../../docs/DECISION-REGISTER.md#onaylı-kararlar), [finansal sözlük](../../docs/discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#finansal-terimler)). Güncel fiyat `variant_price_current` görünümündedir. `*_version` ve `*_observation` tabloları tarihçedir; doğrudan toplanırsa aynı kayıt birden çok kez sayılır.
 
 **Bilinen sınırlar (bilinçli, deneme kapsamı):**
 - Kiracı kimliği sabittir (`pilot-1`); ürün kodunda güvenilir sunucu bağlamından gelir.
-- Hız sınırı süreç içidir; aynı mağazaya iki süreç aynı anda çalışırsa sınır birlikte aşılabilir.
+- Hız sınırı süreç içidir; aynı mağazaya iki farklı betik aynı anda çalışırsa sınır birlikte aşılabilir (tam tahsilat çekiminin kendi kopyası kilitle engellenir).
+- `--all` bir ilk tam aktarım (backfill) aracıdır: başladığı andaki sipariş kümesini işler. Kesinti sırasında gelen sipariş veya işlenmiş siparişe sonradan eklenen iade bu çalıştırmada alınmaz; bunları artımlı eşitleme yakalar (henüz yok, T2).
+- Ölçekte darboğaz veritabanı değil ikas'tır: tahsilat sipariş başına ayrı istek ister (5.516 sipariş ≈ 26 dk). Veritabanı yazımı sayfa/sipariş başına sabit sayıda deyimdir.
+- `Retry-After` 60 saniyeyi aşarsa iş beklemeden durur; ertelenerek yeniden çalıştırılması iş kuyruğu işidir (D-028, T1).
 - Sipariş aktarımı sayfa numarası + `updatedAt` sıralamasıyla yapılır. Aktarım sırasında güncellenen bir sipariş sayfa sınırını kaydırıp başka bir siparişin atlanmasına yol açabilir; bu yüzden sayfa numarası checkpoint olarak kullanılmaz ve her çalıştırma sonunda API sayısı karşılaştırılır. Artımlı aktarım (örtüşen zaman penceresi + mutabakat) ürün öncesi işidir.
 - Hash sütunundan önce yazılmış sipariş sürümlerinin hash'i sonraki ilk gözlemden doldurulur; o kayıtlar için önceki içeriğin hash'i bilinmez.
 - 4 Aralık 2026'dan önceki çalıştırmalarda aynı sayfanın ham yanıtı birden çok kez yazıldı (yaklaşık 4 kopya); silinmedi, normalize kayıtlar bunlara bağlıdır.
