@@ -34,14 +34,14 @@ from payment_transaction_current where type='SALE' and status='SUCCESS' and not 
 group by 1,2 order by 3 desc limit 12;
 
 \echo '== Sipariş ile tahsilat mutabakatı (tahsilat para birimi bazında, kuruşa yuvarlanmış)'
-select coalesce(tahsilat_para_birimi, '(işlem yok)') tahsilat_para_birimi,
+select case when durum = 'islem_yok' then '(işlem yok)' else coalesce(tahsilat_para_birimi, '(para birimi yok)') end tahsilat_para_birimi,
   count(distinct (tenant_id, provider, store_id, source_order_id)) siparis,
   count(*) filter (where islemsiz) islemsiz,
   count(*) filter (where para_birimi_farkli) para_birimi_farkli,
   count(*) filter (where tutari_bilinmeyen > 0) tutari_bilinmeyen_siparis,
   count(*) filter (where not para_birimi_farkli and round(brut,2) = round(total_final_price,2)) brut_eq_son_toplam,
   count(*) filter (where not para_birimi_farkli and round(net_tahsilat,2) = round(net_total_final_price,2)) net_eq_ikas_net,
-  count(*) filter (where not islemsiz and (para_birimi_farkli or net_tahsilat is null or round(net_tahsilat,2) <> round(net_total_final_price,2))) uyusmayan,
+  count(*) filter (where not islemsiz and (para_birimi_farkli or net_tahsilat is null or net_total_final_price is null or round(net_tahsilat,2) <> round(net_total_final_price,2))) uyusmayan,
   round(sum(brut),2) brut_tahsilat, round(sum(iade),2) geri_odeme, round(sum(iptal),2) iptal, round(sum(net_tahsilat),2) net_tahsilat,
   sum(gorunmeyen_islem) kaynakta_gorunmeyen_islem, round(sum(gorunmeyen_tutar),2) kaynakta_gorunmeyen_tutar
 from order_payment_reconciliation group by 1 order by 2 desc;

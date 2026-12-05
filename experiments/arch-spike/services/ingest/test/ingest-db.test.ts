@@ -441,3 +441,137 @@ test("yeniden kurulum iki kez çalışınca o an değişmemiş değerler için g
   assert.equal(n2, 2);
   assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='q1'`)).v, "20");
 });
+
+import { writePricePage } from "../src/live-products.ts";
+
+// Tahsilat geçmişinde "t anında değer neydi?" sorusu: t'den önceki veya t'deki en son geçmiş satırı (kaynakta yoksa null).
+async function txAsOf(store: string, txId: string, t: Date): Promise<string | null> {
+  const row = (await db.query(`select amount::text a, absent_from_source x from payment_transaction_version
+    where store_id = $1 and source_transaction_id = $2 and learned_at <= $3 order by learned_at desc, id desc limit 1`, [store, txId, t])).rows[0];
+  return !row || row.x ? null : row.a;
+}
+const txObj = (id: string, order: string, amt: string) => ({ id, orderId: order, type: "SALE", status: "SUCCESS", amount: amt,
+  currencyCode: "TRY", deleted: false, paymentGatewayCode: "g", paymentGatewayName: "G", paymentMethod: "CREDIT_CARD" });
+
+test("sırasız A→B→A: t1 A, t3 A (değişmedi), t2 B geç gelir → t3 için geçmiş sorgusu A verir (tahsilat ve fiyat)", async () => {
+  const sc = ["pilot-1", "ikas", "aba-store"];
+  const t = (h: number) => new Date(Date.UTC(2035, 0, 1, h));
+  for (const [h, amt] of [[1, "100"], [3, "100"], [2, "150"]] as const) {
+    const list = [txObj("aba1", "ABA", amt)];
+    const raw = await saveRaw(db, { tenantId: "pilot-1", provider: "ikas", storeId: "aba-store", queryName: "listOrderTransactions",
+      variables: { orderId: "ABA" }, apiVersion: "v2", body: JSON.stringify({ data: { listOrderTransactions: list } }), observedAt: t(h) });
+    await writeOrderTransactions(db, sc, "ABA", raw, list, { querySha: null, reprocessed: false });
+  }
+  assert.equal((await one(`select amount::text a from payment_transaction_current where store_id='aba-store'`)).a, "100");
+  assert.deepEqual([await txAsOf("aba-store", "aba1", t(1)), await txAsOf("aba-store", "aba1", t(2)), await txAsOf("aba-store", "aba1", t(3))],
+    ["100", "150", "100"]);
+
+  const row = (p: string) => [{ variant_id: "PV", product_id: "P", sku: "S", product_name: "Ü", price_list_id: "", currency_code: "TRY",
+    buy_price: null, sell_price: p, discount_price: null, variant_active: true, variant_deleted: false, product_deleted: false }];
+  for (const [h, p] of [[1, "10"], [3, "10"], [2, "15"]] as const) await writePricePage(db, sc, { id: "0", observedAt: t(h) }, row(p));
+  const priceAt = async (h: number) => (await db.query(`select sell_price::text v from variant_price_observation
+    where store_id='aba-store' and variant_id='PV' and first_observed_at <= $1 order by first_observed_at desc, id desc limit 1`, [t(h)])).rows[0]?.v;
+  assert.deepEqual([await priceAt(1), await priceAt(2), await priceAt(3)], ["10", "15", "10"]);
+  assert.equal((await one(`select sell_price::text v from variant_price_current where store_id='aba-store'`)).v, "10");
+});
+
+test("özellik testi: rastgele sırayla gelen gözlemlerde (kaybolma dahil) her an için geçmiş sorgusu o ana kadarki son gözlemi verir", async () => {
+  let seed = 20261206;
+  const r = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const sc = ["pilot-1", "ikas", "prop-store"];
+  let checks = 0, lateSeen = 0;
+  for (let trial = 0; trial < 60; trial++) {
+    const order = `PO${trial}`, txId = `px${trial}`;
+    const n = 3 + Math.floor(r() * 7);
+    const obs = Array.from({ length: n }, (_, i) => ({
+      t: new Date(Date.UTC(2036, 0, 1, 0, trial, i * 5)), v: (["10", "20", "30", null] as const)[Math.floor(r() * 4)] }));
+    const order2 = obs.slice();
+    for (let i = order2.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order2[i], order2[j]] = [order2[j], order2[i]]; }
+    for (const o of order2) {
+      const list = o.v === null ? [] : [txObj(txId, order, o.v)];
+      const raw = await saveRaw(db, { tenantId: "pilot-1", provider: "ikas", storeId: "prop-store", queryName: "listOrderTransactions",
+        variables: { orderId: order }, apiVersion: "v2", body: JSON.stringify({ data: { listOrderTransactions: list } }), observedAt: o.t });
+      lateSeen += (await writeOrderTransactions(db, sc, order, raw, list, { querySha: null, reprocessed: false })).late;
+    }
+    // Doğrusu: her gözlem anında, o ana kadarki (zamana göre) son gözlemin değeri. Arada bir an da sınanır.
+    for (const o of obs) {
+      for (const at of [o.t, new Date(o.t.getTime() + 2000)]) {
+        const expected = [...obs].filter((x) => x.t <= at).sort((a, b) => +b.t - +a.t)[0].v;
+        assert.equal(await txAsOf("prop-store", txId, at), expected,
+          `deneme ${trial}, an ${at.toISOString()}, gözlemler ${JSON.stringify(obs.map((x) => x.v))}, işlem sırası ${JSON.stringify(order2.map((x) => obs.indexOf(x)))}`);
+        checks++;
+      }
+    }
+    const last = [...obs].sort((a, b) => +b.t - +a.t)[0].v;
+    const st = (await db.query(`select amount::text a, absent_from_source x from payment_transaction_state where store_id='prop-store' and source_transaction_id=$1`, [txId])).rows[0];
+    assert.equal(!st || st.x ? null : st.a, last, `deneme ${trial}: güncel durum son gözlem değil`);
+  }
+  assert.ok(checks > 500 && lateSeen > 50, `yeterli durum sınanmadı (kontrol ${checks}, geç gözlem ${lateSeen})`);
+});
+
+import { compute as goldenCompute } from "../src/golden-check.ts";
+
+test("mutabakat: yalnız başka para biriminde tahsilatı olan sipariş 'işlem yok' sayılmaz; görünüm ve altın referans aynı kuralı kullanır", async () => {
+  txOverride = { C: txJson("c-usd", "C", "SALE", "SUCCESS", "12.5", false, "USD") };
+  const r = await runAsync("src/live-transactions.ts", "1003");
+  txOverride = {};
+  assert.equal(r.code, 0, r.out);
+  const rows = (await db.query(`select durum, tahsilat_para_birimi c from order_payment_reconciliation where source_order_id='C' order by 2`)).rows;
+  assert.ok(rows.every((x) => x.durum !== "islem_yok"), JSON.stringify(rows));
+  assert.ok(rows.some((x) => x.durum === "farkli_para_birimi" && x.c === "USD"), JSON.stringify(rows));
+  // Görünüm = fonksiyonun 'infinity' kesiti (tek kural kaynağı).
+  const diff = await one(`select count(*)::int n from (
+      (select tenant_id, provider, store_id, source_order_id, durum, coalesce(tahsilat_para_birimi,''), coalesce(net_tahsilat::text,'null') from order_payment_reconciliation
+       except select tenant_id, provider, store_id, source_order_id, durum, coalesce(tahsilat_para_birimi,''), coalesce(net_tahsilat::text,'null') from reconciliation_asof('infinity'))
+      union all
+      (select tenant_id, provider, store_id, source_order_id, durum, coalesce(tahsilat_para_birimi,''), coalesce(net_tahsilat::text,'null') from reconciliation_asof('infinity')
+       except select tenant_id, provider, store_id, source_order_id, durum, coalesce(tahsilat_para_birimi,''), coalesce(net_tahsilat::text,'null') from order_payment_reconciliation)) d`);
+  assert.equal(diff.n, 0);
+  // Görünüm artık geçmiş tablosundan okunduğu için ayrıca: her işlemin güncel durumu en son geçmiş satırıyla aynı olmalı.
+  const drift = await one(`select count(*)::int n from payment_transaction_state s join lateral (
+      select v.content_sha256 from payment_transaction_version v
+      where v.tenant_id = s.tenant_id and v.provider = s.provider and v.store_id = s.store_id and v.source_transaction_id = s.source_transaction_id
+      order by v.learned_at desc, v.id desc limit 1) l on true where l.content_sha256 is distinct from s.content_sha256`);
+  assert.equal(drift.n, 0, "güncel durum ile en son geçmiş satırı ayrışmış");
+  // Altın referans toplamları para birimine göre ayrıdır; USD tahsilatı TRY toplamına karışmaz, tutarı bilinmeyen sıfır sayılmaz.
+  const g = await goldenCompute(db, "infinity");
+  const orders = (await one(`select count(*)::int n from order_current`)).n;
+  assert.equal(g["tahsilat.USD.brut_tahsilat"], "12.5");               // USD tahsilatı yalnız USD kırılımında
+  assert.equal(g["tahsilat.USD.siparisten_farkli"], "1");
+  assert.equal(Number(g["siparis.TRY.siparis"]), orders);              // her sipariş siparişin para biriminde TAM bir kez
+  assert.equal(g["siparis.TRY.islem_yok"], "0");                       // C "işlem yok" sayılmadı
+  assert.equal(g["tahsilat.TRY.tutari_bilinmeyen_siparis"], "1");      // önceki testteki tutarı boş işlem (sipariş B)
+  assert.ok(!("siparis.USD.siparis" in g));
+
+  // Tahsilatının TAMAMI başka para biriminde olan sipariş ve para birimi BOŞ tahsilat (bağımsız incelemenin bulguları).
+  // Yeni sipariş F: tek tahsilatı USD (siparişin para birimi TRY).
+  const F: Order = { id: "F", no: "1006", upd: 4000, total: "50", lines: 1 };
+  pages = [[{ ...A, upd: 2000, total: "80.00" }, B], [C, F]];
+  const ro = await runAsync("src/live-orders.ts"); assert.equal(ro.code, 0, ro.out);
+  txOverride = { F: txJson("f-usd", "F", "SALE", "SUCCESS", "5", false, "USD"),
+                 A: [txJson("a1", "A", "SALE", "SUCCESS", "80"), txJson("a-null", "A", "SALE", "SUCCESS", "999").replace('"currencyCode":"TRY"', '"currencyCode":null')].join(",") };
+  for (const no of ["1006", "1001"]) { const rr = await runAsync("src/live-transactions.ts", no); assert.equal(rr.code, 0, rr.out); }
+  txOverride = {};
+  const g2 = await goldenCompute(db, "infinity");
+  assert.equal(Number(g2["siparis.TRY.siparis"]), orders + 1, "yalnız farklı para birimli sipariş sipariş sayısından düşmemeli");
+  assert.equal(g2["siparis.TRY.yalniz_farkli_para_birimli"], "1");
+  assert.equal(g2["tahsilat.(yok).brut_tahsilat"], "999");             // para birimi boş tahsilat ayrı grupta
+  assert.ok(!String(g2["tahsilat.TRY.brut_tahsilat"]).includes("999") && Number(g2["tahsilat.TRY.brut_tahsilat"]) < 999,
+    `para birimi boş tahsilat TRY toplamına karışmamalı: ${g2["tahsilat.TRY.brut_tahsilat"]}`);
+});
+
+test("yeniden kurulum ham kaydı olmayan geçmişi silmez (güvenli değilse yamalı yol kullanılır)", async () => {
+  const sc = ["pilot-1", "ikas", "safe-store"];
+  const t = (h: number) => new Date(Date.UTC(2037, 0, 1, h));
+  const L = (a: string) => [txObj("s1", "SAFE", a)];
+  await writeOrderTransactions(db, sc, "SAFE", { id: "0", observedAt: t(1) }, L("100"), { querySha: null, reprocessed: false }); // ham kaydı yok
+  for (const [h, a] of [[3, "300"], [2, "200"]] as const) {
+    const raw = await saveRaw(db, { tenantId: "pilot-1", provider: "ikas", storeId: "safe-store", queryName: "listOrderTransactions",
+      variables: { orderId: "SAFE" }, apiVersion: "v2", body: JSON.stringify({ data: { listOrderTransactions: L(a) } }), observedAt: t(h) });
+    await writeOrderTransactions(db, sc, "SAFE", raw, L(a), { querySha: null, reprocessed: false });
+  }
+  assert.equal(await txAsOf("safe-store", "s1", t(1)), "100", "ham kaydı olmayan t1 satırı silinmemeli");
+  assert.equal(await txAsOf("safe-store", "s1", t(2)), "200");
+  assert.equal(await txAsOf("safe-store", "s1", t(3)), "300");
+});

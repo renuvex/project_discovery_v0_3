@@ -12,7 +12,7 @@
 //   (görünmez olmak iade veya iptal demek değildir; D-029). Liste null gelirse hiçbir işlem işaretlenmez (çağıran durdurur).
 // - İçerik özeti kanonik sürüm 2'dir (canon_hash_v2): saat dilimi, ayırıcı ve boş değer farkından etkilenmez.
 import pg from "pg";
-import { LosslessNumber } from "lossless-json";
+import { LosslessNumber, parse as losslessParse } from "lossless-json";
 import { NORM_VERSION } from "./db.ts";
 
 const dec = (v: unknown): string | null => (v instanceof LosslessNumber ? v.value : v == null ? null : String(v));
@@ -92,39 +92,61 @@ export async function ensureTxSchema(db: pg.Client) {
       on payment_transaction_version (tenant_id, provider, store_id, source_transaction_id, learned_at, content_sha256);
 
     create or replace view payment_transaction_current as select * from payment_transaction_state;
+    -- Geç gözlem kontrolü ve yeniden kurulum siparişin ham gözlemlerini arar: sipariş kimliği için dizin.
+    create index if not exists raw_provider_response_order
+      on raw_provider_response (tenant_id, provider, store_id, query_name, (variables->>'orderId'));
 
-    -- Sipariş ↔ tahsilat mutabakatı: sipariş × TAHSİLAT PARA BİRİMİ başına bir satır. Farklı para birimleri asla aynı
-    -- toplamda birleşmez; siparişin para biriminden farklı tahsilat ayrıca işaretlenir. Kaynakta görünmeyen işlem toplamda
-    -- kalır ve ayrıca sayılır (D-029); kaynağın açıkça "silindi" dediği işlem toplamdan çıkar ve ayrıca sayılır.
+    -- Sipariş ↔ tahsilat mutabakatı TEK fonksiyonda tanımlanır; hem güncel görünüm hem altın referans (golden-check.ts) bunu
+    -- kullanır, böylece iki kontrolün kuralı ayrışamaz. Kesit: o ana kadar ÖĞRENİLMİŞ (learned_at) sürümler.
+    -- Kurallar: sipariş × TAHSİLAT PARA BİRİMİ başına bir satır; farklı para birimleri aynı toplamda birleşmez.
+    -- durum: 'islem_yok' (hiç tahsilat kaydı yok) | 'ayni_para_birimi' | 'farkli_para_birimi' (yalnız ayrı satırda sayılır).
+    -- Kaynakta görünmeyen işlem toplamda kalır ve ayrıca sayılır; kaynağın silindi dediği işlem toplamdan çıkar (D-029).
+    -- Başarılı ama tutarı bilinmeyen işlem varsa o satırın tutarları null'dur (sıfır sayılmaz) ve ayrıca sayılır.
     do $$ begin
-      if exists (select 1 from information_schema.views where table_name = 'order_current') then
-        -- Sütun eklenince "create or replace" var olan görünümü değiştiremez; görünüm türetilmiştir, silinip yeniden kurulur.
+      if exists (select 1 from information_schema.tables where table_name = 'order_version') then
         drop view if exists order_payment_reconciliation;
+        drop function if exists reconciliation_asof(timestamptz); -- dönüş sütunları değişebilir; türetilmiştir
         execute $v$
+          create function reconciliation_asof(cut timestamptz)
+          returns table (tenant_id text, provider text, store_id text, source_order_id text, siparis_para_birimi text,
+            tahsilat_para_birimi text, durum text, total_final_price numeric, net_total_final_price numeric,
+            brut numeric, iade numeric, iptal numeric, net_tahsilat numeric,
+            tutari_bilinmeyen bigint, gorunmeyen_islem bigint, gorunmeyen_tutar numeric, silinmis_islem bigint)
+          language sql stable as $f$
+            with o as (
+              select distinct on (ov.tenant_id, ov.provider, ov.store_id, ov.source_order_id) ov.*
+              from order_version ov where ov.learned_at <= cut
+              order by ov.tenant_id, ov.provider, ov.store_id, ov.source_order_id, ov.source_updated_at desc nulls last, ov.learned_at desc),
+            v as (
+              select distinct on (pv.tenant_id, pv.provider, pv.store_id, pv.source_transaction_id) pv.*
+              from payment_transaction_version pv where pv.learned_at <= cut
+              order by pv.tenant_id, pv.provider, pv.store_id, pv.source_transaction_id, pv.learned_at desc, pv.id desc),
+            t as (
+              select v.tenant_id, v.provider, v.store_id, v.source_order_id, v.currency_code,
+                coalesce(sum(v.amount) filter (where v.type = 'SALE'   and v.status = 'SUCCESS' and not coalesce(v.deleted, false)), 0) as brut,
+                coalesce(sum(v.amount) filter (where v.type = 'REFUND' and v.status = 'SUCCESS' and not coalesce(v.deleted, false)), 0) as iade,
+                coalesce(sum(v.amount) filter (where v.type = 'VOID'   and v.status = 'SUCCESS' and not coalesce(v.deleted, false)), 0) as iptal,
+                count(*) filter (where v.absent_from_source) as gorunmeyen_islem,
+                coalesce(sum(v.amount) filter (where v.absent_from_source and v.type = 'SALE' and v.status = 'SUCCESS' and not coalesce(v.deleted, false)), 0) as gorunmeyen_tutar, -- yalnız brüt satış
+                count(*) filter (where coalesce(v.deleted, false)) as silinmis_islem,
+                count(*) filter (where v.status = 'SUCCESS' and v.amount is null and not coalesce(v.deleted, false)) as tutari_bilinmeyen
+              from v group by 1, 2, 3, 4, 5)
+            select o.tenant_id, o.provider, o.store_id, o.source_order_id, o.currency_code, t.currency_code,
+                   case when t.source_order_id is null then 'islem_yok'
+                        when t.currency_code is distinct from o.currency_code then 'farkli_para_birimi'
+                        else 'ayni_para_birimi' end,
+                   o.total_final_price, o.net_total_final_price,
+                   case when t.tutari_bilinmeyen > 0 then null else t.brut end,
+                   case when t.tutari_bilinmeyen > 0 then null else t.iade end,
+                   case when t.tutari_bilinmeyen > 0 then null else t.iptal end,
+                   case when t.tutari_bilinmeyen > 0 then null else t.brut - t.iade - t.iptal end,
+                   t.tutari_bilinmeyen, t.gorunmeyen_islem, t.gorunmeyen_tutar, t.silinmis_islem
+            from o left join t on t.tenant_id = o.tenant_id and t.provider = o.provider and t.store_id = o.store_id
+                              and t.source_order_id = o.source_order_id
+          $f$;
           create view order_payment_reconciliation as
-          with t as (
-            select tenant_id, provider, store_id, source_order_id, currency_code,
-              coalesce(sum(amount) filter (where type = 'SALE'   and status = 'SUCCESS' and not coalesce(deleted, false)), 0) as brut,
-              coalesce(sum(amount) filter (where type = 'REFUND' and status = 'SUCCESS' and not coalesce(deleted, false)), 0) as iade,
-              coalesce(sum(amount) filter (where type = 'VOID'   and status = 'SUCCESS' and not coalesce(deleted, false)), 0) as iptal,
-              count(*) filter (where absent_from_source) as gorunmeyen_islem,
-              coalesce(sum(amount) filter (where absent_from_source and status = 'SUCCESS'), 0) as gorunmeyen_tutar,
-              count(*) filter (where coalesce(deleted, false)) as silinmis_islem,
-              -- Başarılı ama tutarı bilinmeyen işlem sıfır sayılmaz: varsa net tahsilat "bilinmiyor" (null) olur.
-              count(*) filter (where status = 'SUCCESS' and amount is null and not coalesce(deleted, false)) as tutari_bilinmeyen
-            from payment_transaction_state group by 1, 2, 3, 4, 5)
-          select o.tenant_id, o.provider, o.store_id, o.source_order_id, o.currency_code as siparis_para_birimi,
-                 t.currency_code as tahsilat_para_birimi, (t.source_order_id is null) as islemsiz,
-                 (t.currency_code is not null and t.currency_code <> o.currency_code) as para_birimi_farkli,
-                 o.total_final_price, o.net_total_final_price,
-                 case when t.tutari_bilinmeyen > 0 then null else t.brut end as brut,
-                 case when t.tutari_bilinmeyen > 0 then null else t.iade end as iade,
-                 case when t.tutari_bilinmeyen > 0 then null else t.iptal end as iptal,
-                 case when t.tutari_bilinmeyen > 0 then null else t.brut - t.iade - t.iptal end as net_tahsilat,
-                 t.tutari_bilinmeyen, t.gorunmeyen_islem, t.gorunmeyen_tutar, t.silinmis_islem
-          from order_current o
-          left join t on t.tenant_id = o.tenant_id and t.provider = o.provider and t.store_id = o.store_id
-                     and t.source_order_id = o.source_order_id
+          select r.*, (r.durum = 'islem_yok') as islemsiz, (r.durum = 'farkli_para_birimi') as para_birimi_farkli
+          from reconciliation_asof('infinity') r;
         $v$;
       end if;
     end $$;`);
@@ -134,9 +156,39 @@ export async function ensureTxSchema(db: pg.Client) {
 // list null/undefined olamaz: "liste yok" ile "geçerli boş liste" ayrı şeylerdir; null'ı çağıran ele alır.
 export async function writeOrderTransactions(
   db: pg.Client, scope: string[], orderId: string, raw: { id: string; observedAt: Date | string }, list: any[],
-  opts: { querySha: string | null; reprocessed: boolean },
+  opts: { querySha: string | null; reprocessed: boolean; noRebuild?: boolean },
 ): Promise<{ seen: number; newVersions: number; absent: number; late: number }> {
   if (!Array.isArray(list)) throw new Error("İşlem listesi dizi değil; kaynakta yok işaretlemesi yapılmadı");
+  // Geç gelen gözlem: bu siparişin bu andan DAHA YENİ bir ham gözlemi zaten varsa, sipariş geçmişi kendi ham gözlemlerinden
+  // zaman sırasıyla yeniden kurulur. (Geç gözlemi tek başına yamamak, ör. işlem bilinmeden gelmiş bir "kaynakta yok"
+  // gözlemini kaçırabiliyordu; özellik tabanlı testte bulundu.) Ham gözlemi olmayan doğrudan çağrılarda aşağıdaki yol kullanılır.
+  // Aynı siparişe paralel yazan işçiler sıraya girer (işlem sonuna kadar tutulan kilit).
+  await db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [[...scope, "tx-order", orderId].join("|")]);
+  if (!opts.noRebuild) {
+    const newer = await db.query(
+      `select 1 from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
+       where r.tenant_id = $1 and r.provider = $2 and r.store_id = $3 and r.query_name = 'listOrderTransactions'
+         and r.variables->>'orderId' = $4 and o.observed_at > $5::timestamptz limit 1`, [...scope, orderId, raw.observedAt]);
+    // Yeniden kurulum yalnız GÜVENLİYSE yapılır: bu gözlemin kendisi ham kayıtta olmalı ve siparişin bütün geçmiş satırları
+    // ham gözlemlerden yeniden üretilebilmeli. Aksi hâlde (ham kaydı olmayan eski/doğrudan satır) silme yapılmaz.
+    const safe = newer.rowCount ? await db.query(
+      `select exists (select 1 from raw_observation where raw_response_id = $5::bigint and observed_at = $6::timestamptz) as self_ok,
+              not exists (select 1 from payment_transaction_version v
+                          where v.tenant_id = $1 and v.provider = $2 and v.store_id = $3 and v.source_order_id = $4
+                            and not exists (
+                              select 1 from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
+                              where o.raw_response_id = v.raw_response_id and o.observed_at = v.learned_at
+                                and r.query_name = 'listOrderTransactions' and r.variables->>'orderId' = $4)) as hist_ok`,
+      [...scope, orderId, /^\d+$/.test(String(raw.id)) ? raw.id : "0", raw.observedAt]) : null;
+    if (safe && safe.rows[0].self_ok && safe.rows[0].hist_ok) {
+      const before = Number((await db.query(`select count(*) n from payment_transaction_version
+        where tenant_id = $1 and provider = $2 and store_id = $3 and source_order_id = $4`, [...scope, orderId])).rows[0].n);
+      await rebuildOrderFromRaw(db, scope, orderId);
+      const after = Number((await db.query(`select count(*) n from payment_transaction_version
+        where tenant_id = $1 and provider = $2 and store_id = $3 and source_order_id = $4`, [...scope, orderId])).rows[0].n);
+      return { seen: list.length, newVersions: Math.max(after - before, 0), absent: 0, late: 1 };
+    }
+  }
   const rows = [...new Map(list.map((t) => {
     const pmd = t.paymentMethodDetail, inst = pmd?.installment;
     return [t.id, {
@@ -149,28 +201,54 @@ export async function writeOrderTransactions(
     }];
   })).values()];
   // $1-3 kapsam, $4 sipariş, $5 satırlar, $6 ham kayıt, $7 sorgu özeti, $8 gözlem anı, $9 yeniden kurulum anı, $10 kural sürümü
+  // $1-3 kapsam, $4 sipariş, $5 satırlar, $6 ham kayıt, $7 sorgu özeti, $8 gözlem anı, $9 yeniden kurulum anı, $10 kural sürümü
+  const SCOPE = (a: string) => `${a}.tenant_id = $1 and ${a}.provider = $2 and ${a}.store_id = $3`;
   const r = await db.query(
     `with incoming as (
        select x.* from jsonb_to_recordset($5::jsonb) as x(source_transaction_id text, ${COLS})),
      hashed as (select i.*, ${hashOf("i.", "false")} as hsh from incoming i),
      cmp as (
        select n.*, s.content_sha256 as cur_h, s.observed_at as cur_obs from hashed n
-       left join payment_transaction_state s on s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
-                                             and s.source_transaction_id = n.source_transaction_id),
+       left join payment_transaction_state s on ${SCOPE("s")} and s.source_transaction_id = n.source_transaction_id),
+     -- Bu siparişin işlemleri için gözlem anında (obs) GEÇERLİ olan geçmiş satırı (deyim başındaki anlık görüntü).
+     eff as (
+       select distinct on (v.source_transaction_id) v.* from payment_transaction_version v
+       where ${SCOPE("v")} and v.source_order_id = $4 and v.learned_at <= $8::timestamptz
+       order by v.source_transaction_id, v.learned_at desc, v.id desc),
+     -- Bu siparişin obs'tan SONRAKİ ilk gözlemi (ham gözlem kaydından).
+     nxt as (
+       select o.observed_at as t, r.id as raw_id from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
+       where ${SCOPE("r")} and r.query_name = 'listOrderTransactions' and r.variables->>'orderId' = $4
+         and o.observed_at > $8::timestamptz
+       order by o.observed_at, r.id limit 1),
+     -- Yeni (veya aynı anlı) gözlem: güncel duruma göre karşılaştırılır.
      changed as (select * from cmp where cur_h is distinct from hsh and (cur_obs is null or cur_obs <= $8::timestamptz)),
-     -- Geç gelen (güncel durumdan eski) gözlem: yalnız KENDİ ZAMANINDAKİ duruma göre bir değişiklikse geçmişe yazılır.
-     -- (Son duruma göre karşılaştırmak, o an değişmemiş bir değeri tekrar işlemede yeni satır sanıyordu.)
+     -- Geç gelen gözlem (güncel durumdan eski): KENDİ ZAMANINDA geçerli olan değerle karşılaştırılır; farklıysa geçmişe yazılır,
+     -- güncel durum değişmez.
      late as (
-       select c.* from cmp c
-       where c.cur_h is distinct from c.hsh and c.cur_obs > $8::timestamptz
-         and coalesce((select v.content_sha256 from payment_transaction_version v
-                       where v.tenant_id = $1 and v.provider = $2 and v.store_id = $3
-                         and v.source_transaction_id = c.source_transaction_id and v.learned_at <= $8::timestamptz
-                       order by v.learned_at desc, v.id desc limit 1), '') <> c.hsh),
+       select c.* from cmp c left join eff e on e.source_transaction_id = c.source_transaction_id
+       where c.cur_obs > $8::timestamptz and e.content_sha256 is distinct from c.hsh),
+     -- Geç gelen gözlemde hiç bulunmayan, o anda geçerli (kaynakta görünen) işlem: o an için "kaynakta yok" satırı.
+     late_gone as (
+       select e.* from eff e join payment_transaction_state s on ${SCOPE("s")} and s.source_transaction_id = e.source_transaction_id
+       where s.observed_at > $8::timestamptz and not e.absent_from_source
+         and e.source_transaction_id not in (select source_transaction_id from incoming)),
+     -- Geç satırın geçerliliği bir sonraki gözleme kadardır: aradaki değişmemiş gözlemler geçmişe satır yazmadığı için,
+     -- (obs, sonraki gözlem] aralığında geçmiş satırı yoksa önceki geçerli değer sonraki gözlem anında yeniden yazılır.
+     -- Böylece "t anında değer neydi?" sorusu geç gelen gözlem yüzünden sonraki anlar için yanlış cevap vermez.
+     reassert as (
+       select e.*, coalesce((select t from nxt), s.observed_at) as at,
+              coalesce((select raw_id from nxt), s.last_raw_response_id) as at_raw
+       from eff e join payment_transaction_state s on ${SCOPE("s")} and s.source_transaction_id = e.source_transaction_id
+       where e.source_transaction_id in (select source_transaction_id from late union select source_transaction_id from late_gone)
+         and not exists (
+           select 1 from payment_transaction_version v2
+           where ${SCOPE("v2")} and v2.source_transaction_id = e.source_transaction_id
+             and v2.learned_at > $8::timestamptz and v2.learned_at <= coalesce((select t from nxt), s.observed_at))),
      gone as (
        update payment_transaction_state s set absent_from_source = true, valid_from = $8::timestamptz, observed_at = $8::timestamptz,
          last_raw_response_id = $6::bigint, content_sha256 = ${hashOf("s.", "true")}
-       where s.tenant_id = $1 and s.provider = $2 and s.store_id = $3 and s.source_order_id = $4 and not s.absent_from_source
+       where ${SCOPE("s")} and s.source_order_id = $4 and not s.absent_from_source
          and s.observed_at <= $8::timestamptz
          and s.source_transaction_id not in (select source_transaction_id from incoming)
        returning s.*),
@@ -180,6 +258,10 @@ export async function writeOrderTransactions(
        select $1, $2, $3, source_transaction_id, $4, ${NAMES}, false, hsh, $7::text, $8::timestamptz, $9::timestamptz, $10::text, $6::bigint from changed
        union all
        select $1, $2, $3, source_transaction_id, $4, ${NAMES}, false, hsh, $7::text, $8::timestamptz, $9::timestamptz, $10::text, $6::bigint from late
+       union all
+       select $1, $2, $3, source_transaction_id, $4, ${NAMES}, true, ${hashOf("", "true")}, $7::text, $8::timestamptz, $9::timestamptz, $10::text, $6::bigint from late_gone
+       union all
+       select $1, $2, $3, source_transaction_id, $4, ${NAMES}, absent_from_source, content_sha256, query_sha256, at, $9::timestamptz, $10::text, at_raw from reassert
        union all
        select $1, $2, $3, source_transaction_id, $4, ${NAMES}, true, content_sha256, $7::text, $8::timestamptz, $9::timestamptz, $10::text, $6::bigint from gone
        on conflict do nothing
@@ -203,13 +285,37 @@ export async function writeOrderTransactions(
      seen as (
        update payment_transaction_state s set last_seen_at = $8::timestamptz, observed_at = $8::timestamptz, last_raw_response_id = $6::bigint
        from hashed n
-       where s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
-         and s.source_transaction_id = n.source_transaction_id and s.content_sha256 = n.hsh and s.observed_at <= $8::timestamptz
+       where ${SCOPE("s")} and s.source_transaction_id = n.source_transaction_id and s.content_sha256 = n.hsh
+         and s.observed_at <= $8::timestamptz
        returning 1)
      select (select count(*) from changed)::int as new_versions, (select count(*) from gone)::int as absent,
-            (select count(*) from late)::int as late`,
+            ((select count(*) from late) + (select count(*) from late_gone))::int as late`,
     [...scope, orderId, JSON.stringify(rows), raw.id, opts.querySha, raw.observedAt,
      opts.reprocessed ? new Date() : null, NORM_VERSION],
   );
   return { seen: rows.length, newVersions: r.rows[0].new_versions, absent: r.rows[0].absent, late: r.rows[0].late };
+}
+
+/** Bir siparişin tahsilat geçmişini ve güncel durumunu yalnız kendi HAM gözlemlerinden, zaman sırasıyla yeniden kurar.
+ *  Türetilmiş satırlar silinip yeniden yazılır (ham veri değişmez); öğrenme anları orijinal gözlem anlarıdır. */
+export async function rebuildOrderFromRaw(db: pg.Client, scope: string[], orderId: string): Promise<{ observations: number; versions: number }> {
+  await db.query(`delete from payment_transaction_version where tenant_id = $1 and provider = $2 and store_id = $3 and source_order_id = $4`,
+    [...scope, orderId]);
+  await db.query(`delete from payment_transaction_state where tenant_id = $1 and provider = $2 and store_id = $3 and source_order_id = $4`,
+    [...scope, orderId]);
+  const { rows } = await db.query(
+    `select r.id, r.body, r.query_sha256, o.observed_at::text as observed_at
+     from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
+     where r.tenant_id = $1 and r.provider = $2 and r.store_id = $3 and r.query_name = 'listOrderTransactions'
+       and r.variables->>'orderId' = $4
+     order by o.observed_at, r.id`, [...scope, orderId]);
+  let versions = 0;
+  for (const r of rows) {
+    const list = (losslessParse(r.body) as { data?: { listOrderTransactions?: any[] | null } }).data?.listOrderTransactions;
+    if (!Array.isArray(list)) continue; // liste yok: kaybolma sayılmaz
+    const w = await writeOrderTransactions(db, scope, orderId, { id: r.id, observedAt: r.observed_at }, list,
+      { querySha: r.query_sha256, reprocessed: true, noRebuild: true });
+    versions += w.newVersions + w.absent;
+  }
+  return { observations: rows.length, versions };
 }

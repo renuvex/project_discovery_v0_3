@@ -34,7 +34,7 @@ async function main() {
         const list = parsed.data?.listOrderTransactions;
         if (!Array.isArray(list)) { skippedNull++; continue; } // liste yok: kaybolma sayılmaz
         const w = await writeOrderTransactions(db, [r.tenant_id, r.provider, r.store_id], r.order_id,
-          { id: r.id, observedAt: r.observed_at }, list, { querySha: r.query_sha256, reprocessed: true });
+          { id: r.id, observedAt: r.observed_at }, list, { querySha: r.query_sha256, reprocessed: true, noRebuild: true }); // gözlemler zaten zaman sırasıyla işleniyor
         observations++; versions += w.newVersions; late += w.late;
       }
     });

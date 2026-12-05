@@ -16,56 +16,46 @@ import pg from "pg";
 const FILE = process.env.GOLDEN_FILE ? pathToFileURL(process.env.GOLDEN_FILE) : new URL("../golden/totals.json", import.meta.url);
 const DEFAULT_CUTOFF = "2026-12-04 21:00:00+00"; // tam tahsilat çekimi (20:45 UTC) tamamlandıktan sonra
 
-async function compute(db: pg.Client, cutoff: string): Promise<Record<string, string>> {
-  const r = await db.query(
-    `with o as (
-       select distinct on (tenant_id, provider, store_id, source_order_id) *
-       from order_version where learned_at <= $1::timestamptz
-       -- order_current ile aynı kural (kaynağın son sürümü); (sipariş, updatedAt) birincil anahtar olduğundan eşitlik olmaz,
-       -- yine de sıra açık ve kesin tutulur.
-       order by tenant_id, provider, store_id, source_order_id, source_updated_at desc nulls last, learned_at desc),
-     v as (
-       select distinct on (tenant_id, provider, store_id, source_transaction_id) *
-       from payment_transaction_version where learned_at <= $1::timestamptz
-       order by tenant_id, provider, store_id, source_transaction_id, learned_at desc, id desc),
-     t as (
-       select tenant_id, provider, store_id, source_order_id, currency_code,
-         sum(amount) filter (where type = 'SALE'   and status = 'SUCCESS' and not coalesce(deleted, false)) as brut,
-         sum(amount) filter (where type = 'REFUND' and status = 'SUCCESS' and not coalesce(deleted, false)) as iade,
-         sum(amount) filter (where type = 'VOID'   and status = 'SUCCESS' and not coalesce(deleted, false)) as iptal
-       from v group by 1, 2, 3, 4, 5),
-     -- Karşılaştırma yalnız AYNI para biriminde yapılır (mutabakat görünümüyle aynı kural); siparişin para biriminden farklı
-     -- tahsilat ayrıca sayılır. Böylece çok para birimli siparişte sayımlar çift olmaz.
-     m as (
-       select o.*, coalesce(t.brut, 0) as brut, coalesce(t.iade, 0) as iade, coalesce(t.iptal, 0) as iptal,
-              t.source_order_id is not null as has_tx
-       from o left join t on t.tenant_id = o.tenant_id and t.provider = o.provider and t.store_id = o.store_id
-                          and t.source_order_id = o.source_order_id and t.currency_code = o.currency_code),
-     x as (
-       select count(*) as n from t join o on t.tenant_id = o.tenant_id and t.provider = o.provider and t.store_id = o.store_id
-                                       and t.source_order_id = o.source_order_id and t.currency_code is distinct from o.currency_code)
-     select
-       (select count(*) from o)::text as siparis,
-       (select sum(total_final_price) from o)::text as siparis_toplam,
-       (select sum(net_total_final_price) from o)::text as ikas_net_toplam,
-       (select count(*) from v)::text as islem,
-       (select count(*) from payment_transaction_version where learned_at <= $1::timestamptz)::text as islem_surum,
-       (select count(*) from v where absent_from_source)::text as kaynakta_gorunmeyen,
-       (select string_agg(distinct currency_code, ',') from v)::text as para_birimleri,
-       (select sum(brut) from m where has_tx)::text as brut_tahsilat,
-       (select sum(iade) from m where has_tx)::text as geri_odeme,
-       (select sum(iptal) from m where has_tx)::text as iptal,
-       (select sum(brut - iade - iptal) from m where has_tx)::text as net_tahsilat,
-       (select count(*) from m where not has_tx)::text as islemsiz_siparis,
-       (select n from x)::text as farkli_para_birimli_tahsilat,
-       (select count(*) from m where has_tx and round(brut, 2) = round(total_final_price, 2))::text as brut_eq_siparis_toplam,
-       (select count(*) from m where has_tx and round(brut - iade - iptal, 2) <> round(net_total_final_price, 2))::text as uyusmayan,
-       (select count(*) from variant_price_observation where first_observed_at <= $1::timestamptz)::text as fiyat_gozlem`,
-    [cutoff],
-  );
+// Toplamlar mutabakat görünümüyle AYNI fonksiyondan (reconciliation_asof) alınır. İki ayrı kırılım vardır:
+// - "siparis.<para>.<ölçü>": SİPARİŞİN para birimine göre; her sipariş tam bir kez sayılır (tahsilatı nerede olursa olsun).
+// - "tahsilat.<para>.<ölçü>": TAHSİLATIN para birimine göre; para birimi boş tahsilat "(yok)" grubunda kalır, hiçbir para
+//   biriminin toplamına karışmaz. Para biriminden bağımsız sayımlar "genel.<ölçü>".
+export async function compute(db: pg.Client, cutoff: string): Promise<Record<string, string>> {
+  const perOrder = await db.query(
+    `with r as (select * from reconciliation_asof($1::timestamptz)),
+     o as (
+       select tenant_id, provider, store_id, source_order_id, siparis_para_birimi as para,
+         max(total_final_price) as total, max(net_total_final_price) as net,
+         bool_or(durum = 'islem_yok') as yok, bool_or(durum = 'ayni_para_birimi') as ayni, bool_or(durum = 'farkli_para_birimi') as farkli,
+         bool_or(durum = 'ayni_para_birimi' and round(brut, 2) = round(total_final_price, 2)) as brut_eq,
+         bool_or(durum = 'ayni_para_birimi' and (net_tahsilat is null or net_total_final_price is null
+                 or round(net_tahsilat, 2) <> round(net_total_final_price, 2))) as uyusmaz
+       from r group by 1, 2, 3, 4, 5)
+     select coalesce(para, '(yok)') as para, count(*) as siparis, sum(total) as siparis_toplam, sum(net) as ikas_net_toplam,
+       count(*) filter (where yok) as islem_yok,
+       count(*) filter (where farkli and not ayni) as yalniz_farkli_para_birimli,
+       count(*) filter (where brut_eq) as brut_eq_siparis_toplam,
+       count(*) filter (where uyusmaz or farkli) as uyusmayan -- başka para birimli tahsilatı olan sipariş sipariş para biriminde mutabık sayılamaz
+     from o group by 1 order by 1`, [cutoff]);
+  const perPayment = await db.query(
+    `select coalesce(tahsilat_para_birimi, '(yok)') as para,
+       count(*) filter (where durum = 'farkli_para_birimi') as siparisten_farkli,
+       count(*) filter (where tutari_bilinmeyen > 0) as tutari_bilinmeyen_siparis,
+       sum(brut) as brut_tahsilat, sum(iade) as geri_odeme, sum(iptal) as iptal, sum(net_tahsilat) as net_tahsilat,
+       sum(gorunmeyen_islem) as kaynakta_gorunmeyen
+     from reconciliation_asof($1::timestamptz) where durum <> 'islem_yok' group by 1 order by 1`, [cutoff]);
+  const general = await db.query(
+    `select (select count(*) from (select distinct on (tenant_id, provider, store_id, source_transaction_id) 1
+              from payment_transaction_version where learned_at <= $1::timestamptz
+              order by tenant_id, provider, store_id, source_transaction_id) x) as islem,
+            (select count(*) from payment_transaction_version where learned_at <= $1::timestamptz) as islem_surum,
+            (select count(*) from variant_price_observation where first_observed_at <= $1::timestamptz) as fiyat_gozlem`, [cutoff]);
   // Sayılar ölçeği kırpılmış metin olarak karşılaştırılır (100 = 100.00); para hiçbir zaman float'a çevrilmez.
+  const norm = (v: unknown) => v == null ? "null" : String(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(r.rows[0])) out[k] = v == null ? "null" : String(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  for (const row of perOrder.rows) for (const [k, v] of Object.entries(row)) if (k !== "para") out[`siparis.${row.para}.${k}`] = norm(v);
+  for (const row of perPayment.rows) for (const [k, v] of Object.entries(row)) if (k !== "para") out[`tahsilat.${row.para}.${k}`] = norm(v);
+  for (const [k, v] of Object.entries(general.rows[0])) out[`genel.${k}`] = norm(v);
   return out;
 }
 
@@ -97,4 +87,4 @@ async function main() {
   }
   console.log(`Altın referans tuttu: ${Object.keys(now).length} toplam, kesit ${cutoff}.`);
 }
-main().catch((e) => { console.error(`HATA: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
+if (import.meta.main) main().catch((e) => { console.error(`HATA: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });

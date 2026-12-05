@@ -98,25 +98,44 @@ export async function writePricePage(db: pg.Client, scope: string[], raw: { id: 
             currency_code text, buy_price numeric, sell_price numeric, discount_price numeric,
             variant_active boolean, variant_deleted boolean, product_deleted boolean)),
      cmp as (
-       select i.*, s.content_sha256 as cur_h, s.observed_at as cur_obs from incoming i
+       select i.*, s.content_sha256 as cur_h, s.observed_at as cur_obs, s.last_raw_response_id as cur_raw from incoming i
        left join variant_price_state s on s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
          and s.variant_id = i.variant_id and s.price_list_id = i.price_list_id and s.price_currency = i.price_currency),
      changed as (select * from cmp where cur_h is distinct from h and (cur_obs is null or cur_obs <= $6)),
      -- Geç gelen gözlem yalnız kendi zamanındaki fiyat durumuna göre bir değişiklikse geçmişe yazılır.
+     -- Gözlem anında GEÇERLİ olan fiyat satırı (güncel durum değil): geç gelen gözlem buna göre karşılaştırılır.
+     pre as (
+       select distinct on (c.variant_id, c.price_list_id, c.price_currency) c.variant_id as k_v, c.price_list_id as k_l,
+              c.price_currency as k_c, o.*,
+              price_state_hash(o.currency_code, o.buy_price, o.sell_price, o.discount_price,
+                               o.variant_active, o.variant_deleted, o.product_deleted) as ph
+       from cmp c join variant_price_observation o
+         on o.tenant_id = $1 and o.provider = $2 and o.store_id = $3 and o.variant_id = c.variant_id
+        and o.price_list_id = c.price_list_id and coalesce(o.currency_code, '') = c.price_currency and o.first_observed_at <= $6
+       where c.cur_obs > $6
+       order by c.variant_id, c.price_list_id, c.price_currency, o.first_observed_at desc, o.id desc),
      late as (
        select c.* from cmp c
-       where c.cur_h is distinct from c.h and c.cur_obs > $6
-         and coalesce((select o.content_sha256 from variant_price_observation o
-                       where o.tenant_id = $1 and o.provider = $2 and o.store_id = $3 and o.variant_id = c.variant_id
-                         and o.price_list_id = c.price_list_id and coalesce(o.currency_code, '') = c.price_currency
-                         and o.first_observed_at <= $6
-                       order by o.first_observed_at desc, o.id desc limit 1), '') <> c.h),
+       left join pre p on p.k_v = c.variant_id and p.k_l = c.price_list_id and p.k_c = c.price_currency
+       where c.cur_obs > $6 and p.ph is distinct from c.h),
+     -- Geç satırın geçerliliği güncel durumun gözlem anına kadar: arada geçmiş satırı yoksa önceki değer o anda yeniden yazılır.
+     -- Sınır: fiyat gözlemleri sayfa düzeyinde olduğundan ara (değişmemiş) gözlemler ayrı izlenmez; bkz. Open_Questions T16.
+     reassert as (
+       select p.*, c.cur_obs as at, c.cur_raw as at_raw from pre p
+       join late c on p.k_v = c.variant_id and p.k_l = c.price_list_id and p.k_c = c.price_currency
+       where not exists (
+         select 1 from variant_price_observation o2
+         where o2.tenant_id = $1 and o2.provider = $2 and o2.store_id = $3 and o2.variant_id = p.k_v and o2.price_list_id = p.k_l
+           and coalesce(o2.currency_code, '') = p.k_c and o2.first_observed_at > $6 and o2.first_observed_at <= c.cur_obs)),
      hist as (
        insert into variant_price_observation (tenant_id, provider, store_id, variant_id, product_id, sku, product_name, price_list_id,
          currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted, raw_response_id,
          first_observed_at, content_sha256, norm_version)
        select $1, $2, $3, variant_id, product_id, sku, product_name, price_list_id, currency_code, buy_price, sell_price, discount_price,
-              variant_active, variant_deleted, product_deleted, $5, $6, h, $7 from (select * from changed union all select * from late) c
+              variant_active, variant_deleted, product_deleted, $5::bigint, $6::timestamptz, h, $7::text from (select * from changed union all select * from late) c
+       union all
+       select $1, $2, $3, variant_id, product_id, sku, product_name, price_list_id, currency_code, buy_price, sell_price, discount_price,
+              variant_active, variant_deleted, product_deleted, at_raw, at, ph, $7::text from reassert
        on conflict do nothing
        returning 1),
      upsert as (
