@@ -1,9 +1,9 @@
 // Adım 1: bağlantı ve şema kontrolü. Müşteri verisi okunmaz; yalnız mağaza kimliği, izinler ve şema adları.
-import { gql, typeLabel, baseTypeName, TYPE_REF } from "./ikas.ts";
+import { gql, typeLabel, baseTypeName, TYPE_REF, sanitizeMessage } from "./ikas.ts";
 
 async function typeFields(name: string) {
   const r = await gql(`query($n:String!){ __type(name:$n){ name kind fields { name type { ${TYPE_REF} } args { name type { ${TYPE_REF} } } } } }`, { n: name });
-  if (r.errors) throw new Error(`Şema okunamadı (${name}): ${r.errors.map((e) => e.message).join("; ")}`);
+  if (r.errors) throw new Error(`Şema okunamadı (${name}): ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
   return r.data?.__type;
 }
 

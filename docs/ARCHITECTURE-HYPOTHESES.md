@@ -171,7 +171,8 @@ Kontroller birbirinin yerine geçmez: veri mevcut (K4) diye hesap geçerli (K7) 
 | Hesaplanamaz (gerekçeli) | K6 (ör. para birimi dönüşümü yok, bağımlılık eksik) | CA-15 *geçersiz/uyumsuz* |
 | Geçerlilik sınırlı | K7 (ör. örneklem yetersiz) | OY-34 |
 | Tahmini | Gerçek girdi yerine tahmin kullanıldı | OY-03: *tahmini* |
-| Kullanılabilir / mutabık | Bütün ilgili kontroller geçti | çoklu kaynak: *metrikte kullanılabilir*; OY-03: *mutabık* |
+| Kullanılabilir | İlgili K1–K7 kontrolleri geçti | çoklu kaynak: *metrikte kullanılabilir* |
+| Mutabık | Kullanılabilir **ve** bağımsız bir kaynakla karşılaştırılıp tuttu (ör. tahsilat ↔ ödeme kuruluşu dökümü) | OY-03: *mutabık* |
 
 *Kurallar:*
 
@@ -179,7 +180,10 @@ Kontroller birbirinin yerine geçmez: veri mevcut (K4) diye hesap geçerli (K7) 
 2. **Kaydedilmiş çalışma korunur.** Bağlantı kesintisi, izin kaybı, entegrasyonun kaldırılması veya verinin eskimesi, kullanıcının panosunu, tablosunu, sütunlarını, formüllerini, matrislerini veya araştırmalarını silmez ya da kendiliğinden değiştirmez. Yapı korunur; etkilenen öğe yukarıdaki durumla ve gerekçesiyle gösterilir. Gerekli girdi yeniden sağlanınca öğe tanımı değişmeden yeniden hesaplanır.
 3. **Desteklenmeyen değer sıfır değildir.** Çok kanallı/çok sağlayıcılı karşılaştırmada yalnız bazı kanallarda olan bir metrik gösterilebilir; olmayan kanalda değer "uygulanamaz/veri yok" olarak kalır, toplama ve ortalamaya girmez ([metrik matrisi](discovery/METRIC-MATRIX-EXPERIENCE.md)).
 4. **Kaynaktan bağımsız kullanılabilirlik, anlamdan bağımsız değil.** Bir girdi başka bir doğrulanmış kaynaktan (başka entegrasyon, manuel giriş, onaylı dosya, türetilmiş hesap) gelebilir; ancak finansal ve semantik anlamı eşdeğer değilse yerine konmaz. Gerçek, tahmini, türetilmiş, sentetik ve varsayımsal veri sınıfları ayrı kalır.
-5. **Gizleme güvenlik değildir.** Arayüzde gizlenen veya kilitlenen işlem sunucu ve hesaplama katmanında da aynı kontrolle reddedilir.
+5. **Gizleme güvenlik değildir.** Arayüzde gizlenen veya kilitlenen işlem sunucu ve hesaplama katmanında da aynı kontrolle reddedilir; bilimsel veya matematiksel olarak uygun olmayan yöntem (K6–K7) yalnız arayüzde gizlenmez, hesaplama katmanında da çalıştırılmaz.
+   - **İç model tek değere indirgenmez (netleştirme, 5 Aralık 2026).** Her kontrolün sonucu (K1–K7), mutabakat durumu, güncellik ve veri sınıfı (gerçek/tahmini/türetilmiş/sentetik) ayrı saklanır. Yukarıdaki tablo yalnız kullanıcıya gösterilen *birincil* durumdur; ayrıntı ve diğer işaretler yanında görünür. "Kullanılabilir" ile "mutabık" aynı şey değildir.
+   - **Kısmi sonuç kapsamını söyler.** Bir toplam, ortalama veya karşılaştırma bazı kaynakları/kanalları kapsamıyorsa hangi kaynakları, kaç kaydı ve hangi paydayı kapsadığı sonuçla birlikte gösterilir.
+   - **Varlık bilgisi sızmaz.** Kullanıcının görmeye yetkili olmadığı veri için "veri var ama yetkiniz yok" ayrımı, yetki modeli bunu açıkça izin vermiyorsa gösterilmez; gizli öğe hiç yokmuş gibi davranır.
 6. **Tek kontrol, çok tüketici.** Bütün ekranlar ve araçlar kullanılabilirliği aynı sözleşmeden sorar; ekran kendi kuralını yazmaz. Bu, tek bir servis veya tek bir motor zorunluluğu değildir: sözleşme ortaktır, her yetenek sınıfı kendi doğrulamasını (ör. bilimsel yöntem kontrolü) bu sözleşmeye takar.
 7. **Kontrollü genişleme.** Yeni sağlayıcı, API sürümü, sağlayıcıya özel alan veya merkezi metrik eklemek mevcut yeteneklerin davranışını değiştirmez; [özellik etki kaydından](platform/foundation/CHANGE-CONTROL.md#135-özellik-etki-kaydı) geçer. İlk entegrasyon (ikas) ortak modelin şablonu değildir; ortak modele alan eklemek semantik doğrulama, sözleşme sürümü ve mevcut metriklere etki kontrolü ister.
 8. **Kullanıcı tanımları aynı kurala tabidir.** Kullanıcı tanımlı metrik, formül, matris, filtre ve simülasyon aynı kontrollerden geçer; güvenli hesaplama ve veri sözleşmesi içinde kaldığı sürece geliştirici onayı gerekmez ([özel analiz](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md)).

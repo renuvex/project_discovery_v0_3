@@ -4,12 +4,15 @@
 // - variant_price_state: her varyant + fiyat listesi için TEK satır (güncel durum) ve durumun içerik özeti.
 // - variant_price_observation: yalnız durum DEĞİŞTİĞİNDE eklenen geçmiş satırları (Kimball SCD Type 2: değişince yeni satır).
 // - Bir sayfanın bütün fiyatları TEK SQL deyimiyle karşılaştırılır ve yazılır; sorgu sayısı kayıt sayısıyla artmaz.
-// - İçerik özeti SQL içinde tek fonksiyonla hesaplanır (price_state_hash); sayısal değerler ölçeği kırpılarak (100 = 100.0)
-//   karşılaştırılır. Fiyatlar, para birimi, aktiflik ve silinme durumu dahildir; A → B → A değişiminde son A da kaydedilir.
+// - İçerik özeti SQL içinde kanonik fonksiyonla hesaplanır (price_state_hash → canon_hash_v2); 100 = 100.0.
+//   Fiyatlar, para birimi, aktiflik ve silinme durumu dahildir; A → B → A değişiminde son A da kaydedilir.
+// - Anahtar: varyant + fiyat listesi + para birimi. SKU/ad değişimi güncel durumu günceller, fiyat geçmişi üretmez.
+// - Sıra koruması ve kaynakta görünmeyen kayıt: aşağıdaki writePricePage ve main notları.
+// - Gözlenen fiyat (ör. buyPrice) geçmiş maliyetin kanıtı DEĞİLDİR (çoklu kaynak §10.2).
 import pg from "pg";
 import { LosslessNumber } from "lossless-json";
-import { gql } from "./ikas.ts";
-import { ensureRawSchema, inTx, saveRaw, sha256 } from "./db.ts";
+import { gql, sanitizeMessage } from "./ikas.ts";
+import { ensureRawSchema, inTx, saveRaw, sha256, NORM_VERSION } from "./db.ts";
 
 const TENANT_ID = "pilot-1", PROVIDER = "ikas", PAGE_LIMIT = 50;
 const QUERY = `query($page:Int!, $limit:Int!) {
@@ -34,17 +37,22 @@ export async function ensurePriceSchema(db: pg.Client) {
     );
     alter table variant_price_observation add column if not exists id bigserial;
     alter table variant_price_observation add column if not exists last_seen_at timestamptz;
+    alter table variant_price_observation add column if not exists content_sha256 text;
+    alter table variant_price_observation add column if not exists norm_version text;
     -- Eski sürümdeki değer benzersizliği A → B → A değişimini kaybettiriyordu; kaldırılır.
     do $$ declare c text; begin
       for c in select conname from pg_constraint where conrelid = 'variant_price_observation'::regclass and contype = 'u' loop
         execute format('alter table variant_price_observation drop constraint %I', c);
       end loop; end $$;
+    -- Aynı gözlemin aynı içeriği bir kez yazılır (tekrar işleme geçmişi çoğaltmaz).
+    create unique index if not exists variant_price_observation_obs
+      on variant_price_observation (tenant_id, provider, store_id, variant_id, price_list_id, coalesce(currency_code, ''),
+                                    first_observed_at, content_sha256) where content_sha256 is not null;
 
+    -- Kanonik özet sürüm 2 (db.ts: canon_hash_v2): ayırıcı, boş değer ve sayı yazımı farkından etkilenmez.
     create or replace function price_state_hash(cur text, buy numeric, sell numeric, disc numeric, va boolean, vd boolean, pd boolean)
     returns text language sql immutable as $f$
-      select encode(sha256(convert_to(concat_ws('|', coalesce(cur, '~'), coalesce(trim_scale(buy)::text, '~'),
-        coalesce(trim_scale(sell)::text, '~'), coalesce(trim_scale(disc)::text, '~'),
-        coalesce(va::text, '~'), coalesce(vd::text, '~'), coalesce(pd::text, '~')), 'UTF8')), 'hex')
+      select canon_hash_v2(jsonb_build_array('price', canon_txt(cur), canon_num(buy), canon_num(sell), canon_num(disc), va, vd, pd))
     $f$;
 
     create table if not exists variant_price_state (
@@ -57,62 +65,80 @@ export async function ensurePriceSchema(db: pg.Client) {
       last_raw_response_id bigint not null,
       primary key (tenant_id, provider, store_id, variant_id, price_list_id)
     );
-    -- Durum tablosu boşsa mevcut geçmişin son satırlarından kurulur (eski çalıştırmalardan geçiş).
-    insert into variant_price_state
-    select distinct on (tenant_id, provider, store_id, variant_id, price_list_id)
-      tenant_id, provider, store_id, variant_id, price_list_id, product_id, sku, product_name, currency_code,
-      buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted,
-      price_state_hash(currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted),
-      first_observed_at, coalesce(last_seen_at, first_observed_at), raw_response_id
-    from variant_price_observation
-    order by tenant_id, provider, store_id, variant_id, price_list_id, first_observed_at desc, id desc
-    on conflict do nothing;
+    -- Aynı fiyat listesinde farklı para birimleri ayrı fiyattır: anahtara para birimi eklenir.
+    alter table variant_price_state add column if not exists price_currency text not null default '';
+    alter table variant_price_state add column if not exists observed_at timestamptz;
+    alter table variant_price_state add column if not exists absent_since timestamptz;
+    update variant_price_state set price_currency = coalesce(currency_code, '') where price_currency <> coalesce(currency_code, '');
+    update variant_price_state set observed_at = last_seen_at where observed_at is null;
+    do $$ begin
+      if not exists (select 1 from information_schema.key_column_usage
+                     where table_name = 'variant_price_state' and column_name = 'price_currency') then
+        alter table variant_price_state drop constraint variant_price_state_pkey;
+        alter table variant_price_state add primary key (tenant_id, provider, store_id, variant_id, price_list_id, price_currency);
+      end if;
+    end $$;
+    -- Eski (v1) özetler yeni kanonik biçimle yeniden hesaplanır; geçmiş satırı üretilmez.
+    update variant_price_state set content_sha256 =
+      price_state_hash(currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted)
+    where content_sha256 not like 'v2:%';
     create or replace view variant_price_current as select * from variant_price_state;`);
 }
 
-// Bir sayfanın fiyat satırlarını tek deyimle yazar. Döner: değişen (yeni geçmiş satırı) ve değişmeyen sayısı.
-export async function writePricePage(db: pg.Client, scope: string[], rawId: string, rows: Record<string, unknown>[]) {
+// Bir sayfanın fiyat satırlarını tek deyimle yazar. Sıra koruması: güncel durum yalnız aynı veya daha yeni gözlemle değişir.
+export async function writePricePage(db: pg.Client, scope: string[], raw: { id: string; observedAt: Date }, rows: Record<string, unknown>[]) {
   // Aynı sayfada aynı anahtar iki kez gelirse sonuncusu geçerlidir (tek deyimde aynı satıra iki kez yazılamaz).
-  const uniq = new Map(rows.map((r) => [`${r.variant_id}|${r.price_list_id}`, r]));
+  const uniq = new Map(rows.map((r) => [`${r.variant_id}|${r.price_list_id}|${r.currency_code ?? ""}`, r]));
   const r = await db.query(
     `with incoming as (
-       select x.*, price_state_hash(x.currency_code, x.buy_price, x.sell_price, x.discount_price,
-                                    x.variant_active, x.variant_deleted, x.product_deleted) as h
+       select x.*, coalesce(x.currency_code, '') as price_currency,
+              price_state_hash(x.currency_code, x.buy_price, x.sell_price, x.discount_price,
+                               x.variant_active, x.variant_deleted, x.product_deleted) as h
        from jsonb_to_recordset($4::jsonb) as x(variant_id text, product_id text, sku text, product_name text, price_list_id text,
             currency_code text, buy_price numeric, sell_price numeric, discount_price numeric,
             variant_active boolean, variant_deleted boolean, product_deleted boolean)),
-     changed as (
-       select i.* from incoming i
+     cmp as (
+       select i.*, s.content_sha256 as cur_h, s.observed_at as cur_obs from incoming i
        left join variant_price_state s on s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
-                                       and s.variant_id = i.variant_id and s.price_list_id = i.price_list_id
-       where s.content_sha256 is distinct from i.h),
+         and s.variant_id = i.variant_id and s.price_list_id = i.price_list_id and s.price_currency = i.price_currency),
+     changed as (select * from cmp where cur_h is distinct from h and (cur_obs is null or cur_obs <= $6)),
+     late as (select * from cmp where cur_h is distinct from h and cur_obs > $6),
      hist as (
        insert into variant_price_observation (tenant_id, provider, store_id, variant_id, product_id, sku, product_name, price_list_id,
-         currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted, raw_response_id)
+         currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted, raw_response_id,
+         first_observed_at, content_sha256, norm_version)
        select $1, $2, $3, variant_id, product_id, sku, product_name, price_list_id, currency_code, buy_price, sell_price, discount_price,
-              variant_active, variant_deleted, product_deleted, $5 from changed
+              variant_active, variant_deleted, product_deleted, $5, $6, h, $7 from (select * from changed union all select * from late) c
+       on conflict do nothing
        returning 1),
      upsert as (
-       insert into variant_price_state
+       insert into variant_price_state (tenant_id, provider, store_id, variant_id, price_list_id, product_id, sku, product_name,
+         currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted, content_sha256,
+         valid_from, last_seen_at, last_raw_response_id, price_currency, observed_at, absent_since)
        select $1, $2, $3, variant_id, price_list_id, product_id, sku, product_name, currency_code, buy_price, sell_price, discount_price,
-              variant_active, variant_deleted, product_deleted, h, now(), now(), $5 from changed
-       on conflict (tenant_id, provider, store_id, variant_id, price_list_id) do update set
+              variant_active, variant_deleted, product_deleted, h, $6, $6, $5, price_currency, $6, null from changed
+       on conflict (tenant_id, provider, store_id, variant_id, price_list_id, price_currency) do update set
          product_id = excluded.product_id, sku = excluded.sku, product_name = excluded.product_name, currency_code = excluded.currency_code,
          buy_price = excluded.buy_price, sell_price = excluded.sell_price, discount_price = excluded.discount_price,
          variant_active = excluded.variant_active, variant_deleted = excluded.variant_deleted, product_deleted = excluded.product_deleted,
          content_sha256 = excluded.content_sha256, valid_from = excluded.valid_from, last_seen_at = excluded.last_seen_at,
-         last_raw_response_id = excluded.last_raw_response_id
+         last_raw_response_id = excluded.last_raw_response_id, observed_at = excluded.observed_at, absent_since = null
+       where variant_price_state.observed_at is null or variant_price_state.observed_at <= excluded.observed_at
        returning 1),
+     -- Fiyat aynı: yalnız görülme zamanı ve açıklayıcı alanlar (SKU, ürün adı) güncellenir; fiyat geçmişine satır eklenmez.
      seen as (
-       update variant_price_state s set last_seen_at = now(), last_raw_response_id = $5
+       update variant_price_state s set last_seen_at = $6, observed_at = $6, last_raw_response_id = $5, absent_since = null,
+         sku = i.sku, product_name = i.product_name, product_id = i.product_id
        from incoming i
        where s.tenant_id = $1 and s.provider = $2 and s.store_id = $3 and s.variant_id = i.variant_id
-         and s.price_list_id = i.price_list_id and s.content_sha256 = i.h
+         and s.price_list_id = i.price_list_id and s.price_currency = i.price_currency and s.content_sha256 = i.h
+         and (s.observed_at is null or s.observed_at <= $6)
        returning 1)
-     select (select count(*) from hist)::int as changed, (select count(*) from seen)::int as unchanged`,
-    [...scope, JSON.stringify([...uniq.values()]), rawId],
+     select (select count(*) from changed)::int as changed, (select count(*) from seen)::int as unchanged,
+            (select count(*) from late)::int as late`,
+    [...scope, JSON.stringify([...uniq.values()]), raw.id, raw.observedAt, NORM_VERSION],
   );
-  return r.rows[0] as { changed: number; unchanged: number };
+  return r.rows[0] as { changed: number; unchanged: number; late: number };
 }
 
 async function main() {
@@ -123,10 +149,13 @@ async function main() {
   const storeId: string = (await gql(`{ getMerchant { id } }`)).data?.getMerchant?.id;
   if (!storeId) throw new Error("Mağaza kimliği okunamadı");
   let page = 1, products = 0, variants = 0, changed = 0, unchanged = 0, statements = 0;
+  let runStart: Date | undefined;
+  let apiCount: string | null = null;
   for (;;) {
     const r = await gql(QUERY, { page, limit: PAGE_LIMIT });
-    if (r.errors) throw new Error(`listProduct hatası: ${r.errors.map((e) => e.message).join("; ")}`);
+    if (r.errors) throw new Error(`listProduct hatası: ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
     const res = r.data.listProduct;
+    apiCount = dec(res.count);
     const rows: Record<string, unknown>[] = [];
     for (const p of res.data ?? []) {
       products++;
@@ -142,13 +171,25 @@ async function main() {
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listProduct",
         variables: { page, limit: PAGE_LIMIT }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA });
-      const w = await writePricePage(db, [TENANT_ID, PROVIDER, storeId], raw.id, rows);
+      runStart ??= raw.observedAt;
+      const w = await writePricePage(db, [TENANT_ID, PROVIDER, storeId], raw, rows);
       changed += w.changed; unchanged += w.unchanged; statements++;
     });
     if (!res.hasNext || (res.data ?? []).length === 0) break;
     page++;
   }
-  console.log(`Ürün: ${products} | varyant: ${variants} | fiyat durumu değişen: ${changed} | değişmeyen: ${unchanged} | sayfa başına fiyat yazım deyimi: 1 (${statements} sayfa)`);
+  // Tarama EKSİKSİZ bittiyse (son sayfaya hata olmadan ulaşıldı) bu çalıştırmada görülmeyen fiyat kayıtları
+  // "kaynakta görünmüyor" diye işaretlenir; silinmez. Yarıda kalan taramada (hata fırlar, buraya gelinmez) işaretleme yapılmaz.
+  // Ek güvence: okunan ürün sayısı API'nin bildirdiği toplamla aynı değilse (eksik/tutarsız sayfa) işaretleme yapılmaz.
+  let absent = 0;
+  if (runStart && apiCount !== null && String(products) === apiCount) {
+    const a = await db.query(
+      `update variant_price_state set absent_since = $4
+       where tenant_id = $1 and provider = $2 and store_id = $3 and last_seen_at < $4 and absent_since is null`,
+      [TENANT_ID, PROVIDER, storeId, runStart]);
+    absent = a.rowCount ?? 0;
+  }
+  console.log(`Ürün: ${products} | varyant: ${variants} | fiyat durumu değişen: ${changed} | değişmeyen: ${unchanged} | kaynakta görünmeyen: ${absent}${apiCount !== null && String(products) !== apiCount ? ` (işaretleme yapılmadı: okunan ${products}, API ${apiCount})` : ""} | sayfa başına fiyat yazım deyimi: 1 (${statements} sayfa)`);
   await db.end();
 }
 if (import.meta.main) main().catch((e) => { console.error(`HATA: ${e instanceof Error ? (e.message || (e as any).code || e.name) : String(e)}`); process.exit(1); });

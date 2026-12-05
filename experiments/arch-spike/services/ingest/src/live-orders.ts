@@ -4,7 +4,7 @@
 // checkpoint olarak KULLANILMAZ (updatedAt sıralamasında sayfa sınırları kayar); yeniden çalıştırma idempotenttir.
 import pg from "pg";
 import { LosslessNumber, stringify as losslessStringify } from "lossless-json";
-import { gql } from "./ikas.ts";
+import { gql, sanitizeMessage } from "./ikas.ts";
 import { ensureRawSchema, inTx, saveRaw, sha256 } from "./db.ts";
 
 const TENANT_ID = "pilot-1";
@@ -96,7 +96,7 @@ async function main() {
   const started = Date.now();
   for (;;) {
     const r = await gql(ORDER_QUERY, { page, limit: PAGE_LIMIT });
-    if (r.errors) throw new Error(`listOrder hatası: ${r.errors.map((e) => e.message).join("; ")}`);
+    if (r.errors) throw new Error(`listOrder hatası: ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
     pages++;
     const res = r.data.listOrder;
     apiCount = dec(res.count);
@@ -132,9 +132,10 @@ async function main() {
              and v.source_order_id = i.source_order_id and v.source_updated_at = i.source_updated_at),
          ins as (
            insert into order_version (tenant_id, provider, store_id, source_order_id, source_updated_at, order_number, status, payment_status,
-             currency_code, total_price, total_final_price, net_total_final_price, ordered_at, raw_response_id, content_sha256, query_sha256)
+             currency_code, total_price, total_final_price, net_total_final_price, ordered_at, raw_response_id, content_sha256, query_sha256,
+             learned_at)
            select $1, $2, $3, source_order_id, source_updated_at, order_number, status, payment_status, currency_code, total_price,
-                  total_final_price, net_total_final_price, ordered_at, $5, content_sha256, $6 from incoming
+                  total_final_price, net_total_final_price, ordered_at, $5, content_sha256, $6, $8 from incoming
            on conflict do nothing
            returning source_order_id, source_updated_at),
          -- Yalnız YENİ eklenen sürümün kalemleri yazılır (iki farklı içerik aynı sürümde karışmasın).
@@ -166,7 +167,7 @@ async function main() {
            returning 1)
          select (select count(*) from ins)::int as ins, (select count(*) from lines)::int as lines,
                 (select count(*) from rebased)::int as rebased, (select count(*) from conflicts)::int as conflicts`,
-        [TENANT_ID, PROVIDER, storeId, JSON.stringify(orders), raw.id, QUERY_SHA, JSON.stringify(lines)],
+        [TENANT_ID, PROVIDER, storeId, JSON.stringify(orders), raw.id, QUERY_SHA, JSON.stringify(lines), raw.observedAt],
       );
       insertedOrders += w.rows[0].ins; insertedLines += w.rows[0].lines;
       hashBackfilled += w.rows[0].rebased; conflicts += w.rows[0].conflicts;
