@@ -98,8 +98,10 @@ export async function ensureTxSchema(db: pg.Client) {
     -- kalır ve ayrıca sayılır (D-029); kaynağın açıkça "silindi" dediği işlem toplamdan çıkar ve ayrıca sayılır.
     do $$ begin
       if exists (select 1 from information_schema.views where table_name = 'order_current') then
+        -- Sütun eklenince "create or replace" var olan görünümü değiştiremez; görünüm türetilmiştir, silinip yeniden kurulur.
+        drop view if exists order_payment_reconciliation;
         execute $v$
-          create or replace view order_payment_reconciliation as
+          create view order_payment_reconciliation as
           with t as (
             select tenant_id, provider, store_id, source_order_id, currency_code,
               coalesce(sum(amount) filter (where type = 'SALE'   and status = 'SUCCESS' and not coalesce(deleted, false)), 0) as brut,
@@ -107,13 +109,19 @@ export async function ensureTxSchema(db: pg.Client) {
               coalesce(sum(amount) filter (where type = 'VOID'   and status = 'SUCCESS' and not coalesce(deleted, false)), 0) as iptal,
               count(*) filter (where absent_from_source) as gorunmeyen_islem,
               coalesce(sum(amount) filter (where absent_from_source and status = 'SUCCESS'), 0) as gorunmeyen_tutar,
-              count(*) filter (where coalesce(deleted, false)) as silinmis_islem
+              count(*) filter (where coalesce(deleted, false)) as silinmis_islem,
+              -- Başarılı ama tutarı bilinmeyen işlem sıfır sayılmaz: varsa net tahsilat "bilinmiyor" (null) olur.
+              count(*) filter (where status = 'SUCCESS' and amount is null and not coalesce(deleted, false)) as tutari_bilinmeyen
             from payment_transaction_state group by 1, 2, 3, 4, 5)
           select o.tenant_id, o.provider, o.store_id, o.source_order_id, o.currency_code as siparis_para_birimi,
                  t.currency_code as tahsilat_para_birimi, (t.source_order_id is null) as islemsiz,
                  (t.currency_code is not null and t.currency_code <> o.currency_code) as para_birimi_farkli,
-                 o.total_final_price, o.net_total_final_price, t.brut, t.iade, t.iptal, t.brut - t.iade - t.iptal as net_tahsilat,
-                 t.gorunmeyen_islem, t.gorunmeyen_tutar, t.silinmis_islem
+                 o.total_final_price, o.net_total_final_price,
+                 case when t.tutari_bilinmeyen > 0 then null else t.brut end as brut,
+                 case when t.tutari_bilinmeyen > 0 then null else t.iade end as iade,
+                 case when t.tutari_bilinmeyen > 0 then null else t.iptal end as iptal,
+                 case when t.tutari_bilinmeyen > 0 then null else t.brut - t.iade - t.iptal end as net_tahsilat,
+                 t.tutari_bilinmeyen, t.gorunmeyen_islem, t.gorunmeyen_tutar, t.silinmis_islem
           from order_current o
           left join t on t.tenant_id = o.tenant_id and t.provider = o.provider and t.store_id = o.store_id
                      and t.source_order_id = o.source_order_id
@@ -125,7 +133,7 @@ export async function ensureTxSchema(db: pg.Client) {
 // Bir siparişin bir gözlemdeki işlem listesini tek deyimle yazar. Çağıran tarafın açtığı işlem (transaction) içinde çalışır.
 // list null/undefined olamaz: "liste yok" ile "geçerli boş liste" ayrı şeylerdir; null'ı çağıran ele alır.
 export async function writeOrderTransactions(
-  db: pg.Client, scope: string[], orderId: string, raw: { id: string; observedAt: Date }, list: any[],
+  db: pg.Client, scope: string[], orderId: string, raw: { id: string; observedAt: Date | string }, list: any[],
   opts: { querySha: string | null; reprocessed: boolean },
 ): Promise<{ seen: number; newVersions: number; absent: number; late: number }> {
   if (!Array.isArray(list)) throw new Error("İşlem listesi dizi değil; kaynakta yok işaretlemesi yapılmadı");
@@ -150,7 +158,15 @@ export async function writeOrderTransactions(
        left join payment_transaction_state s on s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
                                              and s.source_transaction_id = n.source_transaction_id),
      changed as (select * from cmp where cur_h is distinct from hsh and (cur_obs is null or cur_obs <= $8::timestamptz)),
-     late as (select * from cmp where cur_h is distinct from hsh and cur_obs > $8::timestamptz),
+     -- Geç gelen (güncel durumdan eski) gözlem: yalnız KENDİ ZAMANINDAKİ duruma göre bir değişiklikse geçmişe yazılır.
+     -- (Son duruma göre karşılaştırmak, o an değişmemiş bir değeri tekrar işlemede yeni satır sanıyordu.)
+     late as (
+       select c.* from cmp c
+       where c.cur_h is distinct from c.hsh and c.cur_obs > $8::timestamptz
+         and coalesce((select v.content_sha256 from payment_transaction_version v
+                       where v.tenant_id = $1 and v.provider = $2 and v.store_id = $3
+                         and v.source_transaction_id = c.source_transaction_id and v.learned_at <= $8::timestamptz
+                       order by v.learned_at desc, v.id desc limit 1), '') <> c.hsh),
      gone as (
        update payment_transaction_state s set absent_from_source = true, valid_from = $8::timestamptz, observed_at = $8::timestamptz,
          last_raw_response_id = $6::bigint, content_sha256 = ${hashOf("s.", "true")}

@@ -69,21 +69,25 @@ export async function ensureRawSchema(db: pg.Client) {
     $f$;`);
 }
 
-export type RawRef = { id: string; reused: boolean; observedAt: Date };
+// observedAt: Date (milisaniye) veya PostgreSQL metni (mikrosaniye dahil, ofsetli). Veritabanında üretilen zaman metin olarak
+// taşınır; JS Date'e çevrilirse mikrosaniye kaybolur ve aynı gözlem farklı an gibi görünür.
+export type RawRef = { id: string; reused: boolean; observedAt: Date | string };
 
 // Aynı kaynak sorgusu (sorgu adı + değişkenler + API sürümü + sorgu metni özeti) için aynı gövde daha önce saklandıysa
 // yeni kopya yazılmaz; yalnız gözlem olayı eklenir. Aynı anahtarla paralel çalışan işlemler işlem kilidiyle sıraya girer.
 export async function saveRaw(
   db: pg.Client,
-  r: { tenantId: string; provider: string; storeId: string; queryName: string; variables: unknown; apiVersion: string; body: string; querySha?: string },
+  r: { tenantId: string; provider: string; storeId: string; queryName: string; variables: unknown; apiVersion: string; body: string; querySha?: string; observedAt?: Date | string },
 ): Promise<RawRef> {
   const hash = sha256(r.body);
   const vars = JSON.stringify(r.variables);
   const lockKey = [r.tenantId, r.provider, r.storeId, r.queryName, hash].join("|");
   await db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [lockKey]);
-  const now = (await db.query(`select clock_timestamp() as t`)).rows[0].t as Date;
+  // Gözlem anı = yanıtın kaynaktan ALINDIĞI an (çağıran verir). Verilmezse veritabanı saati kullanılır.
+  // Paralel işçilerde eski bir yanıt geç yazılsa bile alındığı anla kaydedilir; daha yeni sanılmaz.
+  const now: Date | string = r.observedAt ?? ((await db.query(`select clock_timestamp()::text as t`)).rows[0].t as string);
   const found = await db.query(
-    `update raw_provider_response set last_seen_at = $8
+    `update raw_provider_response set last_seen_at = greatest(coalesce(last_seen_at, fetched_at), $8)
      where id = (select id from raw_provider_response
                  where tenant_id=$1 and provider=$2 and store_id=$3 and query_name=$4 and body_sha256=$5 and variables=$6::jsonb
                    and api_version=$7 and query_sha256 is not distinct from $9

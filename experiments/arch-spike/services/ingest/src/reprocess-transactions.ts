@@ -8,23 +8,28 @@ import { parse as losslessParse } from "lossless-json";
 import { ensureRawSchema, inTx } from "./db.ts";
 import { ensureTxSchema, writeOrderTransactions } from "./tx-store.ts";
 
-const BATCH = 200;
+const BATCH = Number(process.env.REPROCESS_BATCH) || 200;
 
 async function main() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   await ensureRawSchema(db);
   await ensureTxSchema(db);
-  const { rows } = await db.query(
-    `select r.id, r.tenant_id, r.provider, r.store_id, r.variables->>'orderId' as order_id, r.body, r.query_sha256, o.observed_at
-     from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
-     where r.query_name = 'listOrderTransactions'
-     order by o.observed_at, r.id`);
+  // Gözlemler belleğe toplu alınmaz: (gözlem anı, ham kayıt) sırasıyla parça parça okunur (keyset sayfalama).
+  // Kesinti olursa yeniden çalıştırmak güvenlidir: aynı gözlem + aynı içerik geçmişe ikinci kez yazılmaz.
   let observations = 0, versions = 0, late = 0, skippedNull = 0;
+  let after: { t: string; id: string } = { t: "1970-01-01 00:00:00+00", id: "0" };
   const started = Date.now();
-  for (let i = 0; i < rows.length; i += BATCH) {
+  for (;;) {
+    const { rows } = await db.query(
+      `select r.id, r.tenant_id, r.provider, r.store_id, r.variables->>'orderId' as order_id, r.body, r.query_sha256,
+              o.observed_at::text as observed_at -- metin: mikrosaniye korunur
+       from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
+       where r.query_name = 'listOrderTransactions' and (o.observed_at, r.id) > ($1::timestamptz, $2::bigint)
+       order by o.observed_at, r.id limit $3`, [after.t, after.id, BATCH]);
+    if (rows.length === 0) break;
     await inTx(db, async () => {
-      for (const r of rows.slice(i, i + BATCH)) {
+      for (const r of rows) {
         const parsed = losslessParse(r.body) as { data?: { listOrderTransactions?: any[] | null } };
         const list = parsed.data?.listOrderTransactions;
         if (!Array.isArray(list)) { skippedNull++; continue; } // liste yok: kaybolma sayılmaz
@@ -33,6 +38,8 @@ async function main() {
         observations++; versions += w.newVersions; late += w.late;
       }
     });
+    const last = rows[rows.length - 1];
+    after = { t: last.observed_at, id: last.id };
   }
   console.log(`Gözlem: ${observations} | yeni sürüm: ${versions} | geç gelen (durumu değiştirmeyen): ${late} | liste yok, atlandı: ${skippedNull} | süre: ${((Date.now() - started) / 1000).toFixed(1)} sn | ikas'a istek: 0`);
   await db.end();

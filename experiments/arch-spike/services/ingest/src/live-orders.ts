@@ -102,7 +102,7 @@ async function main() {
     apiCount = dec(res.count);
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listOrder",
-        variables: { page, limit: PAGE_LIMIT }, apiVersion: API_VERSION, body: r.rawText, querySha: QUERY_SHA });
+        variables: { page, limit: PAGE_LIMIT }, apiVersion: API_VERSION, body: r.rawText, querySha: QUERY_SHA, observedAt: r.receivedAt });
       if (raw.reused) rawReused++;
       // Sayfanın bütün siparişleri ve kalemleri TEK deyimle yazılır (kayıt sayısıyla sorgu sayısı artmaz).
       const orders: Record<string, unknown>[] = [], lines: Record<string, unknown>[] = [];

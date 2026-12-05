@@ -22,6 +22,7 @@ let txOverride: Record<string, string> = {};
 let productRows: Array<[string, string, boolean, boolean, string?]> = [];
 let productName = "Ürün";
 let productCount: number | null = null;
+let productDup = false; // aynı ürün sayfada iki kez gelir (sayfa kayması benzetimi)
 let txNull = new Set<string>();
 const txJson = (id: string, order: string, type: string, status: string, amount: string, deleted = false, cur = "TRY") =>
   `{"id":"${id}","orderId":"${order}","type":"${type}","status":"${status}","amount":${amount},"currencyCode":"${cur}","createdAt":1,
@@ -59,7 +60,7 @@ function respond(query: string, vars: any): { status: number; body: string } {
         "prices":[${ps.map((x) => x.split("§")[1]).join(",")}]}`;
     }).join(",");
     return { status: 200, body: `{"data":{"listProduct":{"count":${productCount ?? 1},"hasNext":false,"data":[{"id":"P1","name":"${productName}","type":"PHYSICAL",
-      "deleted":false,"createdAt":1,"updatedAt":1,"variants":[${variants}]}]}}}` };
+      "deleted":false,"createdAt":1,"updatedAt":1,"variants":[${variants}]}${productDup ? `,{"id":"P1","name":"${productName}","type":"PHYSICAL","deleted":false,"createdAt":1,"updatedAt":1,"variants":[${variants}]}` : ""}]}}}` };
   }
   if (query.includes("listOrder")) {
     const i = vars.page - 1;
@@ -275,6 +276,7 @@ test("sorguya alan eklenince (sorgu özeti değişince) sahte çakışma oluşma
 });
 
 import { writeOrderTransactions } from "../src/tx-store.ts";
+import { saveRaw } from "../src/db.ts";
 
 test("ham veriden yeniden kurulum A → B → A sırasında son durumu A seçer ve gözlem zamanlarını korur", async () => {
   const run = async () => { const r = await runAsync("src/live-transactions.ts", "1002"); assert.equal(r.code, 0, r.out); };
@@ -370,4 +372,72 @@ test("API sayısı okunanla tutmazsa (eksik sayfa) ürünler toplu olarak kaynak
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /işaretleme yapılmadı/);
   assert.equal((await one(`select absent_since from variant_price_current where variant_id='W2'`)).absent_since, null);
+});
+
+test("paralel işçi: önce alınıp geç yazılan eski yanıt, sonra alınmış yeni yanıtı ezmez", async () => {
+  const sc = ["pilot-1", "ikas", "test-store"];
+  const body = (amt: string) => `{"data":{"listOrderTransactions":[${txJson("p1", "P", "SALE", "SUCCESS", amt)}]}}`;
+  const list = (amt: string) => JSON.parse(txJson("p1", "P", "SALE", "SUCCESS", amt).replace(/:(\d+(\.\d+)?),/g, ':"$1",'));
+  const tA = new Date("2031-01-01T10:00:01Z"), tB = new Date("2031-01-01T10:00:03Z");
+  // İşçi B: 10:00:03'te aldı, önce yazdı.
+  const rawB = await saveRaw(db, { tenantId: "pilot-1", provider: "ikas", storeId: "test-store", queryName: "listOrderTransactions",
+    variables: { orderId: "P" }, apiVersion: "v2", body: body("150"), observedAt: tB });
+  await writeOrderTransactions(db, sc, "P", rawB, [list("150")], { querySha: null, reprocessed: false });
+  // İşçi A: 10:00:01'de aldı, sonra yazdı.
+  const rawA = await saveRaw(db, { tenantId: "pilot-1", provider: "ikas", storeId: "test-store", queryName: "listOrderTransactions",
+    variables: { orderId: "P" }, apiVersion: "v2", body: body("100"), observedAt: tA });
+  const w = await writeOrderTransactions(db, sc, "P", rawA, [list("100")], { querySha: null, reprocessed: false });
+  assert.equal(w.late, 1);
+  assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='p1'`)).v, "150");
+  assert.equal((await one(`select count(*)::int n from raw_observation o join raw_provider_response r on r.id=o.raw_response_id
+                            where r.variables->>'orderId'='P'`)).n, 2);
+});
+
+test("dolu tablolar üzerinde yeniden kurulum (küçük parçalarla) geçmişi çoğaltmaz, güncel durumu değiştirmez", async () => {
+  const before = await one(`select count(*)::int n, (select string_agg(source_transaction_id||':'||amount::text, ',' order by source_transaction_id)
+                            from payment_transaction_current) s from payment_transaction_version`);
+  process.env.REPROCESS_BATCH = "2"; // parça sınırlarını sınamak için
+  const r = await runAsync("src/reprocess-transactions.ts");
+  delete process.env.REPROCESS_BATCH;
+  assert.equal(r.code, 0, r.out);
+  const after = await one(`select count(*)::int n, (select string_agg(source_transaction_id||':'||amount::text, ',' order by source_transaction_id)
+                           from payment_transaction_current) s from payment_transaction_version`);
+  assert.equal(after.n, before.n, r.out);
+  assert.equal(after.s, before.s);
+});
+
+test("başarılı ama tutarı bilinmeyen işlem sıfır sayılmaz: net tahsilat bilinmiyor olur", async () => {
+  txOverride = { B: [txJson("b9", "B", "SALE", "SUCCESS", "null")].join(",") };
+  const r = await runAsync("src/live-transactions.ts", "1002");
+  txOverride = {};
+  assert.equal(r.code, 0, r.out);
+  const row = await one(`select net_tahsilat, brut, tutari_bilinmeyen::int u from order_payment_reconciliation
+                         where source_order_id='B' and tahsilat_para_birimi='TRY'`);
+  assert.equal(row.net_tahsilat, null);
+  assert.equal(row.brut, null);
+  assert.equal(row.u, 1);
+});
+
+test("tekrarlı sayfa (A,B,B,D gibi) satır sayısını tutturduğunda bile toplu işaretleme yapılmaz", async () => {
+  productRows = [["W1", "100", true, false, "TRY"], ["W1", "5", true, false, "USD"]]; // W2 yok
+  productCount = 2; productDup = true; // API 2 ürün diyor; aynı ürün iki kez geliyor: satır sayısı 2 tutar, farklı ürün 1
+  const r = await runAsync("src/live-products.ts");
+  productCount = null; productDup = false;
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /işaretleme yapılmadı/);
+  assert.equal((await one(`select absent_since from variant_price_current where variant_id='W2'`)).absent_since, null);
+});
+
+test("yeniden kurulum iki kez çalışınca o an değişmemiş değerler için geçmişe yeni satır eklemez", async () => {
+  const sc = ["pilot-1", "ikas", "test-store"];
+  const L = (amt: string) => [JSON.parse(txJson("q1", "Q", "SALE", "SUCCESS", amt).replace(/:(\d+(\.\d+)?),/g, ':"$1",'))];
+  const t = (s: string) => new Date(`2032-01-01T10:00:0${s}Z`);
+  const seq: Array<[string, string]> = [["1", "10"], ["2", "10"], ["3", "20"]]; // A, A (değişmedi), B
+  for (const [s, a] of seq) await writeOrderTransactions(db, sc, "Q", { id: "0", observedAt: t(s) }, L(a), { querySha: null, reprocessed: false });
+  const n1 = (await one(`select count(*)::int n from payment_transaction_version where source_transaction_id='q1'`)).n;
+  for (const [s, a] of seq) await writeOrderTransactions(db, sc, "Q", { id: "0", observedAt: t(s) }, L(a), { querySha: null, reprocessed: true });
+  const n2 = (await one(`select count(*)::int n from payment_transaction_version where source_transaction_id='q1'`)).n;
+  assert.equal(n1, 2);
+  assert.equal(n2, 2);
+  assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='q1'`)).v, "20");
 });

@@ -80,7 +80,7 @@ async function main() {
     if (r.errors) throw new Error(`listOrderTransactions hatası: ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listOrderTransactions",
-        variables: { orderId }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA });
+        variables: { orderId }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA, observedAt: r.receivedAt });
       if (raw.reused) rawReused++;
       const list = r.data?.listOrderTransactions;
       // Liste yok (null/eksik) ile geçerli boş liste farklıdır: liste yoksa hiçbir işlem "kaynakta yok" sayılmaz, çalıştırma durur.
