@@ -47,6 +47,18 @@ Bir iş kuralı, sayı veya atıf gerektiğinde [SOURCE-INDEX.md](docs/SOURCE-IN
 - *(Keşif fazı)* Geliştirme başlamadan önce ilgili [G0–G5 keşif kapılarına](docs/DECISION-REGISTER.md) göre ürün kapsamını, veri erişimini, tehditleri, referans doğruluk örneklerini ve kabul kriterlerini netleştir. Önemli yeni kararın kaynağını, gerekçesini, alternatifini, riskini, maliyetini, geri alınabilirliğini ve doğrulama kanıtını kaydet.
 - *(Keşif fazı)* Yeni özellik veya ortak sözleşme değişikliğinde [Foundation özellik etki kaydını](docs/platform/foundation/CHANGE-CONTROL.md#135-özellik-etki-kaydı) kullan. Keşif notlarını, ilgili kararları ve alan kurallarını bu kayda bölüm bağlantılarıyla bağla.
 
+<a id="kod-dogrulama"></a>
+## Kod doğrulama güvenceleri
+
+Kod (mimari deneme ve ürün kodu) yazılırken ve değiştirilirken şu dört güvence uygulanır (kullanıcı kararı, 5 Aralık 2026):
+
+1. **Önce kabul testi, sonra kod.** Bir özellik veya düzeltme yazılmadan önce korunması gereken değişmezler teste dönüştürülür; örneğin aynı veri iki kez işlenince toplam değişmez, eksik değer sıfır sayılmaz, farklı para birimi aynı toplamda birleşmez, eski gözlem güncel durumu geriye döndürmez. Finansal ve veri bütünlüğü kurallarında örnek tabanlı testlere ek olarak rastgele üretilmiş girdilerle özellik tabanlı (property-based) testler kullanılır. Testler boş veritabanının yanında dolu/var olan veritabanında da (geçiş ve tekrar çalıştırma) sınanır.
+2. **Altın referans kontrolü.** Gerçek veriyle doğrulanmış toplamlar yalnız sayı olarak (kişisel veri ve ham yanıt olmadan) referans dosyasında tutulur; her değişiklikten sonra otomatik karşılaştırılır. Fark çıkarsa değişiklik kabul edilmez; fark bilinçli bir kural değişikliğinden geliyorsa gerekçesi ve kullanıcı onayı kaydedilir.
+3. **Commit öncesi bağımsız inceleme.** Kodu yazan ajan dışında bir inceleme (ayrı inceleme ajanı veya kod incelemesi aracı) değişikliği doğruluk, kenar durum ve yeni açık açısından inceler. Düzeltmenin kendisinin yeni bir hata açıp açmadığı ayrıca kontrol edilir; bulgu varsa commit'ten önce giderilir veya risk kaydına bağlanır.
+4. **İddia kanıt düzeyiyle söylenir.** "Doğrulandı" tek başına kullanılmaz; kanıt türü belirtilir: *gerçek veride ölçüldü*, *kullanıcı panelle karşılaştırdı*, *sentetik testte geçti*, *yalnız tasarım/kod okuması*, *test edilmedi*. Testin kapsamadığı koşul (ör. boş tabloda geçti, dolu tabloda denenmedi) açıkça yazılır.
+
+Bu güvenceler test ve incelemenin bütün hataları bulacağı anlamına gelmez; amaç hatayı erken, gerçek veriye ve kullanıcıya ulaşmadan yakalamaktır.
+
 ## Belge değiştirme kuralı
 
 Alan belgelerini ait oldukları klasörde tut. Ortak platform belgeleri [docs/platform/](docs/platform/) altında yer alır. Kalıcı ayrıntıyı ilgili alan belgesinde güncelle ve diğer belgelerden o bölüme bağlantı ver.
