@@ -54,7 +54,7 @@ function errKind(e: unknown): string {
   return [err?.name, err?.cause?.code].filter(Boolean).join("/") || "bilinmeyen";
 }
 
-type Attempt = { res: Response; text: string };
+type Attempt = { res: Response; text: string; receivedAt: Date };
 class ResponseTooLarge extends Error {}
 
 // Gövdeyi parça parça okur ve BAYT sayar (sıkıştırma açılmış hâliyle): Content-Length olmasa veya yanlış olsa bile
@@ -90,9 +90,11 @@ async function send(label: string, url: string, init: () => Promise<RequestInit>
   for (let attempt = 0; ; attempt++) {
     const last = attempt + 1 >= MAX_ATTEMPTS;
     await pace();
-    let res: Response, text: string;
+    let res: Response, text: string, receivedAt: Date;
     try {
       res = await fetch(url, { ...(await init()), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // Yanıtın alındığı an (başlıklar geldi): verinin kaynaktan görüldüğü an budur; veritabanına yazma anı değildir.
+      receivedAt = new Date();
       if (Number(res.headers.get("content-length")) > MAX_RESPONSE_BYTES) {
         await res.body?.cancel();
         throw new ResponseTooLarge();
@@ -114,7 +116,7 @@ async function send(label: string, url: string, init: () => Promise<RequestInit>
       await sleep(ra ?? backoffMs(attempt));
       continue;
     }
-    return { res, text };
+    return { res, text, receivedAt };
   }
 }
 
@@ -142,7 +144,7 @@ export async function getToken(): Promise<string> {
   return cachedToken.value;
 }
 
-export type GqlResult = { data?: any; errors?: Array<{ message: string }>; rawText: string };
+export type GqlResult = { data?: any; errors?: Array<{ message: string }>; rawText: string; receivedAt: Date };
 
 // Yalnız okuma: mutation/subscription içeren istek reddedilir. Bu, ikinci savunma hattıdır;
 // asıl sınır ikas uygulamasına yalnız okuma izinlerinin verilmiş olmasıdır.
@@ -153,7 +155,7 @@ export async function gql(query: string, variables: Record<string, unknown> = {}
   let refreshed = false;
   for (;;) {
     const token = await getToken();
-    const { res, text } = await send("GraphQL isteği", GRAPHQL_URL, async () => ({
+    const { res, text, receivedAt } = await send("GraphQL isteği", GRAPHQL_URL, async () => ({
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ query, variables }),
@@ -183,7 +185,7 @@ export async function gql(query: string, variables: Record<string, unknown> = {}
     if (!parsed || typeof parsed !== "object" || (!("data" in parsed) && !("errors" in parsed))) {
       throw new Error("GraphQL yanıtında data veya errors alanı yok");
     }
-    return { ...(parsed as { data?: any; errors?: Array<{ message: string }> }), rawText: text };
+    return { ...(parsed as { data?: any; errors?: Array<{ message: string }> }), rawText: text, receivedAt };
   }
 }
 

@@ -86,7 +86,7 @@ export async function ensurePriceSchema(db: pg.Client) {
 }
 
 // Bir sayfanın fiyat satırlarını tek deyimle yazar. Sıra koruması: güncel durum yalnız aynı veya daha yeni gözlemle değişir.
-export async function writePricePage(db: pg.Client, scope: string[], raw: { id: string; observedAt: Date }, rows: Record<string, unknown>[]) {
+export async function writePricePage(db: pg.Client, scope: string[], raw: { id: string; observedAt: Date | string }, rows: Record<string, unknown>[]) {
   // Aynı sayfada aynı anahtar iki kez gelirse sonuncusu geçerlidir (tek deyimde aynı satıra iki kez yazılamaz).
   const uniq = new Map(rows.map((r) => [`${r.variant_id}|${r.price_list_id}|${r.currency_code ?? ""}`, r]));
   const r = await db.query(
@@ -102,7 +102,15 @@ export async function writePricePage(db: pg.Client, scope: string[], raw: { id: 
        left join variant_price_state s on s.tenant_id = $1 and s.provider = $2 and s.store_id = $3
          and s.variant_id = i.variant_id and s.price_list_id = i.price_list_id and s.price_currency = i.price_currency),
      changed as (select * from cmp where cur_h is distinct from h and (cur_obs is null or cur_obs <= $6)),
-     late as (select * from cmp where cur_h is distinct from h and cur_obs > $6),
+     -- Geç gelen gözlem yalnız kendi zamanındaki fiyat durumuna göre bir değişiklikse geçmişe yazılır.
+     late as (
+       select c.* from cmp c
+       where c.cur_h is distinct from c.h and c.cur_obs > $6
+         and coalesce((select o.content_sha256 from variant_price_observation o
+                       where o.tenant_id = $1 and o.provider = $2 and o.store_id = $3 and o.variant_id = c.variant_id
+                         and o.price_list_id = c.price_list_id and coalesce(o.currency_code, '') = c.price_currency
+                         and o.first_observed_at <= $6
+                       order by o.first_observed_at desc, o.id desc limit 1), '') <> c.h),
      hist as (
        insert into variant_price_observation (tenant_id, provider, store_id, variant_id, product_id, sku, product_name, price_list_id,
          currency_code, buy_price, sell_price, discount_price, variant_active, variant_deleted, product_deleted, raw_response_id,
@@ -149,8 +157,9 @@ async function main() {
   const storeId: string = (await gql(`{ getMerchant { id } }`)).data?.getMerchant?.id;
   if (!storeId) throw new Error("Mağaza kimliği okunamadı");
   let page = 1, products = 0, variants = 0, changed = 0, unchanged = 0, statements = 0;
-  let runStart: Date | undefined;
+  let runStart: Date | string | undefined;
   let apiCount: string | null = null;
+  const productIds = new Set<string>();
   for (;;) {
     const r = await gql(QUERY, { page, limit: PAGE_LIMIT });
     if (r.errors) throw new Error(`listProduct hatası: ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
@@ -159,6 +168,7 @@ async function main() {
     const rows: Record<string, unknown>[] = [];
     for (const p of res.data ?? []) {
       products++;
+      productIds.add(p.id);
       for (const v of p.variants ?? []) {
         variants++;
         for (const pr of v.prices ?? []) {
@@ -170,7 +180,7 @@ async function main() {
     }
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listProduct",
-        variables: { page, limit: PAGE_LIMIT }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA });
+        variables: { page, limit: PAGE_LIMIT }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA, observedAt: r.receivedAt });
       runStart ??= raw.observedAt;
       const w = await writePricePage(db, [TENANT_ID, PROVIDER, storeId], raw, rows);
       changed += w.changed; unchanged += w.unchanged; statements++;
@@ -180,16 +190,18 @@ async function main() {
   }
   // Tarama EKSİKSİZ bittiyse (son sayfaya hata olmadan ulaşıldı) bu çalıştırmada görülmeyen fiyat kayıtları
   // "kaynakta görünmüyor" diye işaretlenir; silinmez. Yarıda kalan taramada (hata fırlar, buraya gelinmez) işaretleme yapılmaz.
-  // Ek güvence: okunan ürün sayısı API'nin bildirdiği toplamla aynı değilse (eksik/tutarsız sayfa) işaretleme yapılmaz.
+  // Ek güvence: okunan FARKLI ürün kimliği sayısı API'nin bildirdiği toplamla aynı değilse (eksik/kaymış/tekrarlı sayfa)
+  // işaretleme yapılmaz. Yalnız toplam satır sayısına bakmak yetmez: A,B,B,D okununca sayı 4 tutar ama C kaybolmuştur.
   let absent = 0;
-  if (runStart && apiCount !== null && String(products) === apiCount) {
+  const complete = apiCount !== null && productIds.size === Number(apiCount) && products === productIds.size;
+  if (runStart && complete) {
     const a = await db.query(
       `update variant_price_state set absent_since = $4
        where tenant_id = $1 and provider = $2 and store_id = $3 and last_seen_at < $4 and absent_since is null`,
       [TENANT_ID, PROVIDER, storeId, runStart]);
     absent = a.rowCount ?? 0;
   }
-  console.log(`Ürün: ${products} | varyant: ${variants} | fiyat durumu değişen: ${changed} | değişmeyen: ${unchanged} | kaynakta görünmeyen: ${absent}${apiCount !== null && String(products) !== apiCount ? ` (işaretleme yapılmadı: okunan ${products}, API ${apiCount})` : ""} | sayfa başına fiyat yazım deyimi: 1 (${statements} sayfa)`);
+  console.log(`Ürün: ${products} | varyant: ${variants} | fiyat durumu değişen: ${changed} | değişmeyen: ${unchanged} | kaynakta görünmeyen: ${absent}${!complete ? ` (işaretleme yapılmadı: okunan satır ${products}, farklı ürün ${productIds.size}, API ${apiCount})` : ""} | sayfa başına fiyat yazım deyimi: 1 (${statements} sayfa)`);
   await db.end();
 }
 if (import.meta.main) main().catch((e) => { console.error(`HATA: ${e instanceof Error ? (e.message || (e as any).code || e.name) : String(e)}`); process.exit(1); });
