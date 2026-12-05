@@ -1,0 +1,23 @@
+{
+  "kesit": "2026-12-04 21:00:00+00",
+  "guncellendi": "2026-12-05T14:22:55.222Z",
+  "gerekce": "İlk altın referans (4 Aralık 2026 tam tahsilat sonrası kesit; tutarlar kullanıcı panel kontrolü ve tam mutabakatla doğrulandı). Bağımsız inceleme sonrası farklı para birimli tahsilat sayısı eklendi; mevcut 15 toplam değişmedi.",
+  "toplamlar": {
+    "siparis": "5518",
+    "siparis_toplam": "8745480.73",
+    "ikas_net_toplam": "8548771.3",
+    "islem": "5676",
+    "islem_surum": "6169",
+    "kaynakta_gorunmeyen": "0",
+    "para_birimleri": "TRY",
+    "brut_tahsilat": "8726071.43",
+    "geri_odeme": "244386.3999999999998",
+    "iptal": "0",
+    "net_tahsilat": "8481685.0300000000002",
+    "islemsiz_siparis": "17",
+    "farkli_para_birimli_tahsilat": "0",
+    "brut_eq_siparis_toplam": "5501",
+    "uyusmayan": "46",
+    "fiyat_gozlem": "1960"
+  }
+}
