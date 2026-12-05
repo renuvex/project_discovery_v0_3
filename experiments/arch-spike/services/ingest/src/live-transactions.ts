@@ -9,7 +9,7 @@
 // bunları sürekli artımlı eşitleme yakalar (henüz yok: Open_Questions T2). Aynı akışta iki çalıştırma kilitle engellenir.
 // Sürümleme ve tekrar sayım kuralı: tx-store.ts.
 import pg from "pg";
-import { gql } from "./ikas.ts";
+import { gql, sanitizeMessage } from "./ikas.ts";
 import { ensureRawSchema, inTx, saveRaw, sha256 } from "./db.ts";
 import { ensureTxSchema, writeOrderTransactions } from "./tx-store.ts";
 
@@ -60,27 +60,33 @@ async function main() {
     }
   }
   const { rows } = all
-    ? await db.query(`select source_order_id from order_current where source_order_id > $1 order by source_order_id`, [resumeAfter])
+    ? await db.query(`select source_order_id from order_current where tenant_id=$2 and provider=$3 and store_id=$4
+                      and source_order_id > $1 order by source_order_id`, [resumeAfter, TENANT_ID, PROVIDER, storeId])
     : wanted.length
-    ? await db.query(`select source_order_id from order_current where order_number = any($1)`, [wanted])
+    ? await db.query(`select source_order_id from order_current where tenant_id=$2 and provider=$3 and store_id=$4
+                      and order_number = any($1)`, [wanted, TENANT_ID, PROVIDER, storeId])
     : await db.query(`
-    with latest as (select * from order_current),
+    with latest as (select * from order_current where tenant_id=$2 and provider=$3 and store_id=$4),
     special as (select source_order_id from latest
                 where net_total_final_price <> total_final_price or status <> 'CREATED' or payment_status <> 'PAID'),
     normal as (select source_order_id from latest where source_order_id not in (select source_order_id from special)
                order by md5(source_order_id) limit $1)
-    select source_order_id, 'ozel' as grup from special union all select source_order_id, 'ornek' from normal`, [SAMPLE]);
+    select source_order_id, 'ozel' as grup from special union all select source_order_id, 'ornek' from normal`,
+      [SAMPLE, TENANT_ID, PROVIDER, storeId]);
   let orders = 0, txs = 0, inserted = 0, rawReused = 0, absent = 0;
   const started = Date.now();
   for (const { source_order_id: orderId } of rows) {
     const r = await gql(QUERY, { id: orderId });
-    if (r.errors) throw new Error(`listOrderTransactions hatası: ${r.errors.map((e) => e.message).join("; ")}`);
+    if (r.errors) throw new Error(`listOrderTransactions hatası: ${sanitizeMessage(r.errors.map((e) => e.message).join("; "))}`);
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listOrderTransactions",
         variables: { orderId }, apiVersion: "v2", body: r.rawText, querySha: QUERY_SHA });
       if (raw.reused) rawReused++;
-      const w = await writeOrderTransactions(db, [TENANT_ID, PROVIDER, storeId], orderId, raw.id,
-        r.data.listOrderTransactions ?? [], QUERY_SHA);
+      const list = r.data?.listOrderTransactions;
+      // Liste yok (null/eksik) ile geçerli boş liste farklıdır: liste yoksa hiçbir işlem "kaynakta yok" sayılmaz, çalıştırma durur.
+      if (!Array.isArray(list)) throw new Error(`Sipariş ${orderId} için işlem listesi gelmedi (null); kaynakta yok işaretlemesi yapılmadı`);
+      const w = await writeOrderTransactions(db, [TENANT_ID, PROVIDER, storeId], orderId, raw, list,
+        { querySha: QUERY_SHA, reprocessed: false });
       txs += w.seen; inserted += w.newVersions; absent += w.absent;
       if (all) {
         await db.query(`update ingest_checkpoint set last_key=$5, updated_at=now()

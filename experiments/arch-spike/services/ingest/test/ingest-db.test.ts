@@ -18,10 +18,13 @@ let txFailFor = new Set<string>();
 let txCalls = 0;
 // Sipariş başına özel tahsilat listesi (yoksa varsayılan tek satış işlemi döner).
 let txOverride: Record<string, string> = {};
-// Ürün sayfası: [varyant, satış fiyatı, aktif, silinmiş]
-let productRows: Array<[string, string, boolean, boolean]> = [];
-const txJson = (id: string, order: string, type: string, status: string, amount: string, deleted = false) =>
-  `{"id":"${id}","orderId":"${order}","type":"${type}","status":"${status}","amount":${amount},"currencyCode":"TRY","createdAt":1,
+// Ürün sayfası: [varyant, satış fiyatı, aktif, silinmiş, para birimi?]
+let productRows: Array<[string, string, boolean, boolean, string?]> = [];
+let productName = "Ürün";
+let productCount: number | null = null;
+let txNull = new Set<string>();
+const txJson = (id: string, order: string, type: string, status: string, amount: string, deleted = false, cur = "TRY") =>
+  `{"id":"${id}","orderId":"${order}","type":"${type}","status":"${status}","amount":${amount},"currencyCode":"${cur}","createdAt":1,
    "processedAt":1,"deleted":${deleted},"paymentGatewayCode":"g","paymentGatewayName":"G","paymentMethod":"CREDIT_CARD",
    "paymentMethodDetail":null,"lineItems":[]}`;
 
@@ -37,16 +40,25 @@ function respond(query: string, vars: any): { status: number; body: string } {
   if (query.includes("listOrderTransactions")) {
     txCalls++;
     if (txFailFor.has(vars.id)) return { status: 403, body: "" };
+    if (txNull.has(vars.id)) return { status: 200, body: `{"data":{"listOrderTransactions":null}}` };
     if (txOverride[vars.id] !== undefined) return { status: 200, body: `{"data":{"listOrderTransactions":[${txOverride[vars.id]}]}}` };
     return { status: 200, body: `{"data":{"listOrderTransactions":[{"id":"tx-${vars.id}","orderId":"${vars.id}","type":"SALE","status":"SUCCESS",
       "amount":100.10,"currencyCode":"TRY","createdAt":1,"processedAt":1,"deleted":false,"paymentGatewayCode":"g","paymentGatewayName":"G",
       "paymentMethod":"CREDIT_CARD","paymentMethodDetail":null,"lineItems":[]}]}}` };
   }
   if (query.includes("listProduct")) {
-    const variants = productRows.map(([v, price, active, del]) =>
-      `{"id":"${v}","sku":"S-${v}","isActive":${active},"deleted":${del},"updatedAt":1,
-        "prices":[{"priceListId":null,"currencyCode":"TRY","buyPrice":null,"sellPrice":${price},"discountPrice":null}]}`).join(",");
-    return { status: 200, body: `{"data":{"listProduct":{"count":1,"hasNext":false,"data":[{"id":"P1","name":"Ürün","type":"PHYSICAL",
+    const byVariant = new Map<string, string[]>();
+    for (const [v, price, active, del, cur] of productRows) {
+      const list = byVariant.get(v) ?? [];
+      list.push(JSON.stringify({ active, del }) + "§" + `{"priceListId":null,"currencyCode":"${cur ?? "TRY"}","buyPrice":null,"sellPrice":${price},"discountPrice":null}`);
+      byVariant.set(v, list);
+    }
+    const variants = [...byVariant.entries()].map(([v, ps]) => {
+      const { active, del } = JSON.parse(ps[0].split("§")[0]);
+      return `{"id":"${v}","sku":"S-${v}-${productName}","isActive":${active},"deleted":${del},"updatedAt":1,
+        "prices":[${ps.map((x) => x.split("§")[1]).join(",")}]}`;
+    }).join(",");
+    return { status: 200, body: `{"data":{"listProduct":{"count":${productCount ?? 1},"hasNext":false,"data":[{"id":"P1","name":"${productName}","type":"PHYSICAL",
       "deleted":false,"createdAt":1,"updatedAt":1,"variants":[${variants}]}]}}}` };
   }
   if (query.includes("listOrder")) {
@@ -215,7 +227,7 @@ test("tahsilat sürümleri: düzeltme, bekleyen→başarılı iade, iptal ve kay
       coalesce(sum(amount) filter (where type='SALE' and status='SUCCESS'),0)::text as satis,
       coalesce(sum(amount) filter (where type='REFUND' and status='SUCCESS'),0)::text as iade,
       coalesce(sum(amount) filter (where type='VOID' and status='SUCCESS'),0)::text as iptal
-    from payment_transaction_current where source_order_id='C' and not coalesce(deleted,false) and not absent_from_source`);
+    from payment_transaction_current where source_order_id='C' and not coalesce(deleted,false)`);
   const runC = async () => { const r = await runAsync("src/live-transactions.ts", "1003"); assert.equal(r.code, 0, r.out); };
 
   txOverride = { C: [txJson("c1", "C", "SALE", "SUCCESS", "100"), txJson("c2", "C", "REFUND", "PENDING", "40")].join(",") };
@@ -223,15 +235,17 @@ test("tahsilat sürümleri: düzeltme, bekleyen→başarılı iade, iptal ve kay
   txOverride = { C: [txJson("c1", "C", "SALE", "SUCCESS", "90"), txJson("c2", "C", "REFUND", "SUCCESS", "40"),
                      txJson("c3", "C", "REFUND", "SUCCESS", "10")].join(",") };
   await runC();
-  assert.deepEqual(await sum(), { satis: "90", iade: "50", iptal: "0" });
+  // tx-C (100.10) önceki testten gelir ve bu listelerde artık dönmez: işaretlenir ama toplamda KALIR (D-029).
+  assert.deepEqual(await sum(), { satis: "190.10", iade: "50", iptal: "0" });
   await runC(); // aynı veri: yeni sürüm yok
   txOverride = { C: [txJson("c1", "C", "SALE", "SUCCESS", "90"), txJson("c2", "C", "REFUND", "SUCCESS", "40"),
                      txJson("c3", "C", "REFUND", "SUCCESS", "10", true), txJson("c4", "C", "VOID", "SUCCESS", "5")].join(",") };
   await runC();
-  assert.deepEqual(await sum(), { satis: "90", iade: "40", iptal: "5" });
+  assert.deepEqual(await sum(), { satis: "190.10", iade: "40", iptal: "5" });
   txOverride = { C: [txJson("c1", "C", "SALE", "SUCCESS", "90"), txJson("c2", "C", "REFUND", "SUCCESS", "40")].join(",") };
-  await runC(); // c3 ve c4 kaynakta artık yok
-  assert.deepEqual(await sum(), { satis: "90", iade: "40", iptal: "0" });
+  await runC(); // c3 ve c4 kaynakta artık yok: işaretlenir ama toplamdan DÜŞÜLMEZ (görünmez olmak iade/iptal değildir)
+  assert.deepEqual(await sum(), { satis: "190.10", iade: "40", iptal: "5" });
+  assert.equal((await one(`select count(*)::int n from payment_transaction_current where source_order_id='C' and absent_from_source`)).n, 3);
   const versions = (await db.query(`select source_transaction_id t, count(*)::int n from payment_transaction_version
                                     where source_order_id='C' group by 1 order by 1`)).rows;
   // tx-C önceki testten gelir; bu listede artık dönmediği için "kaynakta yok" sürümü almıştır (2 sürüm).
@@ -258,4 +272,102 @@ test("sorguya alan eklenince (sorgu özeti değişince) sahte çakışma oluşma
   assert.equal(r.code, 0, r.out);
   assert.equal((await one(`select count(*)::int n from order_version_conflict`)).n, before);
   assert.equal((await one(`select count(*)::int n from order_version where query_sha256 = 'eski-sorgu'`)).n, 1); // A'nın eski sürümü bu sayfada yok
+});
+
+import { writeOrderTransactions } from "../src/tx-store.ts";
+
+test("ham veriden yeniden kurulum A → B → A sırasında son durumu A seçer ve gözlem zamanlarını korur", async () => {
+  const run = async () => { const r = await runAsync("src/live-transactions.ts", "1002"); assert.equal(r.code, 0, r.out); };
+  const A = txJson("b1", "B", "SALE", "SUCCESS", "70"), Bx = txJson("b1", "B", "SALE", "SUCCESS", "75");
+  txOverride = { B: A }; await run();
+  txOverride = { B: Bx }; await run();
+  txOverride = { B: A }; await run(); // A içeriği tekrar geldi: ham kayıt yeniden kullanılır, yeni gözlem eklenir
+  txOverride = {};
+  assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='b1'`)).v, "70");
+  // Türetilmiş veriyi sil ve yalnız ham yanıtlardan yeniden kur.
+  const live = (await db.query(`select learned_at, amount::text a from payment_transaction_version where source_transaction_id='b1' order by learned_at`)).rows;
+  await db.query(`delete from payment_transaction_version; delete from payment_transaction_state;`);
+  const r = await runAsync("src/reprocess-transactions.ts");
+  assert.equal(r.code, 0, r.out);
+  assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='b1'`)).v, "70");
+  const re = (await db.query(`select learned_at, amount::text a, reprocessed_at is not null as rp from payment_transaction_version
+                              where source_transaction_id='b1' order by learned_at`)).rows;
+  assert.deepEqual(re.map((x) => x.a), ["70", "75", "70"]);
+  assert.deepEqual(re.map((x) => x.learned_at.toISOString()), live.map((x) => x.learned_at.toISOString())); // orijinal gözlem anları
+  assert.ok(re.every((x) => x.rp));
+  const again = await runAsync("src/reprocess-transactions.ts"); // tekrar çalıştırmak geçmişi çoğaltmaz
+  assert.equal(again.code, 0, again.out);
+  assert.equal((await one(`select count(*)::int n from payment_transaction_version where source_transaction_id='b1'`)).n, 3);
+});
+
+test("işlem listesi null gelirse çalıştırma durur ve hiçbir işlem kaynakta yok sayılmaz", async () => {
+  const before = (await one(`select count(*)::int n from payment_transaction_current where absent_from_source`)).n;
+  txNull = new Set(["C"]);
+  const r = await runAsync("src/live-transactions.ts", "1003");
+  txNull = new Set();
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /işlem listesi gelmedi/);
+  assert.equal((await one(`select count(*)::int n from payment_transaction_current where absent_from_source`)).n, before);
+});
+
+test("farklı para birimindeki tahsilat siparişin toplamına karışmaz, ayrıca işaretlenir", async () => {
+  txOverride = { A: [txJson("a1", "A", "SALE", "SUCCESS", "80"), txJson("a2", "A", "SALE", "SUCCESS", "1500", false, "JPY")].join(",") };
+  const r = await runAsync("src/live-transactions.ts", "1001");
+  txOverride = {};
+  assert.equal(r.code, 0, r.out);
+  const rows = (await db.query(`select tahsilat_para_birimi c, para_birimi_farkli f, brut::text b, gorunmeyen_islem::int g
+                                from order_payment_reconciliation where source_order_id='A' order by 1`)).rows;
+  // TRY: a1 (80) + önceki testten kalan ve artık dönmeyen tx-A (100.10; toplamda kalır, ayrıca sayılır).
+  assert.deepEqual(rows.map((x) => `${x.c}:${x.f}:${x.b}:${x.g}`), ["JPY:true:1500:0", "TRY:false:180.10:1"]);
+});
+
+test("içerik özeti saat diliminden, ayırıcıdan ve boş değer yazımından etkilenmez", async () => {
+  const h = async (tz: string, gc: string | null, gn: string | null) => {
+    await db.query(`set timezone = '${tz}'`);
+    return (await one(`select tx_state_hash('SALE','SUCCESS',100.0,'TRY','2026-01-01 10:00+00',null,false,false,$1,$2,
+      null,null,null,null,null,null,null,null,null,null) as h`, [gc, gn])).h;
+  };
+  assert.equal(await h("UTC", "g", null), await h("Europe/Istanbul", "g", null));
+  assert.notEqual(await h("UTC", "a|b", "c"), await h("UTC", "a", "b|c"));
+  assert.notEqual(await h("UTC", null, null), await h("UTC", "~", null));
+  assert.equal((await one(`select tx_state_hash('SALE','SUCCESS',100,'TRY',null,null,false,false,null,null,null,null,null,null,null,null,null,null,null,null)
+      = tx_state_hash('SALE','SUCCESS',100.00,'TRY',null,null,false,false,null,null,null,null,null,null,null,null,null,null,null,null) as e`)).e, true);
+  await db.query(`set timezone = 'UTC'`);
+});
+
+test("eski gözlem geç işlenirse güncel durum geriye dönmez, geçmişe yazılır", async () => {
+  const sc = ["pilot-1", "ikas", "test-store"];
+  const newer = new Date("2030-01-02T00:00:00Z"), older = new Date("2030-01-01T00:00:00Z");
+  const Z = (amt: string) => JSON.parse(txJson("z1", "Z", "SALE", "SUCCESS", amt).replace(/:(\d+(\.\d+)?),/g, ':"$1",'));
+  await writeOrderTransactions(db, sc, "Z", { id: "0", observedAt: newer }, [Z("200")], { querySha: null, reprocessed: false });
+  const w = await writeOrderTransactions(db, sc, "Z", { id: "0", observedAt: older }, [Z("150")], { querySha: null, reprocessed: false });
+  assert.equal(w.late, 1);
+  assert.equal((await one(`select amount::text v from payment_transaction_current where source_transaction_id='z1'`)).v, "200");
+  assert.equal((await one(`select count(*)::int n from payment_transaction_version where source_transaction_id='z1'`)).n, 2);
+});
+
+test("fiyat: aynı listede iki para birimi ayrı kalır, ad değişimi güncellenir, taramada görülmeyen işaretlenir", async () => {
+  const run = async () => { const r = await runAsync("src/live-products.ts"); assert.equal(r.code, 0, r.out); };
+  productRows = [["W1", "100", true, false, "TRY"], ["W1", "5", true, false, "USD"], ["W2", "30", true, false]];
+  productName = "Eski ad"; await run();
+  assert.equal((await one(`select count(*)::int n from variant_price_current where variant_id='W1'`)).n, 2);
+  productName = "Yeni ad"; await run();
+  assert.equal((await one(`select product_name from variant_price_current where variant_id='W1' and price_currency='USD'`)).product_name, "Yeni ad");
+  assert.equal((await one(`select count(*)::int n from variant_price_observation where variant_id='W1'`)).n, 2); // ad değişimi fiyat geçmişi üretmez
+  productRows = [["W1", "100", true, false, "TRY"], ["W1", "5", true, false, "USD"]]; // W2 kaynaktan kayboldu
+  await run();
+  assert.ok((await one(`select absent_since from variant_price_current where variant_id='W2'`)).absent_since);
+  productRows = [["W1", "100", true, false, "TRY"], ["W1", "5", true, false, "USD"], ["W2", "30", true, false]]; // geri geldi
+  await run();
+  assert.equal((await one(`select absent_since from variant_price_current where variant_id='W2'`)).absent_since, null);
+});
+
+test("API sayısı okunanla tutmazsa (eksik sayfa) ürünler toplu olarak kaynakta görünmüyor işaretlenmez", async () => {
+  productRows = [["W1", "100", true, false, "TRY"], ["W1", "5", true, false, "USD"]]; // W2 yok ama API 2 ürün diyor
+  productCount = 2;
+  const r = await runAsync("src/live-products.ts");
+  productCount = null;
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /işaretleme yapılmadı/);
+  assert.equal((await one(`select absent_since from variant_price_current where variant_id='W2'`)).absent_since, null);
 });

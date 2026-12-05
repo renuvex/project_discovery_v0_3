@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { LosslessNumber } from "lossless-json";
 
-type Reply = { status: number; body?: string; headers?: Record<string, string>; hangMs?: number };
+type Reply = { status: number; body?: string; headers?: Record<string, string>; hangMs?: number; chunks?: number };
 let gqlQueue: Reply[] = [];
 let tokenCalls = 0, gqlCalls = 0;
 let server: Server;
@@ -25,7 +25,18 @@ before(async () => {
       }
       gqlCalls++;
       const r = gqlQueue.shift() ?? { status: 500 };
-      const send = () => { if (!res.writableEnded) { res.writeHead(r.status, r.headers); res.end(r.body ?? ""); } };
+      const send = () => {
+        if (res.writableEnded) return;
+        if (r.chunks) { // Content-Length olmadan parça parça büyük gövde
+          res.writeHead(r.status, { "content-type": "application/json" });
+          const piece = "x".repeat(100_000);
+          let i = 0;
+          const push = () => { if (i++ < r.chunks! && !res.destroyed) { res.write(piece); setImmediate(push); } else res.end(); };
+          push();
+          return;
+        }
+        res.writeHead(r.status, r.headers); res.end(r.body ?? "");
+      };
       if (r.hangMs) setTimeout(send, r.hangMs); else send();
     });
   });
@@ -131,4 +142,19 @@ test("uzun Retry-After beklenmez, iş ertelenmek üzere durur", async () => {
 test("sınırı aşan yanıt reddedilir", async () => {
   reset([ok(`{"x":"${"a".repeat(2_100_000)}"}`)]);
   await assert.rejects(gql(`{ x }`), /bayt sınırını aşıyor/);
+});
+
+test("Content-Length olmadan parça parça gelen büyük gövde bayt sınırında kesilir", async () => {
+  reset([{ status: 200, chunks: 200 }]); // ~20 MB; sınır testte 2 MB
+  await assert.rejects(gql(`{ x }`), /bayt sınırını aşıyor/);
+});
+
+test("çok baytlı karakterler bayt olarak sayılır", async () => {
+  reset([ok(`{"x":"${"ğ".repeat(1_100_000)}"}`)]); // 1,1 M karakter ama ~2,2 MB
+  await assert.rejects(gql(`{ x }`), /bayt sınırını aşıyor/);
+});
+
+test("hata mesajındaki e-posta ve uzun numaralar maskelenir", async () => {
+  reset([{ status: 400, body: `{"errors":[{"message":"Customer ali.veli@example.com phone 0532 123 45 67 not found"}]}` }]);
+  await assert.rejects(gql(`{ x }`), (e: Error) => !/example\.com|0532/.test(e.message) && /<e-posta>/.test(e.message) && /<numara>/.test(e.message));
 });

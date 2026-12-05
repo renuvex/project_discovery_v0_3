@@ -57,6 +57,34 @@ function errKind(e: unknown): string {
 type Attempt = { res: Response; text: string };
 class ResponseTooLarge extends Error {}
 
+// Gövdeyi parça parça okur ve BAYT sayar (sıkıştırma açılmış hâliyle): Content-Length olmasa veya yanlış olsa bile
+// sınır aşılınca okuma kesilir; bütün yanıt belleğe alınmadan durulur. (JS metin uzunluğu bayt değildir.)
+async function readLimited(res: Response): Promise<string> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new ResponseTooLarge();
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
+}
+
+// Sağlayıcı hata mesajını loga/çıktıya yazmadan önce olası kişisel/hassas değerleri maskeler (e-posta, uzun numara).
+export function sanitizeMessage(m: string): string {
+  return m
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<e-posta>")
+    .replace(/\+?\d[\d\s-]{6,}\d/g, "<numara>")
+    .slice(0, 300);
+}
+
 // Tek bir isteği zaman aşımı ve tekrar politikasıyla yürütür. 401 çağırana bırakılır.
 async function send(label: string, url: string, init: () => Promise<RequestInit>): Promise<Attempt> {
   for (let attempt = 0; ; attempt++) {
@@ -69,8 +97,7 @@ async function send(label: string, url: string, init: () => Promise<RequestInit>
         await res.body?.cancel();
         throw new ResponseTooLarge();
       }
-      text = await res.text();
-      if (text.length > MAX_RESPONSE_BYTES) throw new ResponseTooLarge();
+      text = await readLimited(res);
     } catch (e) {
       if (e instanceof ResponseTooLarge) throw new Error(`${label}: yanıt ${MAX_RESPONSE_BYTES} bayt sınırını aşıyor; sayfa boyutu küçültülmeli`);
       if (last) throw new Error(`${label}: ağ hatası veya zaman aşımı, ${MAX_ATTEMPTS} denemede başarısız (${errKind(e)})`);
@@ -142,7 +169,7 @@ export async function gql(query: string, variables: Record<string, unknown> = {}
       let detail = "";
       try {
         const j = JSON.parse(text) as { errors?: Array<{ message?: string }> };
-        detail = (j.errors ?? []).map((e) => String(e.message ?? "")).join("; ").slice(0, 300);
+        detail = sanitizeMessage((j.errors ?? []).map((e) => String(e.message ?? "")).join("; "));
       } catch { /* JSON değilse ayrıntı verilmez */ }
       throw new Error(`GraphQL isteği başarısız: HTTP ${res.status}${detail ? ` — ${detail}` : ""}`);
     }
