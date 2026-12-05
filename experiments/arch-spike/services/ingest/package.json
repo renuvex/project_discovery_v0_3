@@ -7,7 +7,8 @@
     "live:check": "node --env-file=../../.env src/live-check.ts",
     "live:orders": "node --env-file=../../.env src/live-orders.ts",
     "test:client": "node --test test/ikas-client.test.ts",
-    "test:db": "node --env-file=../../.env --test test/ingest-db.test.ts"
+    "test:db": "node --env-file=../../.env --test test/ingest-db.test.ts",
+    "golden": "node --env-file=../../.env src/golden-check.ts"
   },
   "dependencies": {
     "decimal.js": "10.6.0",
