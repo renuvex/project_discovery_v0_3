@@ -26,6 +26,8 @@ Kapananlar (4 Aralık 2026): pg-boss güncel sürümü (12.41.0, MIT) ve Postgre
 
 ## Mevcut karar kapıları
 
+- Yetenek kullanılabilirliği sözleşmesi (yedi kontrol, ortak durum sözlüğü, sekiz kural): [ADR önerisi](../../ARCHITECTURE-HYPOTHESES.md#kullanilabilirlik-sozlesmesi), kullanıcı onayı bekliyor; İz B kodundan önce.
+
 - İlk müşteri/ülke ve MVP iş akışı: D-001 ve [G1](../../DECISION-REGISTER.md).
 - İlk satış sağlayıcısı ikas seçildi; gerçek izin/alan doğrulaması ve diğer sağlayıcılar açık: D-002, [ikas belgesi](../../integrations/commerce-platforms/IKAS.md), [entegrasyon standardı](../../INTEGRATION-STANDARD.md) ve [sağlayıcı kaydı](../../INDEX.md#api-entegrasyon-kaydi).
 - Yetki, finansal doğruluk, kapasite, bilimsel model ve teknoloji kararları: D-003–012.
