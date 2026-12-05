@@ -72,7 +72,7 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 
 - **Modüler sınırlar ve fiziksel parçalar:** başlangıçta API + alan modülleri, aynı kod tabanından ayrı süreç olarak entegrasyon/arka plan işçisi ve Python hesaplama işçisi. Mikroservis sayısı artırılmaz; ayrı servis yalnız güven sınırı, iş yükü veya bölge gerektirdiğinde çıkarılır.
 - **Bölge farkında tenant modeli:** her işletmenin ev bölgesi ve tenant kimliği bütün kayıtlarda; ölçek yeni hücre (cell) ekleyerek büyür. Veri yerelleştirme kuralları (KVKK, GDPR vb.) birincil kaynak ve hukuki inceleme ile doğrulanır ([D-007](DECISION-REGISTER.md)).
-- <a id="ozellik-erisimi"></a>**Özellik erişimi (paket) katmanı:** Paketler ([D-011](DECISION-REGISTER.md)) henüz belli değil, ama kod paket adı bilmez. Her ekran ve işlem "bu işletme bu özelliği kullanabilir mi?" sorusunu tek bir merkezi kontrol üzerinden sorar; özellik listesi, paket → özellik eşlemesi ve kota sınırları kodda değil, yapılandırma verisinde tutulur. Pilotta tek bir "pilot" paketi bütün özellikleri açar; paketler sonradan yalnız veri değiştirilerek tanımlanır. Kullanıcı rolü (yetki), paket (erişim hakkı), veri yeterliliği ve bilimsel uygunluk ayrı kontrollerdir (SRC-161).
+- <a id="ozellik-erisimi"></a>**Özellik erişimi (paket) katmanı:** Paketler ([D-011](DECISION-REGISTER.md)) henüz belli değil, ama kod paket adı bilmez. Her ekran ve işlem "bu işletme bu özelliği kullanabilir mi?" sorusunu tek bir merkezi kontrol üzerinden sorar; özellik listesi, paket → özellik eşlemesi ve kota sınırları kodda değil, yapılandırma verisinde tutulur. Pilotta tek bir "pilot" paketi bütün özellikleri açar; paketler sonradan yalnız veri değiştirilerek tanımlanır. Kullanıcı rolü (yetki), paket (erişim hakkı), veri yeterliliği ve bilimsel uygunluk ayrı kontrollerdir (SRC-161); bütün kontrollerin sırası ve ortak durum sözlüğü [kullanılabilirlik sözleşmesindedir](#kullanilabilirlik-sozlesmesi) (öneri).
   - **Görünürlük durumları (öneri):** *açık*; *kilitli* (pakette yok, görünür, kısa değer açıklaması ve gerçek müşteri verisi yerine sentetik örnek veriyle önizleme, yükseltme yolu); *gizli* (bu işletme için anlamsız olan, ör. bağlı olmayan bir entegrasyonun ekranı); *yetkisiz* (rolü olmayan kullanıcıdan gizlenir). Kilit işaretleri seçici kullanılır: ana menü kalabalıklaşmaz, boş veya bozuk ekran gösterilmez. Hangi özelliğin kilitli mi gizli mi görüneceği her özelliğin yapılandırmasında tutulur. Tanıtım sitesindeki demo hesap bu önizlemenin yerine geçmez, onu tamamlar.
 - **Veri çekme hattı:** sağlayıcı başına bağlayıcı; (tenant, sağlayıcı) başına hız sınırı ve adil zamanlama; imza doğrulama → ham kaydı kalıcı yaz → kabul → asenkron işleme; karantina; idempotent tekilleştirme ([ikas §6](integrations/commerce-platforms/IKAS.md#6-senkronizasyon-ve-değişiklik-güvenliği)).
 - **Ham ve normalize kayıt, iki zaman ekseni:** ham yanıt hash ve alınma zamanıyla saklanır; finansal kayıtlarda olay zamanı ile öğrenilme zamanı ayrıdır. Geç gelen düzeltme ve "o tarihte bilinen" görünüm ([OY-26](CAPABILITY-MAP.md#oy-26)) buna dayanır.
@@ -140,6 +140,51 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 *Geçiş tetikleri (ölçümle, ADR ile):* iş hızı veya iş alma gecikmesi hedefi kuyruk ayarı ve bölümlemeye rağmen aşılırsa; bölgeler arası iş dağıtımı gerekirse; çok adımlı, zamanlayıcılı süreçler elle yönetilemez olursa (iş akışı motoru); olay hacmi iş kuyruğuna girmeye başlarsa (akış sistemi). Taşınan yalnız teslim katmanıdır; iş sözleşmesi aynı kalır.
 
 *Alternatifler.* Baştan Kafka/NATS veya Redis tabanlı kuyruk: ikinci altyapı, iş ile veri arasında ek outbox ve ikinci yedek/izleme noktası gerektirir; bugünkü iş hacmi için gerekçesi ölçülmedi. Baştan Temporal: kalıcı iş akışı için güçlü, ama ayrı bir hizmet ve kendi veritabanı demektir ([persistence](https://docs.temporal.io/self-hosted-guide/persistence)); çok adımlı süreç ihtiyacı doğunca değerlendirilir. *Geri alınabilirlik:* teslim katmanı değiştirilebilir; iş sözleşmesi pahalı değişir, bu yüzden ürün kodundan önce sabitlenir.
+
+<a id="kullanilabilirlik-sozlesmesi"></a>
+**Yetenek kullanılabilirliği sözleşmesi (ADR önerisi, 5 Aralık 2026; kullanıcı onayı bekliyor)**
+
+*Bağlam.* Bir yeteneğin (metrik, formül, tablo sütunu, grafik, matris, filtre, segment, tarama, karşılaştırma, pano bileşeni, dışa/içe aktarma, terminal, bilimsel araç, model, tahmin, simülasyon, optimizasyon, erken uyarı, kullanıcı tanımlı çalışma alanı ve gelecekteki her yetenek) bir kullanıcı ve kapsam için kullanılıp kullanılamayacağına dair kurallar bugün beş belgede, üç ayrı terim setiyle yazılı: [özellik erişimi](#ozellik-erisimi) (açık / kilitli / gizli / yetkisiz), [çoklu kaynak §3](discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#3-kurulumdan-sonraki-tarih-ve-veri-yeterliliği) (bağlandı / doğrulandı / metrikte kullanılabilir), [OY-03](CAPABILITY-MAP.md#oy-03) ve [OY-06](CAPABILITY-MAP.md#oy-06) (eksik / tahmini / mutabık); ayrıca [entegrasyon kapıları](INTEGRATION-STANDARD.md#aşamalı-açılış-ve-doğrulama-kapıları), [metrik uyumluluk kaydı](discovery/METRIC-MATRIX-EXPERIENCE.md), [CA-15](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md) ve [özellik etki kaydı](platform/foundation/CHANGE-CONTROL.md#135-özellik-etki-kaydı). Kurallar çelişmiyor; sıralı tek bir sözleşme yok. Bu bölüm onları **bağlar**, ayrıntıyı tekrar etmez.
+
+*Önerilen karar — yedi ayrı kontrol, bu sırayla:*
+
+| # | Soru | Kim/ne belirler | Ayrıntı |
+|---|---|---|---|
+| K1 | Sağlayıcı bunu teknik olarak sunuyor mu? | Sağlayıcı belgesi ve şeması | Entegrasyon belgesi (ör. [ikas](integrations/commerce-platforms/IKAS.md)) |
+| K2 | Biz bunu araştırıp doğruladık ve onayladık mı? | A0–A4 kapıları; alan haritası | [Entegrasyon standardı](INTEGRATION-STANDARD.md#aşamalı-açılış-ve-doğrulama-kapıları) |
+| K3 | Bu işletmenin bu bağlantısında fiilen erişilebiliyor mu? | Verilen izinler, bağlantı durumu | Bağlantı kaydı |
+| K4 | Alınan veri yeterli ve güncel mi? | Taranan/doğrulanan aralık, boşluk, son başarılı aktarım | [Çoklu kaynak §3](discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#3-kurulumdan-sonraki-tarih-ve-veri-yeterliliği) |
+| K5 | Kullanıcının rolü ve işletmenin paketi kapsıyor mu? | Yetki ve özellik erişimi | [Özellik erişimi](#ozellik-erisimi), D-011 |
+| K6 | Bu kapsamda hesaplanabilir mi? | Formül bağımlılıkları; tane, birim, para birimi, zaman, boyut uyumu; girdinin kaynağı (entegrasyon, manuel, dosya, türetilmiş) | [Metrik uyumluluk kaydı](discovery/METRIC-MATRIX-EXPERIENCE.md), [finansal sözlük](discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#finansal-terimler) |
+| K7 | Bilimsel/istatistiksel olarak geçerli mi? | Örneklem, geçmiş derinliği, varsayımlar, nedensellik sınırı | [OY-34](CAPABILITY-MAP.md#oy-34) |
+
+Kontroller birbirinin yerine geçmez: veri mevcut (K4) diye hesap geçerli (K7) sayılmaz; paket kapsıyor (K5) diye veri var sayılmaz. Bir yeteneğin hangi kontrollere tabi olduğu yetenek sınıfına göre belirlenir; her yetenek yedisini birden taşımak zorunda değildir.
+
+*Kullanıcıya gösterilen tek durum sözlüğü* (mevcut terimleri bağlar, yenisini icat etmez):
+
+| Gösterilen durum | Kaynak kontrol | Mevcut karşılığı |
+|---|---|---|
+| Gizli | K1–K3 bu kapsamda anlamsız (ör. bağlı olmayan sağlayıcının alanı) | özellik erişimi: *gizli* |
+| Yetkisiz | K5 rol | özellik erişimi: *yetkisiz* |
+| Kilitli | K5 paket | özellik erişimi: *kilitli* |
+| Veri bekleniyor / eksik | K3–K4 (bağlantı kesik, izin kalktı, aralık okunamadı, veri eski) | çoklu kaynak: *bağlandı* ama *doğrulanmadı*; OY-03: *eksik* |
+| Hesaplanamaz (gerekçeli) | K6 (ör. para birimi dönüşümü yok, bağımlılık eksik) | CA-15 *geçersiz/uyumsuz* |
+| Geçerlilik sınırlı | K7 (ör. örneklem yetersiz) | OY-34 |
+| Tahmini | Gerçek girdi yerine tahmin kullanıldı | OY-03: *tahmini* |
+| Kullanılabilir / mutabık | Bütün ilgili kontroller geçti | çoklu kaynak: *metrikte kullanılabilir*; OY-03: *mutabık* |
+
+*Kurallar:*
+
+1. **Keşfedilen alan kendiliğinden açılmaz.** Şema sorgusuyla bulunan yeni bir sağlayıcı alanı, A1 alan haritasına girip doğrulanmadan normalize edilmez; metrik, sütun, filtre veya bilimsel girdi oluşturmaz. Arayüz otomatik şema keşfiyle üretilmez.
+2. **Kaydedilmiş çalışma korunur.** Bağlantı kesintisi, izin kaybı, entegrasyonun kaldırılması veya verinin eskimesi, kullanıcının panosunu, tablosunu, sütunlarını, formüllerini, matrislerini veya araştırmalarını silmez ya da kendiliğinden değiştirmez. Yapı korunur; etkilenen öğe yukarıdaki durumla ve gerekçesiyle gösterilir. Gerekli girdi yeniden sağlanınca öğe tanımı değişmeden yeniden hesaplanır.
+3. **Desteklenmeyen değer sıfır değildir.** Çok kanallı/çok sağlayıcılı karşılaştırmada yalnız bazı kanallarda olan bir metrik gösterilebilir; olmayan kanalda değer "uygulanamaz/veri yok" olarak kalır, toplama ve ortalamaya girmez ([metrik matrisi](discovery/METRIC-MATRIX-EXPERIENCE.md)).
+4. **Kaynaktan bağımsız kullanılabilirlik, anlamdan bağımsız değil.** Bir girdi başka bir doğrulanmış kaynaktan (başka entegrasyon, manuel giriş, onaylı dosya, türetilmiş hesap) gelebilir; ancak finansal ve semantik anlamı eşdeğer değilse yerine konmaz. Gerçek, tahmini, türetilmiş, sentetik ve varsayımsal veri sınıfları ayrı kalır.
+5. **Gizleme güvenlik değildir.** Arayüzde gizlenen veya kilitlenen işlem sunucu ve hesaplama katmanında da aynı kontrolle reddedilir.
+6. **Tek kontrol, çok tüketici.** Bütün ekranlar ve araçlar kullanılabilirliği aynı sözleşmeden sorar; ekran kendi kuralını yazmaz. Bu, tek bir servis veya tek bir motor zorunluluğu değildir: sözleşme ortaktır, her yetenek sınıfı kendi doğrulamasını (ör. bilimsel yöntem kontrolü) bu sözleşmeye takar.
+7. **Kontrollü genişleme.** Yeni sağlayıcı, API sürümü, sağlayıcıya özel alan veya merkezi metrik eklemek mevcut yeteneklerin davranışını değiştirmez; [özellik etki kaydından](platform/foundation/CHANGE-CONTROL.md#135-özellik-etki-kaydı) geçer. İlk entegrasyon (ikas) ortak modelin şablonu değildir; ortak modele alan eklemek semantik doğrulama, sözleşme sürümü ve mevcut metriklere etki kontrolü ister.
+8. **Kullanıcı tanımları aynı kurala tabidir.** Kullanıcı tanımlı metrik, formül, matris, filtre ve simülasyon aynı kontrollerden geçer; güvenli hesaplama ve veri sözleşmesi içinde kaldığı sürece geliştirici onayı gerekmez ([özel analiz](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md)).
+
+*Ne değildir.* Yeni bir servis, ayrı bir kayıt veritabanı veya teknoloji kararı değildir; bugün hiçbir yetenek için uygulama yapılmaz. *Ne zaman:* sözleşme ve durum sözlüğü İz B kodundan önce sabitlenir (sonradan değiştirmesi pahalı); her yetenek kendi kontrollerini, o yetenek geliştirilirken ekler. *Alternatif:* her ekranın kendi kontrolünü yazması; reddedilme gerekçesi aynı metriğin ekranlar arasında farklı durum göstermesi. *Risk:* sözleşmenin aşırı genelleşip her yeteneğe gereksiz alan dayatması; azaltma: kontrol kümesi yetenek sınıfına göre seçilir. *Geri alınabilirlik:* durum sözlüğü kullanıcıya görünür olduğu için sonradan değiştirmek pahalıdır; iç uygulama değiştirilebilir. *Kaynak:* kullanıcı tarafından paylaşılan dış inceleme (5 Aralık 2026) ve yukarıdaki mevcut belgeler.
 
 <a id="alan-adi-ve-url"></a>
 **Alan adı ve URL yapısı ilkeleri (öneri)**
