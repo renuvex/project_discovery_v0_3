@@ -244,6 +244,40 @@ Dil karşılaştırması artık yapılmaz; kanıt yeterli. Seçilen yığında, 
 
 *Sınırlar:* Deneme kodu ürün kodu değildir; öğrenilenlerle ürün kodu temiz yazılır. Süre sınırı ve kabul eşikleri başlamadan yazılır. Makinede (4 Aralık 2026) Node, Python, Docker ve git kurulu; ek SDK gerekmez.
 
+<a id="deneme-kapanis"></a>
+*Kapanış planı (T8; 5 Aralık 2026, kullanıcı kararı: odaklı kapanış, en fazla 3 çalışma günü).*
+
+Durum (kanıt düzeyiyle, [AGENTS.md](../AGENTS.md#kod-dogrulama)):
+
+| Parça | Durum | Kanıt |
+|---|---|---|
+| 1. Sahte ikas sunucusu | Kısmen: test içi sahte sunucular var, ayrı sunucu yok | Sentetik testler |
+| 2. Veri çekme işçisi | Büyük ölçüde tamam: ham + gözlem, sürümleme, sıra koruması, yeniden kurulum, dayanıklılık. Eksik: (tenant, sağlayıcı) hız sınırı, adil zamanlama, iş yaşam döngüsü, artımlı aktarım | Gerçek veride ölçüldü; 38 sentetik test; [altın referans](../experiments/arch-spike/README.md#testler) |
+| 3. Finans hesabı | Başlamadı | — |
+| 4. API ve izolasyon | Başlamadı | — |
+| 5. Python işçisi | Başlamadı | — |
+| 6. Yük | Başlamadı | — |
+| Geçme koşulu: tekrar gelen olay kopya oluşturmaz | Geçti | Gerçek veride (iki kez yeniden kurulum) ve sentetik testte |
+| Geçme koşulu: finansal referans örnekleri | Faz 2'ye taşındı (aşağıda) | — |
+| Geçme koşulu: izolasyon testleri | Kalan iş paketi İP-3 | — |
+
+**Kalan iş paketleri ve geçme eşikleri** (hepsi sentetik veriyle; gerçek ikas'a yük yok):
+
+| İş paketi | Geçer sayılması için | Bağlı risk |
+|---|---|---|
+| **İP-1 Para sözleşmesi ve yuvarlama** | Referans kümesi (0, −0, 0,1+0,2, 1,005, 1495.1999999999998, çok büyük ve negatif tutar, JPY 0 basamak, KWD 3 basamak) TS → PostgreSQL → Python → TS zincirinde metin ve sayı olarak **%100 aynı**; geçersiz girdiler (NaN, Infinity, `1,5`, bilinmeyen para birimi, taşan değer) **her katmanda reddedilir**; tanımlanan yuvarlama modu(ları) için TS ve Python 10.000 rastgele durumda **birebir aynı** sonuç; sözleşme çalışma zamanında doğrulanır ve TS/Python tipleri tek kaynaktan üretilir. Hangi yuvarlama modunun kural olacağı finans kararıdır (D-004); deneme yalnız modların diller arası tutarlılığını kanıtlar | T3, T5 |
+| **İP-2 İş kuyruğu adayları** | pg-boss, pgmq ve ince `SKIP LOCKED` katmanı için: (a) iş, veriyle aynı işlemde oluşur, işlem geri alınınca iş de yoktur; (b) Python işçisi işi alıp tamamlayabilir; (c) çöken işçinin işi süre dolunca yeniden alınır; (d) adil sıra: 1 büyük işletme (10.000 iş) + 50 küçük işletme (20'şer iş), 8 işçi → küçük işletmelerin işleri büyük kuyruk boşalmadan başlar, p95 beklemesi büyük kuyruğun boşalma süresinin **%10'unun altında**; (e) 100.000 iş sonrası tablo şişmesi ve temizlik ölçülür. (a)–(d)'yi en az kodla karşılayan seçilir; hiçbiri (d)'yi karşılamazsa seçilenin üstüne ince adalet katmanı. Ölçülen sayılar kaydedilir; kesin hizmet hedefleri D-005'te | T1, D-028 |
+| **İP-3 İzolasyon** | Küçük bir `GET /o/{işletme}/orders` uç noktası; işletme kimliği istemciden değil sunucu oturumundan gelir. Başka işletmenin kaydı **hiç dönmez**; başka işletmenin kayıt kimliğiyle istek "bulunamadı" döner, "yetkisiz" demez (varlık sızmaz, D-031); negatif testlerin **hepsi geçer** | T4, kriter 15 |
+| **İP-4 Python işçisi** | İP-1 sözleşmesinden üretilmiş tiplerle İP-2'de seçilen kuyruktan iş alır, `Decimal` ile basit bir hesap (ör. işletme × gün net tahsilat) yapıp **kendi tablosuna** yazar; sonuç SQL/TS hesabıyla **birebir aynı**; işçinin veritabanı rolü finansal tablolara yazmaya çalışınca **reddedilir** | T5, D-008 |
+
+Her iş paketinde mevcut 38 test ve [altın referans](../experiments/arch-spike/README.md#testler) yeşil kalır; [kod doğrulama güvenceleri](../AGENTS.md#kod-dogrulama) uygulanır.
+
+**Süre:** 5 Aralık sonrası en fazla 3 çalışma günü (en geç 9 Aralık 2026). Süre dolunca biten paketler kapanır; bitmeyen paket gerekçesiyle ilgili faza taşınır, denemeye yeni iş eklenmez.
+
+**Faz 1–2'ye taşınanlar (gerekçe):** finans hesabı ve referans örnekler → Faz 2 (kullanıcının maliyetli referans siparişleri gerekir, [PILOT-SLICE §4](PILOT-SLICE.md#faz-2-4)); ayrı sahte ikas sunucusu, artımlı aktarım (T2) ve temsilî büyük yük → Faz 1 ürün kodu testleri; tam iş yaşam döngüsü → Faz 1 (İP-2'nin seçtiği kuyrukla); kesin performans hedefleri → D-005.
+
+**Faz 0'ın kapanması** ayrıca şunları ister: kimlik altyapısı kararı, arayüz yığını ve tasarım yönü, [faz geçişi listesi](wiki/01_Project/Current_Status.md#faz-gecisi).
+
 <a id="cok-dilli-sozlesme"></a>
 **Birden fazla dil ve servis kaos olmadan nasıl büyür (yapı sözleşmesi)**
 
