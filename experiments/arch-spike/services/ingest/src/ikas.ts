@@ -11,6 +11,8 @@ const TIMEOUT_MS = Number(process.env.IKAS_TIMEOUT_MS) || 30_000;
 const BACKOFF_BASE_MS = Number(process.env.IKAS_BACKOFF_BASE_MS) || 1_000;
 const MAX_BACKOFF_MS = 60_000;
 const MAX_ATTEMPTS = 6;
+// Tek yanıt için üst sınır (bellek koruması). Sayfa başına 50 kayıtta gerçek yanıtlar bunun çok altındadır.
+const MAX_RESPONSE_BYTES = Number(process.env.IKAS_MAX_RESPONSE_BYTES) || 20 * 1024 * 1024;
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 // ikas yayımlanan sınır: 10 saniyede 50 istek. Güvenli tarafta kalmak için istekler arası en az 250 ms.
@@ -38,12 +40,12 @@ function backoffMs(attempt: number): number {
   return Math.round(Math.random() * Math.min(MAX_BACKOFF_MS, BACKOFF_BASE_MS * 2 ** attempt));
 }
 
-// Retry-After saniye ya da HTTP tarihi olabilir (RFC 9110 §10.2.3).
+// Retry-After saniye ya da HTTP tarihi olabilir (RFC 9110 §10.2.3). Kesilmez: üst sınırı aşan istek çağıran tarafta ele alınır.
 function retryAfterMs(header: string | null): number | null {
   if (!header) return null;
   const secs = Number(header);
   const ms = Number.isFinite(secs) ? secs * 1000 : Date.parse(header) - Date.now();
-  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_BACKOFF_MS) : null;
+  return Number.isFinite(ms) ? Math.max(ms, 0) : null;
 }
 
 // Ağ hatasının yalnız türünü ve kodunu verir (adres, gövde, sır içermez).
@@ -53,6 +55,7 @@ function errKind(e: unknown): string {
 }
 
 type Attempt = { res: Response; text: string };
+class ResponseTooLarge extends Error {}
 
 // Tek bir isteği zaman aşımı ve tekrar politikasıyla yürütür. 401 çağırana bırakılır.
 async function send(label: string, url: string, init: () => Promise<RequestInit>): Promise<Attempt> {
@@ -62,15 +65,26 @@ async function send(label: string, url: string, init: () => Promise<RequestInit>
     let res: Response, text: string;
     try {
       res = await fetch(url, { ...(await init()), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (Number(res.headers.get("content-length")) > MAX_RESPONSE_BYTES) {
+        await res.body?.cancel();
+        throw new ResponseTooLarge();
+      }
       text = await res.text();
+      if (text.length > MAX_RESPONSE_BYTES) throw new ResponseTooLarge();
     } catch (e) {
+      if (e instanceof ResponseTooLarge) throw new Error(`${label}: yanıt ${MAX_RESPONSE_BYTES} bayt sınırını aşıyor; sayfa boyutu küçültülmeli`);
       if (last) throw new Error(`${label}: ağ hatası veya zaman aşımı, ${MAX_ATTEMPTS} denemede başarısız (${errKind(e)})`);
       await sleep(backoffMs(attempt));
       continue;
     }
     if (RETRYABLE_STATUS.has(res.status)) {
       if (last) throw new Error(`${label}: HTTP ${res.status}, ${MAX_ATTEMPTS} denemede başarısız`);
-      await sleep(retryAfterMs(res.headers.get("retry-after")) ?? backoffMs(attempt));
+      const ra = retryAfterMs(res.headers.get("retry-after"));
+      // Sağlayıcı uzun bekleme isterse erken denemek yeni 429 üretir; iş burada durur, daha sonra ertelenerek yeniden çalışır.
+      if (ra !== null && ra > MAX_BACKOFF_MS) {
+        throw new Error(`${label}: sağlayıcı ${Math.ceil(ra / 1000)} sn beklenmesini istedi (HTTP ${res.status}); iş ertelenmeli`);
+      }
+      await sleep(ra ?? backoffMs(attempt));
       continue;
     }
     return { res, text };
@@ -123,7 +137,15 @@ export async function gql(query: string, variables: Record<string, unknown> = {}
       refreshed = true;
       continue;
     }
-    if (!res.ok) throw new Error(`GraphQL isteği başarısız: HTTP ${res.status}`);
+    if (!res.ok) {
+      // GraphQL doğrulama hataları (ör. yanlış alan adı) 400 ile gelir; mesajları şema düzeyindedir, gövdenin geri kalanı yazılmaz.
+      let detail = "";
+      try {
+        const j = JSON.parse(text) as { errors?: Array<{ message?: string }> };
+        detail = (j.errors ?? []).map((e) => String(e.message ?? "")).join("; ").slice(0, 300);
+      } catch { /* JSON değilse ayrıntı verilmez */ }
+      throw new Error(`GraphQL isteği başarısız: HTTP ${res.status}${detail ? ` — ${detail}` : ""}`);
+    }
     let parsed: unknown;
     try {
       // Sayılar kayıpsız okunur (LosslessNumber); para hiçbir zaman JS number'a dönmez.

@@ -28,6 +28,7 @@ export async function ensureRawSchema(db: pg.Client) {
       body_sha256 text not null, body text not null
     );
     alter table raw_provider_response add column if not exists last_seen_at timestamptz;
+    alter table raw_provider_response add column if not exists query_sha256 text;
     create index if not exists raw_provider_response_dedup
       on raw_provider_response (tenant_id, provider, store_id, query_name, body_sha256);`);
 }
@@ -36,7 +37,7 @@ export async function ensureRawSchema(db: pg.Client) {
 // mevcut kayıt yeniden kullanılır ve yalnız last_seen_at güncellenir. fetched_at ilk alınma anı olarak kalır.
 export async function saveRaw(
   db: pg.Client,
-  r: { tenantId: string; provider: string; storeId: string; queryName: string; variables: unknown; apiVersion: string; body: string },
+  r: { tenantId: string; provider: string; storeId: string; queryName: string; variables: unknown; apiVersion: string; body: string; querySha?: string },
 ): Promise<{ id: string; reused: boolean }> {
   const hash = sha256(r.body);
   const vars = JSON.stringify(r.variables);
@@ -50,9 +51,9 @@ export async function saveRaw(
   );
   if (found.rows[0]) return { id: found.rows[0].id, reused: true };
   const ins = await db.query(
-    `insert into raw_provider_response (tenant_id, provider, store_id, query_name, variables, api_version, body_sha256, body)
-     values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
-    [r.tenantId, r.provider, r.storeId, r.queryName, vars, r.apiVersion, hash, r.body],
+    `insert into raw_provider_response (tenant_id, provider, store_id, query_name, variables, api_version, body_sha256, body, query_sha256)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+    [r.tenantId, r.provider, r.storeId, r.queryName, vars, r.apiVersion, hash, r.body, r.querySha ?? null],
   );
   return { id: ins.rows[0].id, reused: false };
 }

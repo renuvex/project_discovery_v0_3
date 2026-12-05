@@ -37,6 +37,8 @@ const ts = (v: unknown): Date | null => {
   return /^\d+$/.test(s) ? new Date(Number(BigInt(s))) : new Date(s);
 };
 
+const QUERY_SHA = sha256(ORDER_QUERY).slice(0, 16);
+
 async function ensureSchema(db: pg.Client) {
   await ensureRawSchema(db);
   await db.query(`
@@ -58,6 +60,9 @@ async function ensureSchema(db: pg.Client) {
     );
     -- Aynı siparişin aynı updatedAt ile farklı içerikte gelmesini görebilmek için içerik hash'i.
     alter table order_version add column if not exists content_sha256 text;
+    -- İçerik özeti hangi sorgu metniyle (alan kümesiyle) üretildi: sorguya alan eklenince özetler değişir;
+    -- bu bir içerik çakışması değildir, yeni projeksiyondur.
+    alter table order_version add column if not exists query_sha256 text;
     create table if not exists order_version_conflict (
       tenant_id text not null, provider text not null, store_id text not null,
       source_order_id text not null, source_updated_at timestamptz not null,
@@ -97,57 +102,79 @@ async function main() {
     apiCount = dec(res.count);
     await inTx(db, async () => {
       const raw = await saveRaw(db, { tenantId: TENANT_ID, provider: PROVIDER, storeId, queryName: "listOrder",
-        variables: { page, limit: PAGE_LIMIT }, apiVersion: API_VERSION, body: r.rawText });
+        variables: { page, limit: PAGE_LIMIT }, apiVersion: API_VERSION, body: r.rawText, querySha: QUERY_SHA });
       if (raw.reused) rawReused++;
+      // Sayfanın bütün siparişleri ve kalemleri TEK deyimle yazılır (kayıt sayısıyla sorgu sayısı artmaz).
+      const orders: Record<string, unknown>[] = [], lines: Record<string, unknown>[] = [];
       for (const o of res.data ?? []) {
         seen++;
-        const updatedAt = ts(o.updatedAt) ?? ts(o.createdAt);
-        const hash = sha256(losslessStringify(o) ?? "");
-        const key = [TENANT_ID, PROVIDER, storeId, o.id, updatedAt];
-        const ins = await db.query(
-          `insert into order_version (tenant_id, provider, store_id, source_order_id, source_updated_at, order_number, status, payment_status,
-             currency_code, total_price, total_final_price, net_total_final_price, ordered_at, raw_response_id, content_sha256)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict do nothing`,
-          [...key, o.orderNumber, o.status, o.orderPaymentStatus, o.currencyCode,
-           dec(o.totalPrice), dec(o.totalFinalPrice), dec(o.netTotalFinalPrice), ts(o.orderedAt), raw.id, hash],
-        );
-        if (!ins.rowCount) {
-          // Bu sürüm zaten var. Kalemler yeniden yazılmaz (iki farklı içerik aynı sürümde karışmasın).
-          // Aynı updatedAt ile farklı içerik gelirse sessizce atılmaz: çakışma kaydına yazılır.
-          const ex = await db.query(
-            `select content_sha256 from order_version
-             where tenant_id=$1 and provider=$2 and store_id=$3 and source_order_id=$4 and source_updated_at=$5`, key);
-          const existing: string | null = ex.rows[0]?.content_sha256 ?? null;
-          if (existing === null) {
-            // Hash sütunundan önce yazılmış kayıt: hash ilk kez bu gözlemden doldurulur (önceki içeriğin hash'i bilinmez).
-            await db.query(
-              `update order_version set content_sha256=$6
-               where tenant_id=$1 and provider=$2 and store_id=$3 and source_order_id=$4 and source_updated_at=$5`, [...key, hash]);
-            hashBackfilled++;
-          } else if (existing !== hash) {
-            const c = await db.query(
-              `insert into order_version_conflict (tenant_id, provider, store_id, source_order_id, source_updated_at,
-                 existing_sha256, incoming_sha256, raw_response_id) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,
-              [...key, existing, hash, raw.id]);
-            conflicts += c.rowCount ?? 0;
-          }
-          continue;
-        }
-        insertedOrders++;
+        const updatedAt = (ts(o.updatedAt) ?? ts(o.createdAt))!.toISOString();
+        orders.push({ source_order_id: o.id, source_updated_at: updatedAt, order_number: o.orderNumber, status: o.status,
+          payment_status: o.orderPaymentStatus, currency_code: o.currencyCode, total_price: dec(o.totalPrice),
+          total_final_price: dec(o.totalFinalPrice), net_total_final_price: dec(o.netTotalFinalPrice),
+          ordered_at: ts(o.orderedAt)?.toISOString() ?? null, content_sha256: sha256(losslessStringify(o) ?? "") });
         for (const l of o.orderLineItems ?? []) {
-          const li = await db.query(
-            `insert into order_line_version values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) on conflict do nothing`,
-            [...key, l.id, l.status, dec(l.quantity), dec(l.unitPrice), dec(l.finalPrice),
-             dec(l.discountPrice), dec(l.taxValue), l.currencyCode, l.variant?.id, l.variant?.productId, l.variant?.sku, l.variant?.name],
-          );
-          insertedLines += li.rowCount ?? 0;
+          lines.push({ source_order_id: o.id, source_updated_at: updatedAt, source_line_id: l.id, status: l.status,
+            quantity: dec(l.quantity), unit_price: dec(l.unitPrice), final_price: dec(l.finalPrice), discount_price: dec(l.discountPrice),
+            tax_value: dec(l.taxValue), currency_code: l.currencyCode, variant_id: l.variant?.id ?? null,
+            product_id: l.variant?.productId ?? null, sku: l.variant?.sku ?? null, product_name: l.variant?.name ?? null });
         }
       }
+      const w = await db.query(
+        `with incoming as (
+           select * from jsonb_to_recordset($4::jsonb) as x(source_order_id text, source_updated_at timestamptz, order_number text,
+             status text, payment_status text, currency_code text, total_price numeric, total_final_price numeric,
+             net_total_final_price numeric, ordered_at timestamptz, content_sha256 text)),
+         -- Deyimin başındaki anlık görüntü: bu sürüm daha önce var mıydı?
+         existing as (
+           select i.source_order_id, i.source_updated_at, i.content_sha256 as incoming_h, v.content_sha256 as old_h, v.query_sha256 as old_q
+           from incoming i join order_version v on v.tenant_id = $1 and v.provider = $2 and v.store_id = $3
+             and v.source_order_id = i.source_order_id and v.source_updated_at = i.source_updated_at),
+         ins as (
+           insert into order_version (tenant_id, provider, store_id, source_order_id, source_updated_at, order_number, status, payment_status,
+             currency_code, total_price, total_final_price, net_total_final_price, ordered_at, raw_response_id, content_sha256, query_sha256)
+           select $1, $2, $3, source_order_id, source_updated_at, order_number, status, payment_status, currency_code, total_price,
+                  total_final_price, net_total_final_price, ordered_at, $5, content_sha256, $6 from incoming
+           on conflict do nothing
+           returning source_order_id, source_updated_at),
+         -- Yalnız YENİ eklenen sürümün kalemleri yazılır (iki farklı içerik aynı sürümde karışmasın).
+         lines as (
+           insert into order_line_version (tenant_id, provider, store_id, source_order_id, source_updated_at, source_line_id, status, quantity,
+             unit_price, final_price, discount_price, tax_value, currency_code, variant_id, product_id, sku, product_name)
+           select $1, $2, $3, l.source_order_id, l.source_updated_at, l.source_line_id, l.status, l.quantity, l.unit_price, l.final_price,
+                  l.discount_price, l.tax_value, l.currency_code, l.variant_id, l.product_id, l.sku, l.product_name
+           from jsonb_to_recordset($7::jsonb) as l(source_order_id text, source_updated_at timestamptz, source_line_id text, status text,
+             quantity numeric, unit_price numeric, final_price numeric, discount_price numeric, tax_value numeric, currency_code text,
+             variant_id text, product_id text, sku text, product_name text)
+           join ins on ins.source_order_id = l.source_order_id and ins.source_updated_at = l.source_updated_at
+           on conflict do nothing
+           returning 1),
+         -- Özeti yok (eski kayıt) ya da başka bir sorgu metniyle üretilmiş: karşılaştırılamaz, çakışma sayılmaz; özet yeniden kurulur.
+         rebased as (
+           update order_version v set content_sha256 = e.incoming_h, query_sha256 = $6
+           from existing e
+           where v.tenant_id = $1 and v.provider = $2 and v.store_id = $3 and v.source_order_id = e.source_order_id
+             and v.source_updated_at = e.source_updated_at and (e.old_h is null or e.old_q is distinct from $6)
+           returning 1),
+         -- Aynı sorgu, aynı updatedAt, farklı içerik: sessizce atılmaz, çakışma kaydına düşer.
+         conflicts as (
+           insert into order_version_conflict (tenant_id, provider, store_id, source_order_id, source_updated_at,
+             existing_sha256, incoming_sha256, raw_response_id)
+           select $1, $2, $3, source_order_id, source_updated_at, old_h, incoming_h, $5 from existing
+           where old_h is not null and old_q = $6 and old_h <> incoming_h
+           on conflict do nothing
+           returning 1)
+         select (select count(*) from ins)::int as ins, (select count(*) from lines)::int as lines,
+                (select count(*) from rebased)::int as rebased, (select count(*) from conflicts)::int as conflicts`,
+        [TENANT_ID, PROVIDER, storeId, JSON.stringify(orders), raw.id, QUERY_SHA, JSON.stringify(lines)],
+      );
+      insertedOrders += w.rows[0].ins; insertedLines += w.rows[0].lines;
+      hashBackfilled += w.rows[0].rebased; conflicts += w.rows[0].conflicts;
     });
     if (!res.hasNext || (res.data ?? []).length === 0) break;
     page++;
   }
-  console.log(`Sayfa: ${pages} (ham yanıtı aynı olduğu için yeniden yazılmayan: ${rawReused}) | API'nin bildirdiği toplam: ${apiCount} | okunan sipariş: ${seen} | yeni sipariş sürümü: ${insertedOrders} | yeni kalem: ${insertedLines} | hash'i ilk kez dolan: ${hashBackfilled} | aynı updatedAt farklı içerik: ${conflicts} | süre: ${((Date.now() - started) / 1000).toFixed(1)} sn`);
+  console.log(`Sayfa: ${pages} (ham yanıtı aynı olduğu için yeniden yazılmayan: ${rawReused}) | API'nin bildirdiği toplam: ${apiCount} | okunan sipariş: ${seen} | yeni sipariş sürümü: ${insertedOrders} | yeni kalem: ${insertedLines} | özeti yeniden kurulan (yeni kayıt veya sorgu değişikliği): ${hashBackfilled} | aynı updatedAt farklı içerik: ${conflicts} | süre: ${((Date.now() - started) / 1000).toFixed(1)} sn`);
   await db.end();
 }
 

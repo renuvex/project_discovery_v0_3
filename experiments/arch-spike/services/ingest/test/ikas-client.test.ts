@@ -35,7 +35,7 @@ before(async () => {
     IKAS_TOKEN_URL: `http://127.0.0.1:${port}/token`,
     IKAS_GRAPHQL_URL: `http://127.0.0.1:${port}/graphql`,
     IKAS_CLIENT_ID: "test-id", IKAS_CLIENT_SECRET: "test-secret",
-    IKAS_TIMEOUT_MS: "300", IKAS_BACKOFF_BASE_MS: "10", IKAS_MIN_INTERVAL_MS: "1",
+    IKAS_TIMEOUT_MS: "300", IKAS_BACKOFF_BASE_MS: "10", IKAS_MIN_INTERVAL_MS: "1", IKAS_MAX_RESPONSE_BYTES: "2000000",
   });
   ({ gql } = await import("../src/ikas.ts"));
 });
@@ -113,4 +113,22 @@ test("tutarlar ve büyük tam sayılar kayıpsız okunur", async () => {
     ["a", "b", "c", "d", "e"].map((k) => (data[k] as LosslessNumber).value),
     ["1495.1999999999998", "12345678901234567890", "-0.0", "1e-7", "0.1"],
   );
+});
+
+test("400 GraphQL doğrulama hatasının mesajı gösterilir", async () => {
+  reset([{ status: 400, body: `{"errors":[{"message":"Cannot query field \\"x\\" on type \\"Query\\"."}]}` }]);
+  await assert.rejects(gql(`{ x }`), /HTTP 400 — Cannot query field/);
+});
+
+test("uzun Retry-After beklenmez, iş ertelenmek üzere durur", async () => {
+  reset([{ status: 429, headers: { "retry-after": "120" } }, ok(`{"x":1}`)]);
+  const t0 = Date.now();
+  await assert.rejects(gql(`{ x }`), /120 sn beklenmesini istedi/);
+  assert.ok(Date.now() - t0 < 1000);
+  assert.equal(gqlCalls, 1);
+});
+
+test("sınırı aşan yanıt reddedilir", async () => {
+  reset([ok(`{"x":"${"a".repeat(2_100_000)}"}`)]);
+  await assert.rejects(gql(`{ x }`), /bayt sınırını aşıyor/);
 });
