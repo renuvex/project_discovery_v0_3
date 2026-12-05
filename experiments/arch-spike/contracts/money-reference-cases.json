@@ -1,0 +1,373 @@
+{
+  "aciklama": "İP-1 ortak referans örnekleri. TypeScript, PostgreSQL ve Python aynı dosyayı okur; sonuçlar birebir aynı olmalıdır. Kod yazılmadan önce yazıldı (AGENTS.md kod doğrulama güvencesi 1). 5 Aralık 2026: bağımsız inceleme bulgularından gelen girdiler eklendi (hata kodlarıyla).",
+  "kanonik": [
+    {
+      "kaynak": "0",
+      "beklenen": "0"
+    },
+    {
+      "kaynak": "-0",
+      "beklenen": "0"
+    },
+    {
+      "kaynak": "-0.0",
+      "beklenen": "0"
+    },
+    {
+      "kaynak": "0.1",
+      "beklenen": "0.1"
+    },
+    {
+      "kaynak": "100.10",
+      "beklenen": "100.1"
+    },
+    {
+      "kaynak": "1.005",
+      "beklenen": "1.005"
+    },
+    {
+      "kaynak": "1495.1999999999998",
+      "beklenen": "1495.1999999999998"
+    },
+    {
+      "kaynak": "1e-7",
+      "beklenen": "0.0000001"
+    },
+    {
+      "kaynak": "1E+3",
+      "beklenen": "1000"
+    },
+    {
+      "kaynak": "-566.10",
+      "beklenen": "-566.1"
+    },
+    {
+      "kaynak": "12345678901234567890",
+      "beklenen": "12345678901234567890"
+    },
+    {
+      "kaynak": "9999999999999999999999999999.999999999999999999",
+      "beklenen": "9999999999999999999999999999.999999999999999999"
+    },
+    {
+      "kaynak": "-9999999999999999999999999999.999999999999999999",
+      "beklenen": "-9999999999999999999999999999.999999999999999999"
+    },
+    {
+      "kaynak": "0.000000000000000001",
+      "beklenen": "0.000000000000000001"
+    },
+    {
+      "kaynak": "0e5",
+      "beklenen": "0"
+    },
+    {
+      "kaynak": "-0e-3",
+      "beklenen": "0"
+    },
+    {
+      "kaynak": "1e0005",
+      "beklenen": "100000"
+    },
+    {
+      "kaynak": "1.5E-2",
+      "beklenen": "0.015"
+    }
+  ],
+  "gecersiz_tutar": [
+    {
+      "kaynak": "NaN",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "Infinity",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "-Infinity",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1,5",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1.5.5",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": " 1",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "abc",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "0x10",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "+1",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": ".5",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1.",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "10000000000000000000000000000",
+      "kod": "out_of_range"
+    },
+    {
+      "kaynak": "0.0000000000000000001",
+      "kod": "out_of_range"
+    },
+    {
+      "kaynak": "1e-30",
+      "kod": "out_of_range"
+    },
+    {
+      "kaynak": "1e+40",
+      "kod": "out_of_range"
+    },
+    {
+      "kaynak": "1e999999999",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1e-999999999",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "0e99999999999999999999",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1e101",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "10\n",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "١٢",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "1_0",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "sNaN",
+      "kod": "invalid_amount"
+    },
+    {
+      "kaynak": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+      "kod": "invalid_amount"
+    }
+  ],
+  "para_birimi": {
+    "gecerli": [
+      "TRY",
+      "USD",
+      "EUR",
+      "JPY",
+      "KWD"
+    ],
+    "gecersiz": [
+      "ABC",
+      "try",
+      "TRYY",
+      "",
+      "XXX"
+    ]
+  },
+  "aritmetik": [
+    {
+      "islem": "topla",
+      "a": "0.1",
+      "b": "0.2",
+      "beklenen": "0.3"
+    },
+    {
+      "islem": "topla",
+      "a": "99999999999999999999.99",
+      "b": "0.01",
+      "beklenen": "100000000000000000000"
+    },
+    {
+      "islem": "topla",
+      "a": "1495.1999999999998",
+      "b": "0.0000000000002",
+      "beklenen": "1495.2"
+    },
+    {
+      "islem": "topla",
+      "a": "1495.1999999999998",
+      "b": "0.0000000000000002",
+      "beklenen": "1495.1999999999998002"
+    },
+    {
+      "islem": "cikar",
+      "a": "8726071.43",
+      "b": "244386.4",
+      "beklenen": "8481685.03"
+    },
+    {
+      "islem": "topla",
+      "a": "9999999999999999999999999999.99",
+      "b": "0.01",
+      "beklenen": "TASMA"
+    }
+  ],
+  "yuvarlama": [
+    {
+      "tutar": "1.005",
+      "para": "TRY",
+      "mod": "HALF_UP",
+      "beklenen": "1.01"
+    },
+    {
+      "tutar": "1.005",
+      "para": "TRY",
+      "mod": "HALF_EVEN",
+      "beklenen": "1"
+    },
+    {
+      "tutar": "1.015",
+      "para": "TRY",
+      "mod": "HALF_EVEN",
+      "beklenen": "1.02"
+    },
+    {
+      "tutar": "2.5",
+      "para": "JPY",
+      "mod": "HALF_UP",
+      "beklenen": "3"
+    },
+    {
+      "tutar": "2.5",
+      "para": "JPY",
+      "mod": "HALF_EVEN",
+      "beklenen": "2"
+    },
+    {
+      "tutar": "-2.5",
+      "para": "JPY",
+      "mod": "HALF_UP",
+      "beklenen": "-3"
+    },
+    {
+      "tutar": "-2.5",
+      "para": "JPY",
+      "mod": "HALF_EVEN",
+      "beklenen": "-2"
+    },
+    {
+      "tutar": "1.2345",
+      "para": "KWD",
+      "mod": "HALF_UP",
+      "beklenen": "1.235"
+    },
+    {
+      "tutar": "1.2345",
+      "para": "KWD",
+      "mod": "HALF_EVEN",
+      "beklenen": "1.234"
+    },
+    {
+      "tutar": "1495.1999999999998",
+      "para": "TRY",
+      "mod": "HALF_EVEN",
+      "beklenen": "1495.2"
+    },
+    {
+      "tutar": "-0.004",
+      "para": "TRY",
+      "mod": "HALF_UP",
+      "beklenen": "0"
+    }
+  ],
+  "gecersiz_islenen": {
+    "aciklama": "Toplama, çıkarma ve yuvarlamaya yalnız KANONİK tutar girer; başka her şey invalid_amount.",
+    "degerler": [
+      "0x10",
+      "1_0",
+      "١٢",
+      " 1",
+      "sNaN",
+      "1e5",
+      "100.10",
+      "-0",
+      "10\n",
+      "abc"
+    ]
+  },
+  "gecersiz_mod": [
+    "HALF_DOWN",
+    "half_up",
+    "",
+    null
+  ],
+  "gecersiz_ham_para": [
+    {
+      "deger": {
+        "amount": "10\n",
+        "currency": "TRY"
+      },
+      "kod": "invalid_amount"
+    },
+    {
+      "deger": {
+        "amount": "x",
+        "currency": "zz"
+      },
+      "kod": "invalid_currency"
+    },
+    {
+      "deger": {
+        "amount": "1.50",
+        "currency": "TRY"
+      },
+      "kod": "invalid_amount"
+    },
+    {
+      "deger": {
+        "amount": "1",
+        "currency": "TRY",
+        "extra": 1
+      },
+      "kod": "invalid_money"
+    }
+  ],
+  "yuvarlama_hata": [
+    {
+      "tutar": "9999999999999999999999999999.5",
+      "para": "JPY",
+      "mod": "HALF_UP",
+      "kod": "out_of_range"
+    },
+    {
+      "tutar": "1",
+      "para": "IQD",
+      "mod": "HALF_UP",
+      "kod": "unverified_currency_scale"
+    },
+    {
+      "tutar": "1",
+      "para": "constructor",
+      "mod": "HALF_UP",
+      "kod": "invalid_currency"
+    }
+  ]
+}

@@ -2,20 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "money.schema.json",
   "title": "Money",
-  "description": "Ürün içindeki tek para tipi: tam ondalık tutar (metin) + ISO 4217 para birimi kodu. Kayan noktalı sayı kullanılmaz. Bkz. docs/platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi",
+  "description": "Servisler ve diller arasında taşınan tek para tipi (sözleşme sürümü 1). Tutar KANONİK ondalık metindir: üstel gösterim yok, binlik ayırıcı yok, ondalık kısımda sondaki sıfır yok, '-0' yok; en çok 28 tam ve 18 ondalık basamak. Kaynağın gönderdiği özgün gösterim gerekiyorsa ayrı alanda (sourceRepresentation) tutulur. Kayan noktalı sayı kullanılmaz. Bkz. docs/platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi",
   "type": "object",
   "additionalProperties": false,
   "required": ["amount", "currency"],
   "properties": {
     "amount": {
       "type": "string",
-      "description": "İşaretli tam ondalık sayı, nokta ayırıcıyla; binlik ayırıcı ve sembol içermez. Örnek: \"1239.90\", \"-566.10\", \"10\".",
-      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+      "description": "Kanonik ondalık tutar. Örnek: \"1239.9\", \"-566.1\", \"10\", \"1495.1999999999998\".",
+      "pattern": "^(?!-0$)-?(0|[1-9][0-9]{0,27})(\\.[0-9]{0,17}[1-9])?$"
     },
-    "currency": {
+    "currency": { "$ref": "currency.schema.json" },
+    "sourceRepresentation": {
       "type": "string",
-      "description": "ISO 4217 alfabetik kod, büyük harf. Örnek: \"TRY\", \"EUR\", \"JPY\".",
-      "pattern": "^[A-Z]{3}$"
+      "description": "İsteğe bağlı: kaynağın gönderdiği özgün sayı metni (ör. \"1495.1999999999998\", \"1e-7\", \"100.10\"). Hesapta kullanılmaz; kanıt ve yeniden işleme içindir.",
+      "maxLength": 100
     }
   }
 }

@@ -1,0 +1,14 @@
+[project]
+name = "spike-compute"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "jsonschema>=4.26.0",
+    "psycopg[binary]>=3.3.9",
+]
+
+[dependency-groups]
+dev = [
+    "datamodel-code-generator>=0.108.0",
+    "pytest>=9.2.0",
+]

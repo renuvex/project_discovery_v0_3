@@ -11,8 +11,12 @@
     "golden": "node --env-file=../../.env src/golden-check.ts"
   },
   "dependencies": {
+    "ajv": "8.20.0",
     "decimal.js": "10.6.0",
     "lossless-json": "4.3.4",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0"
   }
 }
