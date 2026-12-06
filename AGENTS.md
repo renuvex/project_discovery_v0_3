@@ -62,7 +62,7 @@ Bu güvenceler test ve incelemenin bütün hataları bulacağı anlamına gelmez
 <a id="kod-dili"></a>
 ## Kod dili
 
-Kod evrenseldir ve İngilizce yazılır (kullanıcı kararı, 6 Aralık 2026). Kapsam: kod içi açıklamalar, değişken/fonksiyon/tablo/sütun adları, sözleşme (JSON şema) alan adları, test adları, log ve geliştiriciye dönük hata ayrıntısı metinleri.
+Kod evrenseldir ve İngilizce yazılır (kullanıcı kararı, 6 Aralık 2026). Kapsam: kod içi açıklamalar, değişken/fonksiyon/tablo/sütun adları, sözleşme (JSON şema) alan adları, test adları, log ve geliştiriciye dönük hata ayrıntısı metinleri, commit mesajları (6 Aralık 2026 kullanıcı kararı; önceki Türkçe commit mesajları değiştirilmez).
 
 - Belgeler (`docs/`, README'ler) ve kullanıcıyla yazışma Türkçe kalır.
 - Kullanıcıya görünen metin koda yazılmaz; merkezi dil sisteminden gelir ([D-024](docs/DECISION-REGISTER.md#onaylı-kararlar)).
