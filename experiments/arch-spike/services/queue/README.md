@@ -25,7 +25,7 @@ Teslim katmanı yalnız "sıradaki iş kimliği"ni verir; iş durumu, deneme say
 
 ```
 cd services/queue
-node --env-file=../../.env --test test/job-contract.test.ts   # 21 test — 7 test × 3 aday: (a), tekrar önleme (eşzamanlı dahil), (c), sahiplik belirteci, deneme sınırı, yaşam sinyali
+node --env-file=../../.env --test test/job-contract.test.ts   # 24 test — 8 test × 3 aday: (a), tekrar önleme (eşzamanlı dahil), (c), sahiplik belirteci, deneme sınırı, yaşam sinyali, kilitli satırı atlayan temizlik (İP-4 incelemesinden)
 node --env-file=../../.env --test test/fairness.test.ts       # 4 test — ince katman: işletmeler arası sıra, 8 eşzamanlı alım, yeniden denemelerin hizmet sayılması, iş koruma
 node --env-file=../../.env --test test/python-worker.test.ts  # 2 test — (b) TS'nin eklediği işi Python işçisi alıp tamamlar (ince katman ve pgmq)
 cd ../ingest

@@ -142,6 +142,31 @@ for (const { name, make } of ADAPTERS) {
     });
   });
 
+  test(`${name}: reaping skips an expired job whose row is locked by a running transaction and still reaps the others`, async () => {
+    await withQueue(name, make, async ({ a, b, d }) => {
+      await inTx(a, async () => {
+        await d.enqueue(a, { tenantId: "t1", kind: "compute" });
+        await d.enqueue(a, { tenantId: "t2", kind: "compute" });
+      });
+      const held = await d.claim(a, "w-held", 300);
+      const other = await d.claim(a, "w-other", 300);
+      assert.ok(held && other);
+      await sleep(600); // both leases expired
+      // A long compute transaction keeps the first job's row locked (as an in-transaction heartbeat does).
+      await a.query("begin");
+      await a.query("select 1 from job where id = $1 for update", [held.job.id]);
+      try {
+        await b.query("set lock_timeout = '2s'");
+        const reaped = await reapExpired(b); // must not wait for the locked row
+        assert.deepEqual(reaped.map((r) => r.id), [other.job.id]);
+      } finally {
+        await a.query("rollback");
+        await b.query("reset lock_timeout");
+      }
+      assert.deepEqual((await reapExpired(b)).map((r) => r.id), [held.job.id]); // reaped once the lock is gone
+    });
+  });
+
   test(`${name}: attempts are bounded by the job table; after the last failure the job is failed and not delivered again`, async () => {
     await withQueue(name, make, async ({ a, d }) => {
       await inTx(a, () => d.enqueue(a, { tenantId: "t1", kind: "compute", maxAttempts: 2 }));

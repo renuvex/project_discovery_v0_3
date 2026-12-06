@@ -22,7 +22,7 @@ Kapsam ve geçme koşulları: [Mimari deneme](../../docs/ARCHITECTURE-HYPOTHESES
 | Veri çekme işçisi — sahte sunucuyla sırasız olay, çok mağaza ve yük senaryoları | Başlamadı |
 | Finans hesabı ve referans örnekler | Başlamadı |
 | İP-3 işletme izolasyonu (6 Aralık 2026) | Yapıldı ve testli (sentetik, 19 test): `GET /o/{işletme}/orders`; işletme oturum ve üyelikten; başka işletme ve kayıtları olmayanla aynı 404; ikinci hat olarak satır güvenliği (RLS) kısıtlı giriş rolüyle, işletmesiz okuma hata verir. Bağımsız inceleme önemli bulgu bulmadı; küçük bulgular testle gösterilip düzeltildi. Sonuçlar ve sınırlar: [services/api/README.md](services/api/README.md). |
-| Python işçisi | Başlamadı |
+| İP-4 Python hesaplama işçisi (6 Aralık 2026) | Yapıldı ve testli (sentetik, 8 test): Python işçisi ince katmandan iş alır, sözleşmeden üretilen tiplerle `Decimal` hesabı yapar (işletme × yerel gün × para birimi net tahsilat), yalnız kendi tablosuna yazar; SQL referansıyla birebir aynı (25 rastgele veri kümesi dahil); para birimleri ayrı; tutarı bilinmeyen sıfır sayılmaz; işçi rolü finansal tablolara ve iş tanımına yazamaz. İnceleme 2 önemli bulgu buldu (eski veriyi okumuş hesabın yeni sonucu ezmesi, işçi rolünün iş tablosunun her sütununu değiştirebilmesi); önce testle gösterilip düzeltildi; ikinci incelemenin bulduğu temizlik bekletmesi de düzeltildi. Sonuçlar ve sınırlar: [workers/compute/README.md](workers/compute/README.md). |
 | Yük testi (yalnız sahte sunucuyla) | Başlamadı |
 
 ## İki veri kaynağı
@@ -41,7 +41,7 @@ Kapsam ve geçme koşulları: [Mimari deneme](../../docs/ARCHITECTURE-HYPOTHESES
 | `services/ingest/` | Veri çekme işçisi (TypeScript) |
 | `services/queue/` | İş kuyruğu karşılaştırması (İP-2): iş tablosu, ortak SQL deyimleri, üç teslim katmanı, ölçümler; ayrı `queue-postgres` kapsayıcısında (5433) yalnız sentetik veri |
 | `services/api/` | İP-3 işletme izolasyonu: küçük okuma API'si, oturum, satır güvenliği; ayrı `queue-postgres` kapsayıcısında (5433) yalnız sentetik veri |
-| `workers/compute/` | Python hesaplama işçisi |
+| `workers/compute/` | Python hesaplama işçisi: para sözleşmesi (İP-1), kuyruk işçisi (İP-2 (b)), İP-4 net tahsilat hesabı |
 | `load/` | Yük senaryoları ve ölçüm çıktıları |
 
 ## Çalıştırma ön koşulları
@@ -67,7 +67,8 @@ node --env-file=../../.env --test test/money.test.ts         # 11 test — para:
 node --env-file=../../.env --test test/tx-concurrency.test.ts # 3 test — İP-2 (f): eşit gözlem anında ham kayıt kimliği kuralı (canlı yazım, yeniden kurulum, mutabakat), üçlü eşitlik, iki bağlantıyla eşzamanlı yazma
 node --env-file=../../.env --test test/ingest-db.test.ts      # 26 test — veritabanı: yalnız farklı para birimli sipariş ve para birimi boş tahsilat, güvenli yeniden kurulum;  sırasız A→B→A geçmişi, geçmiş doğruluğu özellik testi, para birimi ayrımlı mutabakat;  paralel işçi gecikmesi, dolu tabloda ve iki kez yeniden kurulum, tutarı bilinmeyen işlem, tekrarlı sayfa; tekrar aktarım, çakışma, sürüm, atomiklik, checkpoint, fiyat A→B→A, tahsilat sürümleri, kilit, sorgu değişikliği, ham veriden A→B→A yeniden kurulum, null liste, çoklu para birimi, saat dilimi/ayırıcı, sırasız gözlem, fiyat para birimi/ad/kaybolma, eksik sayfada işaretlememe
 cd ../queue                                                   # İP-2, ayrı queue-postgres kapsayıcısı (5433), yalnız sentetik veri
-node --env-file=../../.env --test test/job-contract.test.ts test/fairness.test.ts test/python-worker.test.ts   # 27 test — iş sözleşmesi × 3 aday, ince katman adaleti, Python işçisi
+node --env-file=../../.env --test test/job-contract.test.ts test/fairness.test.ts test/python-worker.test.ts   # 30 test — iş sözleşmesi × 3 aday, ince katman adaleti, Python işçisi
+(cd ../../workers/compute && uv run --env-file ../../.env pytest -q tests_net_collection.py)   # 8 test — İP-4 Python hesaplama işçisi
 cd ../api                                                     # İP-3, aynı ayrı kapsayıcı, yalnız sentetik veri
 node --env-file=../../.env --test test/isolation.test.ts      # 19 test — işletme izolasyonu: HTTP katmanı ve satır güvenliği
 ```
