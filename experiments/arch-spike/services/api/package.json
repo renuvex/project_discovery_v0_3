@@ -1,0 +1,12 @@
+{
+  "name": "@arch-spike/api",
+  "private": true,
+  "description": "Architecture spike: tenant isolation (IP-3). Not product code.",
+  "type": "module",
+  "scripts": {
+    "test": "node --env-file=../../.env --test test/*.test.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

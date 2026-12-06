@@ -8,6 +8,12 @@ importers:
 
   .: {}
 
+  services/api:
+    dependencies:
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
   services/ingest:
     dependencies:
       ajv:
