@@ -14,7 +14,7 @@ import { createSession } from "../src/session.ts";
 import { createApiServer } from "../src/server.ts";
 
 let admin: pg.Client, apiPool: pg.Pool, api: pg.Client, server: Server, base = "";
-let apiRole = "";
+let apiRole = "", apiUrlString = "";
 const A = randomUUID(), B = randomUUID();
 const users: Record<string, string> = {};
 const tokens: Record<string, string> = {};
@@ -29,6 +29,7 @@ before(async () => {
   apiRole = role.user;
   const apiUrl = new URL(url); apiUrl.username = role.user; apiUrl.password = role.password;
   // One connection only: every request reuses it, so a business setting leaking between requests would show up.
+  apiUrlString = apiUrl.toString();
   apiPool = new pg.Pool({ connectionString: apiUrl.toString(), max: 1 });
   api = new pg.Client({ connectionString: apiUrl.toString() });
   await api.connect();
@@ -243,4 +244,89 @@ test("401 responses carry a Bearer challenge; a request without a token does not
   } finally {
     held.release();
   }
+});
+
+// --- Focused scenarios added after the second review (6 December 2026) ---
+
+test("a member of two businesses reaches each of them separately, each with only its own orders", async () => {
+  const a = await get(`/o/${A}/orders`, tokens.uab);
+  const b = await get(`/o/${B}/orders`, tokens.uab);
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.deepEqual(ids(a.body), [...orders[A]].sort());
+  assert.deepEqual(ids(b.body), [...orders[B]].sort());
+});
+
+test("the same order id in two businesses: each business scope returns its own record, never the other", async () => {
+  const C = randomUUID(), D = randomUUID(), shared = randomUUID();
+  const both = randomUUID(), onlyC = randomUUID();
+  await admin.query(`insert into business (id, name) values ($1, 'C'), ($2, 'D')`, [C, D]);
+  await admin.query(`insert into app_user (id) values ($1), ($2)`, [both, onlyC]);
+  await admin.query(`insert into membership (user_id, business_id) values ($1, $3), ($1, $4), ($2, $3)`, [both, onlyC, C, D]);
+  await admin.query(`insert into business_order (business_id, id, order_number, total, currency)
+                     values ($1, $3, 'C-shared', '10', 'TRY'), ($2, $3, 'D-shared', '20', 'EUR')`, [C, D, shared]);
+  const tBoth = await createSession(admin, both, 3_600_000), tC = await createSession(admin, onlyC, 3_600_000);
+  const order = async (biz: string, token: string) => get(`/o/${biz}/orders/${shared}`, token);
+  assert.deepEqual(JSON.parse((await order(C, tBoth)).body).order, { id: shared, order_number: "C-shared", total: "10", currency: "TRY" });
+  assert.deepEqual(JSON.parse((await order(D, tBoth)).body).order, { id: shared, order_number: "D-shared", total: "20", currency: "EUR" });
+  assert.equal(JSON.parse((await order(C, tC)).body).order.order_number, "C-shared");
+  // A member of C only: the same id under D is "not found", identical to an id that exists nowhere.
+  assert.deepEqual(await order(D, tC), await get(`/o/${D}/orders/${randomUUID()}`, tC));
+  assert.equal((await order(D, tC)).status, 404);
+});
+
+// What this catches: state shared between concurrent requests in the application (or a missing business filter and
+// RLS), with several connections in use. It does not detect a session-level setting, because every request sets its own
+// business before reading; that case is the "session level" test above.
+test("several pooled connections serving interleaved requests of different businesses never mix rows", async () => {
+  const pool = new pg.Pool({ connectionString: apiUrlString, max: 4 });
+  const srv = createApiServer(pool);
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    const plan = Array.from({ length: 200 }, (_, i) => (
+      [["ua", A], ["ub", B], ["uab", A], ["uab", B]] as const)[i % 4]);
+    const results = await Promise.all(plan.map(async ([u, biz]) => {
+      const res = await fetch(`${url}/o/${biz}/orders`, { headers: { authorization: `Bearer ${tokens[u]}` } });
+      return { biz, status: res.status, body: await res.text() };
+    }));
+    for (const r of results) {
+      assert.equal(r.status, 200);
+      assert.deepEqual(ids(r.body), [...orders[r.biz]].sort());
+    }
+    assert.ok(pool.totalCount > 1, `expected several connections, pool used ${pool.totalCount}`);
+  } finally {
+    await new Promise<void>((r) => srv.close(() => r()));
+    await pool.end();
+  }
+});
+
+test("an error after the business was set: rollback leaves no business, the failed request's connection is discarded, later requests are correct", async () => {
+  // Database layer (PostgreSQL behaviour the design relies on): a rollback removes the business set in the transaction.
+  await api.query("begin");
+  try {
+    await api.query(`select set_config('app.business_id', $1, true)`, [A]);
+    await assert.rejects(api.query(`select 1 / 0`));
+  } finally {
+    await api.query("rollback");
+  }
+  await assert.rejects(api.query(`select count(*) from business_order`), /no business set/);
+  // HTTP layer: a request fails after setting business A (read privilege removed for a moment). Its connection is
+  // destroyed rather than returned to the one-connection pool, and the next requests (B, then A) see only their own rows.
+  const pidBefore = await (async () => { const c = await apiPool.connect(); try { return (await c.query(`select pg_backend_pid() p`)).rows[0].p; } finally { c.release(); } })();
+  await admin.query(`revoke select on business_order from ${apiRole}`);
+  try {
+    const failed = await get(`/o/${A}/orders`, tokens.ua);
+    assert.equal(failed.status, 500);
+    assert.deepEqual(JSON.parse(failed.body), { error: "internal" });
+  } finally {
+    await admin.query(`grant select on business_order to ${apiRole}`);
+  }
+  const pidAfter = await (async () => { const c = await apiPool.connect(); try { return (await c.query(`select pg_backend_pid() p`)).rows[0].p; } finally { c.release(); } })();
+  assert.notEqual(pidAfter, pidBefore, "the connection that saw the error must not be reused");
+  const next = await get(`/o/${B}/orders`, tokens.ub);
+  assert.equal(next.status, 200);
+  assert.deepEqual(ids(next.body), [...orders[B]].sort());
+  const again = await get(`/o/${A}/orders`, tokens.ua);
+  assert.deepEqual(ids(again.body), [...orders[A]].sort());
 });

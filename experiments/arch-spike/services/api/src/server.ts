@@ -45,6 +45,10 @@ async function handle(pool: pg.Pool, req: IncomingMessage, res: ServerResponse) 
   if (!token) return unauthenticated(res); // decided before a database connection is taken
   const db = await pool.connect();
   let broken: Error | undefined;
+  // pg-pool listens for errors only on idle clients; a connection that dies while checked out would otherwise raise an
+  // uncaught exception and stop the process. Record it so the connection is destroyed on release.
+  const onError = (e: Error) => { broken = e; };
+  db.on("error", onError);
   try {
     // Clear any business left on this pooled connection at session level (e.g. by a bug that set it without the
     // transaction-local flag). Empty means "no business": tenant reads fail until the transaction below sets one.
@@ -77,6 +81,7 @@ async function handle(pool: pg.Pool, req: IncomingMessage, res: ServerResponse) 
     throw e;
   } finally {
     // A connection that saw an error is destroyed instead of going back to the pool.
+    db.off("error", onError);
     db.release(broken);
   }
 }

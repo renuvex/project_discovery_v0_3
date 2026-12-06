@@ -295,7 +295,7 @@ Durum (kanıt düzeyiyle, [AGENTS.md](../AGENTS.md#kod-dogrulama)):
 | 1. Sahte ikas sunucusu | Kısmen: test içi sahte sunucular var, ayrı sunucu yok | Sentetik testler |
 | 2. Veri çekme işçisi | Büyük ölçüde tamam: ham + gözlem, sürümleme, sıra koruması, yeniden kurulum, dayanıklılık. Eksik: (tenant, sağlayıcı) hız sınırı, adil zamanlama, iş yaşam döngüsü, artımlı aktarım | Gerçek veride ölçüldü; 38 sentetik test; [altın referans](../experiments/arch-spike/README.md#testler) |
 | 3. Finans hesabı | Başlamadı | — |
-| 4. API ve izolasyon | İP-3 ile yapıldı (yalnız okuma uç noktası) | *Sentetik testte geçti*, 15 test; [sonuçlar](../experiments/arch-spike/services/api/README.md) |
+| 4. API ve izolasyon | İP-3 ile yapıldı (yalnız okuma uç noktası) | *Sentetik testte geçti*, 19 test; [sonuçlar](../experiments/arch-spike/services/api/README.md) |
 | 5. Python işçisi | Başlamadı | — |
 | 6. Yük | Başlamadı | — |
 | Geçme koşulu: tekrar gelen olay kopya oluşturmaz | Geçti | Gerçek veride (iki kez yeniden kurulum) ve sentetik testte |
