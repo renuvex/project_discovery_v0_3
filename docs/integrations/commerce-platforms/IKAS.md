@@ -186,6 +186,15 @@ Diğer değerlerin panel karşılığı henüz görülmedi. Bütün siparişlerd
 
 Açık kalanlar: 10 siparişin tutarları mimari denemede kullanıcıyla karşılaştırıldı ve tuttu (4 Aralık 2026); Faz 1 kriter 4 ürün koduyla yeniden çalıştırılacak. Gece yarısı gün sınırı (kriter 11), PayTR komisyon ve hakediş dökümüyle karşılaştırma, `OVER_PAID` siparişin panel kontrolü; kampanya tanımlarının sürümlü saklanması, siparişte `campaignOffers` alanının alınması, kalem `discountPrice` anlamının panelle doğrulanması ve indirim kayıtlarının normalize tabloya alınması ([kampanya gözlemi](#kampanya-gozlem-2026-12-04)).
 
+<a id="zaman-alanlari-2026-12-06"></a>
+**Sipariş zaman alanları ve saat dilimi (6 Aralık 2026; mimari denemede saklanan ham `listOrder` yanıtlarından, her siparişin son yanıtı; 5.526 sipariş; yalnız sayı):**
+
+- *Resmî belge ([orders](https://builders.ikas.com/docs/admin-api/orders)):* `orderedAt` "siparişin verildiği tarih"; `createdAt` ve `updatedAt` kaydın oluşturulma ve son güncellenme zamanı, milisaniye cinsinden Unix zaman damgası. `timezone` (String) için açıklama yok. Belgenin okunan kısmında mağaza saat dilimini veren alan veya sorgu yok.
+- *`orderedAt` ile `createdAt`:* bütün siparişlerde farklı; `orderedAt` her zaman daha sonra. Ortanca fark yaklaşık 8 dakika; 1.089 siparişte (%20) 1 saatten fazla; en büyük fark yaklaşık 292 gün. Hangi alanın seçildiğine göre Europe/Istanbul gününe göre 699 sipariş (%12,7) başka güne, 84 sipariş başka aya düşüyor. Farkın nedeni (ör. sepet/ödeme sayfası açılışı ile siparişin tamamlanması) doğrulanmadı.
+- *UTC günü ile Europe/Istanbul günü:* `orderedAt` için 309 siparişte (%5,6) farklı. 23.30–23.59 arası 93 sipariş var.
+- *Siparişteki `timezone`:* Europe/Istanbul 3.813; boş 1.685; 16 farklı başka değer (ör. Europe/Amsterdam, Europe/London, Asia/Riyadh, `Etc/GMT-3`); 1 kayıtta metin olarak `undefined`. Mağaza saat dilimi değildir; müşterinin tarayıcısından geldiği çıkarımdır, doğrulanmadı.
+- *Sonuç (çıkarım, panel karşılaştırması bekliyor):* sipariş günü için aday alan `orderedAt`; gün sınırı siparişteki `timezone` alanından değil işletmenin raporlama saat diliminden hesaplanır. Mimari deneme yalnız `orderedAt` alanını normalize ediyor; `createdAt`, `cancelledAt` ve `timezone` ham yanıtta duruyor. Doğrulama [PILOT-SLICE kriter 11](../../PILOT-SLICE.md#faz-1-kabul) ve [T6](../../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler) kapsamındadır.
+
 ## 5. Kaynak alanı → finansal anlam ve eksik veri kuralları
 
 | Kaynak alan / olay | Merkezi kayıt ve kural | Yanlış yorumdan kaçınma |

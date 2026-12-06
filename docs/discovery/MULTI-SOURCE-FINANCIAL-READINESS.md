@@ -50,7 +50,7 @@ Bu ayrım bir fiziksel servis veya veritabanı topolojisi seçimi değildir. Ayn
 | **Kaynak yalnız günlük toplam veriyor** | Kaynağın yerel günü, biliniyorsa saat dilimi ve işlem düzeyinde veri bulunmadığı bilgisi taşınır. Başka saat dilimine denk gelen pay, işlem zamanları olmadan çıkarılmaz. Seçilen ortak aralıkla eşdeğerlik gösterilemiyorsa veri kaynak kapsamıyla sunulur ve birleşik metriğe ilişkin kapsam sınırı belirtilir. |
 | **İşletmenin raporlama saat dilimi değişiyor** | Önceki rapor sürümü, üretildiği saat dilimi ve tarih aralığıyla izlenebilir kalır. Geçmişin yeni ayara göre yeniden hesaplanıp hesaplanmayacağı, kapsamı ve kapanmış dönemlere etkisi açık karardır. |
 
-**İkas kabulü açık.** Paneldeki sipariş tarihine hangi v2 API alanının karşılık geldiği izinli mağazada aynı sipariş üzerinden doğrulanacak. Gece yarısına yakın bir kayıtla gün sınırı ayrıca sınanacak. [İkas doğrulama planı](../integrations/commerce-platforms/IKAS.md#7-aşama-doğrulaması-ve-açık-boşluklar)
+**İkas kabulü açık.** Paneldeki sipariş tarihine hangi v2 API alanının karşılık geldiği izinli mağazada aynı sipariş üzerinden doğrulanacak. Gece yarısına yakın bir kayıtla gün sınırı ayrıca sınanacak. Gerçek veride `orderedAt` ile `createdAt` farklı güne düşebiliyor ve siparişteki `timezone` alanı mağaza saat dilimi değil ([ikas zaman alanları gözlemi](../integrations/commerce-platforms/IKAS.md#zaman-alanlari-2026-12-06)). [İkas doğrulama planı](../integrations/commerce-platforms/IKAS.md#7-aşama-doğrulaması-ve-açık-boşluklar)
 
 ## 4. Finansal sözlük ve metrik bağımlılıkları
 
