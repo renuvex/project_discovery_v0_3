@@ -3,6 +3,8 @@
 - Kaynak sayı metni kanonik tutara çevrilir: üstel gösterim, sondaki sıfır ve '-0' kalmaz; sınır dışı değer reddedilir.
   Kaynak metin en çok 100 karakter, üs en çok ±100 (çok büyük üs bellek/işlemci tüketir).
 - Toplama, çıkarma ve yuvarlamaya YALNIZ kanonik tutar girer (Decimal "1_0", Arapça rakam, boşluk gibi metinleri kabul eder).
+- add/sub yalnız TUTAR aritmetiğidir, para birimine bakmaz; finansal hesap para birimi uyumunu ayrıca zorunlu kılar
+  (farklı para birimi doğrulanmış dönüşüm olmadan birleşmez; para tipi sözleşmesi kural 5).
 - decimal modülünün varsayılan bağlamı 28 anlamlı basamaktır; 28 tam + 18 ondalık basamaklı tutarlar için yetmez. Bu yüzden
   bütün işlemler 64 basamaklı ayrı bir bağlamda yapılır (TypeScript tarafındaki Decimal örneğiyle aynı); decimal hataları
   MoneyError'a çevrilir.

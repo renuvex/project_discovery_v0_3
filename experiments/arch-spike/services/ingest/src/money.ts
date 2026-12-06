@@ -3,6 +3,8 @@
 // - Kaynak sayı metni KANONİK tutara çevrilir: üstel gösterim, sondaki sıfır ve '-0' kalmaz; sınır dışı değer reddedilir.
 //   Kaynak metin en çok 100 karakter, üs en çok ±100: "1e99999999" gibi bir değer işçiyi saniyelerce kilitliyordu.
 // - Toplama, çıkarma ve yuvarlamaya YALNIZ kanonik tutar girer (decimal.js "0x10" ve "1_0" gibi metinleri sessizce kabul eder).
+// - add/sub yalnız TUTAR aritmetiğidir, para birimine bakmaz; finansal hesap para birimi uyumunu ayrıca zorunlu kılar
+//   (farklı para birimi doğrulanmış dönüşüm olmadan birleşmez; para tipi sözleşmesi kural 5).
 // - Aritmetik ayrı bir Decimal örneğiyle yapılır: decimal.js'nin varsayılan 20 anlamlı basamağı büyük tutarları sessizce
 //   yuvarlar (ör. 99999999999999999999.99 + 0.01); burada 64 basamak kullanılır ve sonuç yine sözleşmeyle denetlenir.
 // - Para birimi ve küçük birim basamağı yalnız resmî ISO 4217 anlık görüntüsünden (contracts/iso4217.json, D-032 a).
