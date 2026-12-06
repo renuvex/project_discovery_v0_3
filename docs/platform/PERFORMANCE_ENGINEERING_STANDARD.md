@@ -131,7 +131,7 @@ Prototip veya çalışan ekran üzerinden elde edilen ölçümler, hedef ve yay�
 8. Büyük dosya parse/transform işlemleri main thread'de çalışmamalı; streaming, Web Worker veya backend job kullanılmalıdır.
 9. CPU/GPU yoğun hesaplama UI thread'inden ayrılmalıdır.
 10. Kapalı tab/hidden panel gereksiz polling, animasyon veya sorgu çalıştırmamalıdır.
-11. Cache key tenant, user permissions, filters, data version ve locale/unit semantics'i doğru temsil etmelidir.
+11. Cache key tenant, user permissions, filters, data version ve locale/unit semantics'i doğru temsil etmelidir. Önbelleğin bütün kuralları: [önbellek ilkeleri](../ARCHITECTURE-HYPOTHESES.md#onbellek-ilkeleri).
 12. Çok kiracılı sistemde bir tenant'ın aşırı sorgu veya simülasyon yükü diğer tenant'ların performansını sınırsız biçimde düşürmemelidir.
 13. WebGL/WebGPU/Canvas kullanımı gerçek performans karşılaştırmasıyla kararlaştırılmalıdır; desteklenmeyen cihazlar için fallback bulunmalıdır.
 14. “Saniyede X milyon satır” gibi benchmark iddiaları, donanım, veri tipi, filtre, sorgu, cache ve concurrency belirtilmeden yayınlanmamalıdır.

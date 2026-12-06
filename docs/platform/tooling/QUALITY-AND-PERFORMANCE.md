@@ -134,7 +134,7 @@ Başlangıçta tüm hedefleri aynı anda sabitlemek yerine, kritik kullanıcı a
 - Canvas/WebGL/WebGPU ancak gerçek benchmark ile gerekli olduğu doğrulandığında devreye alınmalı. Fallback ve cihaz uyumluluğu olmalı.
 - CPU/GPU yoğun hesaplamayı browser ana thread'inden ayır; worker veya ayrı compute service kullan.
 - Panel/tab sistemi yalnızca görünür/aktif panelin ağır render işini önceliklendirebilmeli; arka plandaki kapalı veya görünmeyen panel gereksiz sorgu/animasyon çalıştırmamalı.
-- Client cache boyutu, TTL, eviction ve tenant permission etkileri tanımlı olmalı. Cache key, tenant/authorization context'i yanlışlıkla paylaşmamalı.
+- Client cache boyutu, TTL, eviction ve tenant permission etkileri tanımlı olmalı. Cache key, tenant/authorization context'i yanlışlıkla paylaşmamalı ([önbellek ilkeleri](../../ARCHITECTURE-HYPOTHESES.md#onbellek-ilkeleri)).
 - Çok kiracılı compute ortamında tenant başına quota, concurrency limit, queue fairness ve cancellation desteklenmeli; tek büyük müşteri diğer tenant'ların kaynaklarını sınırsız tüketememeli.
 
 ## 38.4. Performans bütçesi ve yayın incelemesi
