@@ -152,6 +152,7 @@ Problem alanı başına bir not; yeni bilgi geldiğinde not güncellenir, aynı 
 | Not | Problem alanı | Bağlı kararlar | Son güncelleme |
 |---|---|---|---|
 | [İş zamanlama ve kuyruklar](research/job-scheduling-and-queues.md) | Arka plan işlerinin güvenilir ve işletmeler arası adil dağıtımı | D-028, D-033 | 6 Aralık 2026 |
+| [İşletme izolasyonu ve yetkilendirme](research/tenant-isolation-and-authorization.md) | Bir işletmenin verisinin hiçbir yoldan başka işletmeye görünmemesi; her yolda aynı yetki kararı | T4, D-006 (öneri), D-031 | 7 Aralık 2026 |
 
 <a id="gelistirme-hafizasi"></a>
 ## Geliştirme hafızası

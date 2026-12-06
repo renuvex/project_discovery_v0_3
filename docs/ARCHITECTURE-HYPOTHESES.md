@@ -182,6 +182,68 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 
 İkisi de iş tablosunu ve iş sözleşmesini değiştirmez; yalnız teslim katmanının içi değişir. Karşılaştırma ölçütleri: performans, kaynak tüketimi, veri bütünlüğü, çökme sonrası kurtarma, bakım maliyeti ve gerçek yük profili. Kapasite değerlendirmesi yalnız saniyede iş sayısına bakmaz: işletme ve iş türü başına bekleme süresi (p50/p95/en uzun), uzun süre bekleyen işler ve en eski işin yaşı, kaynak tüketimi, iş alma gecikmesi ve veritabanına etkisi (CPU, kilit beklemesi, ölü satır, WAL hacmi) birlikte ölçülür.
 
+<a id="adr-yetki-izolasyon"></a>
+**İşletme izolasyonu ve yetkilendirme (ADR taslağı, 7 Aralık 2026; onaylanmadı)**
+
+*1. Bağlam.* Problem, bütün kullanım yolları, teori, endüstri deneyimi, gerçek olaylar ve kaynaklar: [bilgi kütüphanesi notu](research/tenant-isolation-and-authorization.md). Bağlı kayıtlar: [T4](wiki/01_Project/Open_Questions.md#teknik-belirsizlikler), [D-006](DECISION-REGISTER.md), [D-020](DECISION-REGISTER.md#onaylı-kararlar), [D-021](DECISION-REGISTER.md#onaylı-kararlar), [D-031](DECISION-REGISTER.md#onaylı-kararlar), [WORKSPACE-AND-ACCESS §2.1](platform/foundation/WORKSPACE-AND-ACCESS.md), [PILOT-SLICE kriter 15](PILOT-SLICE.md#faz-1-kabul), [önbellek ilkeleri](#onbellek-ilkeleri). Araştırma derinliği: tam (işletme izolasyonu ve güvenlik).
+
+*Tehdit modeli (özet).* Varlıklar: işletmenin ticari ve finansal verisi, müşteri verisi (D-027), bağlantı sırları, bilimsel model ve araştırma kayıtları (D-010), varlık bilgisinin kendisi (D-031).
+
+| Tehdit aktörü | Saldırı yolu | Önlem (aşağıdaki katman) | Kanıt |
+|---|---|---|---|
+| Başka işletmenin kullanıcısı | Kayıt kimliğini değiştirme, istemciden işletme gönderme, toplu atama (BOLA, BOPLA) | K1, K3, K4 | İP-3 (sentetik test) |
+| Aynı işletmede düşük yetkili üye | Yetkisiz işlem, izinsiz kanal, alan (BFLA) | K2, K3 | Tasarım |
+| Yetkisi kaldırılan üye | Önbellek, uzun iş, kayıtlı bağlantı, süreli belirteç | K2, K6 | İP-3 (üyelik kaldırılınca sonraki istek); diğerleri tasarım |
+| Ele geçirilmiş işçi veya servis | Geniş veritabanı rolüyle başka işletmeye yazma, iş tablosunu değiştirme | K1 (karışık vekil), K4 (en az yetki) | İP-4 sınırları |
+| Sahte veya hatalı sağlayıcı verisi | Webhook veya yanıtta başka mağaza; bağlantı eşlemesi hatası | K1 (bağlantı → işletme kesin eşleme) | ExtraReplica dersi |
+| Kendi SQL'ini yazan kullanıcı (ileride özel analiz, terminal) | `EXPLAIN` ve istatistikle başka işletmenin hacmi ve değerleri; şema nesnelerinden sızıntı | K5 | §6 deney 8 |
+| Geliştirici hatası | Satır güvenliği unutulmuş tablo, tek sütunlu yabancı anahtar, küresel benzersizlik, süper kullanıcı görünümü, özet görünüm | K4 (katalog denetimi CI'da) | §6 deneyleri 2–6, 10 |
+| İç AI ajanı veya istem enjeksiyonu | Araç çağrısıyla başka işletmenin verisi | K3 (ajan da bir uygulama noktasıdır), [AI-AGENT-POLICY](AI-AGENT-POLICY.md) | Tasarım |
+| Operatör / destek | Sürekli geniş erişim | K7 | G kapısında kayıtlı; tasarım |
+| Altyapı | Paylaşılan anahtar, kimlik eşleme deseni, ağ | Sır yönetimi ve kimlik kararları (Faz 0) | ChaosDB, ExtraReplica dersleri |
+
+*2. Seçenekler.* Veri katmanı: paylaşımlı tablo + satır güvenliği / işletme başına şema / işletme başına veritabanı / karma. Yetki kararı: kendi modülümüz / gömülü politika motoru / ilişki tabanlı yetki servisi / kimlik sağlayıcıda yetki. Karşılaştırma: [not §5](research/tenant-isolation-and-authorization.md#5-seçenekler-ve-karşılaştırma).
+
+*3. Kanıt.* İP-3 (19 test) ve araştırma deneyleri (11 test, 7 Aralık 2026; iki tur bağımsız incelemenin bulguları düzeltildi), *sentetik testte geçti*: [not §6](research/tenant-isolation-and-authorization.md#6-kendi-deneylerimiz-7-aralık-2026), [ham sonuçlar](../experiments/arch-spike/services/api/README.md).
+
+*4. Önerilen yapı (karar önerisi; onaylanmadı, teknoloji seçmez).*
+
+| Katman | Öneri |
+|---|---|
+| K0 Kimlik | Kimlik doğrulama ayrı Faz 0 kararı; kimlik sağlayıcı yalnız "kim" sorusunu cevaplar. Üyelik, rol ve izinler her durumda bizim veritabanımızda kalır. |
+| K1 Bağlam çözümü | İşletme bağlamı her zaman sunucuda kurulur: istekte oturum → kullanıcı → istenen işletmede üyelik; işte, işi oluşturan bağlamdan gelen ve sonradan değiştirilemeyen işletme ve işlem (iş bir "yetki" taşır, işçi başka işletme seçemez); sağlayıcı olayında bağlantı kimliği → işletme, kesin eşitlikle ve sağlayıcı imzasıyla; sistem işinde açık "sistem" öznesi ve kapsamı. İstemcinin gönderdiği işletme yalnız seçicidir. |
+| K2 Yetki kararı | Tek modül: `karar(özne, işlem, kaynak, bağlam) → izin/ret + gerekçe`. Varsayılan ret; merkezi işlem kataloğu (rapor görüntüleme, dışa aktarma, entegrasyon yönetimi, düzeltme uygulama vb.); roller işlem demetidir; kaynak kapsamı işletme ve kanal (WORKSPACE §2.1.1); paylaşım için ilişki kaydına açık veri modeli. TypeScript ve Python aynı politika tanımını ve aynı test takımını kullanır. Yetki değişikliği anında geçerlidir (ASVS 8.3.2); karar, aracı servisin değil asıl öznenin yetkisiyle verilir (8.3.3). |
+| K3 Uygulama noktaları | API (işlev ve nesne düzeyi), veri erişim katmanı (her sorgu işletme kapsamlı), iş başlangıcı ve uzun işte yazmadan önce yeniden denetim, dışa aktarım ve dosya indirme anında denetim, önbellek (anahtarda işletme ve yetki sürümü), ajan araç katmanı, yönetim arayüzü. Hepsi K2'yi çağırır. |
+| K4 Veri katmanı (ikinci hat) | Her işletme tablosunda `business_id`, `ENABLE` + `FORCE` satır güvenliği; migration'lar süper kullanıcı olmayan sahip rolüyle; servis başına ayrı kısıtlı rol (API, veri çekme, hesaplama), hiçbiri `BYPASSRLS` değil, sahip rolüne üye değil, `TEMP` yetkisi yok; işletme tablolarında `TRUNCATE`, `TRIGGER` ve `REFERENCES` yalnız sahipte; izin veren politika tek ve yalnız işletme eşitliği, ek koşullar kısıtlayıcı (restrictive) politikayla; birincil ve yabancı anahtarlar `(business_id, kimlik)` bileşik; benzersizlik işletme kapsamlı (küresel olması gerekenler ayrıca tasarlanır); görünümler `security_invoker`; işletme verisi üzerinde özet görünüm yok, yerine satır güvenlikli özet tablo; `SECURITY DEFINER` fonksiyonlar izin listesinde, `search_path` sonunda `pg_temp` ve tablo adları şemalı; üyelik ve oturum tanımlayıcı fonksiyonla çözülür; iş yaşam döngüsü tanımlayıcı fonksiyonlarla; katalog denetimi CI'da her migration'dan sonra çalışır, yeni boşluk derlemeyi durdurur. |
+| K5 Yan kanallar | Kullanıcının yazdığı SQL paylaşımlı veritabanında işletme rolüyle çalışmaz (planlayıcı tahmini ve katalog sızar); ayrı yürütme ortamı veya bizim derlediğimiz sorgu dili. Olmayan ve yasak aynı 404 (D-031). Kimlikler tahmin edilemez (UUID). Toplam hacmin katalogdan görünmesi kayıtlı ve kabul edilebilir risk. |
+| K6 Tutarlılık | Sunucu tarafı oturum (anında iptal); uzun işler yetkiyi yeniden denetler; önbellek yetki sürümüne bağlı (önbellek ilkesi 4); silinen veri önbellekten dönmez (ilke 5). |
+| K7 Denetim ve operatör | Hassas işlemlerin ve yetki retlerinin denetim kaydı (kişisel veri olmadan); operatör erişimi süreli, gerekçeli ve kayıtlı (sürekli geniş erişim yok); denetim kaydını okuyan ile platform yöneticisi ayrı. |
+| K8 Doğrulama | İşlem kataloğundan otomatik üretilen negatif test matrisi (iki işletme × işlem × kaynak türü × yol); TS ve Python için aynı politika testleri; özellik tabanlı testler; katalog denetimi; dolu veritabanında tekrar. |
+
+*D-006 önerisi (onaylanmadı).*
+
+1. **İzolasyon birimi (tenant) = işletme.** Her işletme kapsamlı kayıt `business_id` taşır; satır güvenliği, silme, ev bölgesi, ileride işletme başına şifreleme anahtarı, iş, önbellek ve dosya kapsamı bu birimdir. Gerekçe: finansal kapsam işletmededir (WORKSPACE §2); aynı kullanıcı şirketler arasında geçer (D-020); bir işletme başka organizasyona taşınabilir veya satılabilir; Stripe ve Shopify'da organizasyon, ayrı hesapları veya mağazaları üstten gruplar. Alternatifler: organizasyonu izolasyon birimi yapmak (taşıma ve işletme başına silme/bölge zorlaşır); bağlantıyı veya mağazayı birim yapmak (bir muhasebe bağlantısının birden çok kanalı kapsaması bunu kırar, WORKSPACE genişleme örneği).
+2. **Organizasyon = yönetim ve gruplama katmanı.** Üyeleri, politikaları ve ileride faturalamayı yönetir. Satır güvenliği anahtarı değildir; organizasyon yöneticisinin bir işletmeye erişimi de o işletmedeki üyelik veya açık yetkiyle değerlendirilir.
+3. **Üyelik = (özne, işletme, rol, kanal kapsamı, isteğe bağlı bitiş tarihi).** Ajans veya muhasebeci erişimi, dış kullanıcının müşteri işletmesine sınırlı rol ve sürelerle üyeliğidir. Veri kopyalanmaz; işletme sahibi kaldırabilir; denetim kaydı tutulur.
+4. **İşletmeler arası (konsolide) rapor:** Her işletme kendi bağlamında ve kullanıcının o işletmedeki izniyle okunur, sonra birleştirilir. İşletme bağlamı olmayan sorgu yoktur; yeni işletme kapsama kendiliğinden girmez; para birimi kuralları D-032 ve D-029'a göre işler.
+5. **Kişi dışı özneler** (işçi, entegrasyon bağlantısı, sistem işi, operatör) modelin parçasıdır; her birinin kapsamı ve yetkisi tanımlıdır.
+6. **Pilot** tek işletme ve tek sahip rolüyle çalışır, ama yapı hedef haliyle kurulur (D-021).
+
+*5. Bilinen sınırlar.* Satır güvenliği yanlış işletmenin seçilmesine karşı korumaz (K1 ve K2 korur). Tahmin ve katalog sızıntısı paylaşımlı veritabanında tam kapatılamaz (K5 ile önlenir). Katalog denetimi yapısal boşlukları bulur, politikanın içeriğinin doğruluğunu (ör. `using (true)`) kanıtlamaz; sınırları [api README](../experiments/arch-spike/services/api/README.md). Zamanlama yan kanalları, önbellek, dosya ve paylaşım yolları sınanmadı. Kaynaklardan bazıları okunamadı ([not §8](research/tenant-isolation-and-authorization.md#8-kaynak-kaydı)).
+
+*6. Açık gereksinimler.* Pilot rol ve işlem matrisi (WORKSPACE §2.1 "açık"); işlem kataloğunun ilk sürümü; küresel benzersiz olması gereken değerlerin listesi ve tasarımı (ör. aynı mağazanın iki işletmeye bağlanması, T14); denetim kaydı içeriği ve saklama süresi; operatör erişim süreci; kullanıcı SQL'i için yürütme ortamı (özel analiz/terminal geldiğinde); işletme silme ve ayrılmanın bütün depolara etkisi (T17, T18).
+
+*7. Gelişim yolları ve değişim tetikleri.*
+
+| Tetik | Yeniden değerlendirilecek |
+|---|---|
+| Paylaşılan çalışma alanı, rapor paylaşımı veya ajans erişimi ürüne girer | İlişki tabanlı yetki (ilişki tablosu veya Zanzibar türevi servis) |
+| Politika kuralı sayısı veya istisnası kod incelemesinde izlenemez hale gelir; politika değişikliğinin izin farkı elle sınanamaz | Gömülü politika motoru (analiz edilebilir dil) |
+| Tek işletmenin verisi veya yükü ortak veritabanında diğerlerini etkiler (D-005 ölçüleri) ya da sözleşme ayrı veri yeri ister | O işletme için ayrı şema veya veritabanı (karma model); `business_id` ve bileşik anahtarlar sayesinde taşınabilir |
+| Kullanıcının kendi sorgusunu yazdığı yetenek | Ayrı yürütme ortamı (işletme başına veri kesiti) |
+| Müşteri verisi alınmaya başlar (D-027) veya silme yükümlülüğü doğar | İşletme veya veri sınıfı başına şifreleme anahtarı ve anahtar silerek silme (T18) |
+| Kurumsal müşteri SSO/SCIM ister | Kimlik kararının o bölümü; yetki modeli değişmez |
+
 <a id="kullanilabilirlik-sozlesmesi"></a>
 **Yetenek kullanılabilirliği sözleşmesi (ADR; 5 Aralık 2026'da kullanıcı onayladı: [D-031](DECISION-REGISTER.md#onaylı-kararlar))**
 

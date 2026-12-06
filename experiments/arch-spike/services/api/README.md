@@ -23,6 +23,52 @@ node --env-file=../../.env --test test/isolation.test.ts   # 19 test
 
 Kendi işletmesini görme; başka işletme ve olmayan işletme için bayt bayt aynı 404; başka işletmenin kayıt kimliği için olmayan kayıtla aynı 404 (iki işletmeye de üye kullanıcı için de yol ile kayıt eşleşmeli); istemcinin gönderdiği işletme ipuçlarının yok sayılması; eksik, bilinmeyen, süresi dolmuş ve iptal edilmiş oturumda aynı 401; üyeliği olmayan kullanıcı; üyelik kaldırılınca bir sonraki istekte erişimin kesilmesi; hatalı yol değerleri (veritabanı hata metni sızmaz); tek bağlantılı havuzda iki işletmenin iç içe 60 isteği; veritabanı katmanında işletmesiz okuma hatası, filtreyi unutan sorgunun yalnız seçili işletmeyi görmesi; API rolünün yazamaması, satır güvenliğini kapatamaması, oturum özetlerini okuyamaması; oturum düzeyinde bırakılmış işletme ayarının sonraki isteğe sızmaması; yalnız tam GET yolları, bozuk istek hedefinin 500 değil 404 olması; belirteçsiz isteğin veritabanı bağlantısı almadan 401 dönmesi. Kullanıcı isteğiyle eklenen odaklı senaryolar (6 Aralık 2026): iki işletmeye üye kullanıcının her işletmeye ayrı ayrı erişimi; aynı kayıt kimliğinin iki işletmede bulunması (her işletme kapsamı kendi kaydını döndürür, yalnız birine üye olan diğerinde 404 alır); dört bağlantılı havuzda 200 iç içe istek; işletme ayarlandıktan sonra hata ve geri alma (veritabanı ve HTTP yolu).
 
+## T4 araştırma deneyleri (7 Aralık 2026)
+
+İP-3'ün sınamadığı veritabanı yolları; İP-3 kodu ve testleri değişmedi. Kanıt düzeyi: *sentetik testte geçti* (11 test, 3 tekrarda aynı sonuç). Yorum ve kaynaklar: [bilgi kütüphanesi notu §6](../../../../docs/research/tenant-isolation-and-authorization.md#6-kendi-deneylerimiz-7-aralık-2026).
+
+```
+node --env-file=../../.env --test test/isolation-paths.test.ts   # 11 test, ayrı iso_test_paths veritabanı
+```
+
+Şema bu dosyada süper kullanıcı olmayan bir sahip rolüyle kurulur. Sınananlar:
+- Yazma: İP-3 politikası başka işletmeye satır eklemeyi ve taşımayı reddediyor.
+- Tek sütunlu yabancı anahtar başka işletmenin kaydına bağ kurmaya izin veriyor; bileşik anahtar izin vermiyor.
+- Varlık sızıntısı: yabancı anahtar ve küresel benzersizlik hatası, başka işletmede hangi kaydın ve değerin olduğunu gösteriyor.
+- Süper kullanıcı sahipli görünüm bütün işletmeleri döndürüyor; `security_invoker` döndürmüyor.
+- Özet görünümde satır güvenliği açılamıyor.
+- Sızdıran fonksiyon, geçici şemada oluşturulsa bile başka işletmenin satırını görmüyor.
+- `search_path` sonunda `pg_temp` olmayan tanımlayıcı fonksiyon, çağıranın geçici tablosunu okuyup sahte kullanıcı döndürüyor (`resolve_session` etkilenmiyor).
+- `TRUNCATE` satır güvenliğine tabi değil.
+- `pg_class`, `pg_stat_user_tables` ve `EXPLAIN` tahmini başka işletmenin hacmini ve değer sıklığını gösteriyor.
+- API rolü bütün işletmelerin üyeliklerini okuyabiliyor (bilinen sınırın ölçülmesi).
+- Katalog denetimi (`src/isolation-lint.ts`) bu yapıları buluyor.
+
+**Bağımsız inceleme (iki tur):** İlk tur testlerin ölçtüğünü doğruladı. Üç fazla geniş iddiayı düzeltti: İP-3 şemasının boşluğu, fonksiyon oluşturma, değer sıklığı ölçümü. Denetimin altı boşluğunu gösterdi; hepsi örnekleriyle teste eklendi ve düzeltildi:
+- politika içeriği;
+- yalnız bir şemanın taranması;
+- görünüm zinciri;
+- `INCLUDE` sütunu;
+- `TRUNCATE` gibi yetkiler;
+- izin listesindeki tanımlayıcı fonksiyonun ayarları.
+
+Ayrıca yarım kalan koşulardan kalan rollerin temizliği eklendi.
+
+İkinci tur üç yeni boşluk buldu; hepsi testle gösterildi ve düzeltildi:
+- `search_path` kuralı her değeri kabul ediyordu. İnceleme bunu sahte kullanıcı döndüren bir saldırıyla gösterdi; artık sonda `pg_temp` aranıyor.
+- Politika kuralı güvenli biçimleri de raporluyordu: komut başına ayrı politika, ters sıra, alt sorgu.
+- Sahip rolüne grup üzerinden üyelik kaçıyordu.
+
+Yeni kurallar mutasyonla sınandı: kural kaldırılınca test kalıyor.
+
+**Denetimin sınırları:**
+- Politika denetimi metin üzerinden yapılan bir sezgidir: izin veren politikanın tam olarak `business_id = app_business_id()` olmasını ister. Politikanın anlamca doğru olduğunu kanıtlamaz.
+- İşletme tablosu yalnız `business_id` sütunuyla tanınır.
+- Satır güvenliğine tabi olmayan diğer yetki ve nesneler kapsam dışındadır: büyük nesneler, dış tablolar, olay tetikleyicileri.
+- Görünümün fonksiyon üzerinden okuduğu veri izlenmez.
+- Güvenli görünüm üzerine kurulan sahip yetkili görünüm, sızdırmadığı halde raporlanır (temkinli yanlış pozitif).
+- Çökmüş koşudan kalan `spike_api_*` rolleri süpürülmez.
+
 ## Bağımsız inceleme
 
 İlk inceleme önemli bir bulgu bulmadı (A kullanıcısının B'nin verisini okuması veya varlığını öğrenmesi için yol yok; yanıt sürelerinde de anlamlı fark ölçülmedi). Küçük bulgular önce testle gösterilip düzeltildi: oturum düzeyinde bırakılan işletme ayarının havuzdaki bağlantıda kalması, işletmesiz okumanın boş liste dönmesi, ham belirtecin veritabanına gitmesi, varsayılan `CONNECT` yetkisi, süper kullanıcı sahipli oturum fonksiyonu, hatalı bağlantının havuza dönmesi, belirteçsiz isteğin bağlantı tutması, bozuk istek hedefinde 500. İkinci inceleme düzeltmelerin doğru olduğunu ve işletmesiz okumanın boş tablo, `count(*)`, EXISTS ve genel planlarda da hata verdiğini sınadı; bulduğu küçük sorun (normalleşen yolların kabul edilmesi, ör. `/x/../o/A/orders`) testle gösterilip düzeltildi.
