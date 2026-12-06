@@ -65,21 +65,21 @@ Bu ayrım bir fiziksel servis veya veritabanı topolojisi seçimi değildir. Ayn
 | Pazarlama/atıf | Gözlenen sipariş bağı, teşvik gideri ve nedensel/artımlı etki farklı kanıt düzeyleri. | Kampanya kârı veya “bu e-posta satışı yarattı” iddiası oluşturulmaz. |
 
 <a id="finansal-terimler"></a>
-**Para hareketi terimleri (5 Aralık 2026; [D-029](../DECISION-REGISTER.md#onaylı-kararlar) ile uyumlu).** Bu terimler birbirinin yerine kullanılmaz; ekranlarda ve metrik tanımlarında aynı adla geçer ([D-024](../DECISION-REGISTER.md#onaylı-kararlar) tek terim sözlüğü).
+**Para hareketi terimleri (5 Aralık 2026; [D-029](../DECISION-REGISTER.md#onaylı-kararlar) ile uyumlu).** Bu terimler birbirinin yerine kullanılmaz; kodda (İngilizce, [kod dili](../../AGENTS.md#kod-dili)) son sütundaki adla geçer; ekranlarda ve metrik tanımlarında aynı adla geçer ([D-024](../DECISION-REGISTER.md#onaylı-kararlar) tek terim sözlüğü).
 
-| Terim | Tanım | Kaynak | Durum |
-|---|---|---|---|
-| Sipariş edilen tutar | Müşterinin siparişte onayladığı toplam (kargo, indirim, vade farkı dahil) | Sipariş kaydı (ikas `totalFinalPrice`) | Faz 1'de okunuyor |
-| Brüt tahsilat | Başarılı satış işlemlerinin toplamı | Tahsilat olayı (`SALE`/`SUCCESS`, güncel sürüm) | Faz 1'de okunuyor |
-| Geri ödeme | Başarılı iade işlemlerinin toplamı | Tahsilat olayı (`REFUND`/`SUCCESS`) | Faz 1'de okunuyor |
-| İptal | Başarılı iptal işlemlerinin toplamı | Tahsilat olayı (`VOID`/`SUCCESS`); anlamı canlı örnekle doğrulanmadı | Doğrulanacak |
-| Net tahsilat | Brüt tahsilat − geri ödeme − iptal. Ürün satış geliri değildir: kargo ücreti ve vade farkını içerir | Tahsilat olayları ([D-029](../DECISION-REGISTER.md#onaylı-kararlar)) | Onaylı tanım |
-| Bekleyen tahsilat | Sipariş var, başarılı tahsilat yok (ör. ödenmemiş havale); sıfır sayılmaz | Sipariş + tahsilat yokluğu | Onaylı tanım |
-| Ürün satış geliri | Kalem bazında ürün geliri; kargo ücreti, vade farkı ve iade ayrı kalemlerdir | Sipariş kalemi + indirim + iade dağıtımı | Faz 2 |
-| Kargo geliri / vade farkı geliri | Müşteriden alınan kargo ücreti; taksit vade farkı (`INCREMENT`) | Sipariş kargo satırı / indirim kaydı | Faz 2'de ayrılır |
-| Hakediş | Ödeme kuruluşunun komisyon ve kesintiden sonra işletmeye aktardığı tutar | Ödeme kuruluşu dökümü (ör. PayTR) | Faz 2 |
-| Banka hareketi | Hesaba fiilen geçen para | Banka/muhasebe entegrasyonu | İleriki faz |
-| Muhasebesel gelir | Gelir tanıma kurallarına göre dönem geliri | Muhasebe; D-004 (açık) | Açık karar |
+| Terim | Tanım | Kaynak | Durum | Koddaki ad |
+|---|---|---|---|---|
+| Sipariş edilen tutar | Müşterinin siparişte onayladığı toplam (kargo, indirim, vade farkı dahil) | Sipariş kaydı (ikas `totalFinalPrice`) | Faz 1'de okunuyor | `ordered_amount` |
+| Brüt tahsilat | Başarılı satış işlemlerinin toplamı | Tahsilat olayı (`SALE`/`SUCCESS`, güncel sürüm) | Faz 1'de okunuyor | `gross_collected` |
+| Geri ödeme | Başarılı iade işlemlerinin toplamı | Tahsilat olayı (`REFUND`/`SUCCESS`) | Faz 1'de okunuyor | `refunded` |
+| İptal | Başarılı iptal işlemlerinin toplamı | Tahsilat olayı (`VOID`/`SUCCESS`); anlamı canlı örnekle doğrulanmadı | Doğrulanacak | `voided` |
+| Net tahsilat | Brüt tahsilat − geri ödeme − iptal. Ürün satış geliri değildir: kargo ücreti ve vade farkını içerir | Tahsilat olayları ([D-029](../DECISION-REGISTER.md#onaylı-kararlar)) | Onaylı tanım | `net_collected` |
+| Bekleyen tahsilat | Sipariş var, başarılı tahsilat yok (ör. ödenmemiş havale); sıfır sayılmaz | Sipariş + tahsilat yokluğu | Onaylı tanım | `pending_collection` |
+| Ürün satış geliri | Kalem bazında ürün geliri; kargo ücreti, vade farkı ve iade ayrı kalemlerdir | Sipariş kalemi + indirim + iade dağıtımı | Faz 2 | `product_sales_revenue` |
+| Kargo geliri / vade farkı geliri | Müşteriden alınan kargo ücreti; taksit vade farkı (`INCREMENT`) | Sipariş kargo satırı / indirim kaydı | Faz 2'de ayrılır | `shipping_revenue / installment_surcharge_revenue` |
+| Hakediş | Ödeme kuruluşunun komisyon ve kesintiden sonra işletmeye aktardığı tutar | Ödeme kuruluşu dökümü (ör. PayTR) | Faz 2 | `payout` |
+| Banka hareketi | Hesaba fiilen geçen para | Banka/muhasebe entegrasyonu | İleriki faz | `bank_transaction` |
+| Muhasebesel gelir | Gelir tanıma kurallarına göre dönem geliri | Muhasebe; D-004 (açık) | Açık karar | `accounting_revenue` |
 
 Vergi ve metrikler ülkeye, tüzel kişiye ve döneme göre ayrıca tanımlanır; bu ürünün yönetim analizi resmî muhasebe veya beyannamenin yerine geçmez ([SRC-008](../sources/01-proje-vizyonu.md), [SRC-010](../sources/01-proje-vizyonu.md)). Türkiye'de indirilecek KDV için belge ve uygunluk koşullarının bulunması, yalnız satış verisinden girdi KDV'si türetilemeyeceğini gösterir ([GİB KDV Kanunu madde 29](https://gib.gov.tr/mevzuat/kanun/436/madde/7738)). E-fatura bağlantısı belge kaynağıdır; bütün gider defteri veya ödeme kuruluşu kesintilerine otomatik erişim anlamına gelmez ([GİB e-Fatura açıklaması](https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv%2Fyardim-kaynaklar%2Finfografikler%2Fpdfs%2F2025_e_fatura.pdf)).
 

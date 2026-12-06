@@ -16,6 +16,8 @@ Bu klasörde kod yazan her ajan için geçerlidir. Proje genelindeki [AGENTS.md]
 10. **Kullanıcı metni yok:** Bu deneme kullanıcı arayüzü içermez; ileride eklenirse metinler merkezi katalogdan gelir ([D-024](../../docs/DECISION-REGISTER.md#onaylı-kararlar)).
 11. **Araç ve sürüm:** Kütüphane eklemeden önce güncel resmî belgesi ve lisansı kontrol edilir; README'deki araç listesi dışına çıkılırsa gerekçe yazılır.
 
+12. **Kod dili:** Bundan sonra eklenen kod (açıklamalar, adlar, test adları, log metni) İngilizcedir; mevcut Türkçe açıklamalar toplu çevrilmez ([kod dili](../../AGENTS.md#kod-dili)).
+
 ## Kapsam dışı
 
 Kullanıcı arayüzü, kimlik doğrulama, bulut barındırma, gerçek ikas API'sine yük testi, ürün kodu olarak yeniden kullanım.

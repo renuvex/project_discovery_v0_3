@@ -59,6 +59,16 @@ Kod (mimari deneme ve ürün kodu) yazılırken ve değiştirilirken şu dört g
 
 Bu güvenceler test ve incelemenin bütün hataları bulacağı anlamına gelmez; amaç hatayı erken, gerçek veriye ve kullanıcıya ulaşmadan yakalamaktır.
 
+<a id="kod-dili"></a>
+## Kod dili
+
+Kod evrenseldir ve İngilizce yazılır (kullanıcı kararı, 6 Aralık 2026). Kapsam: kod içi açıklamalar, değişken/fonksiyon/tablo/sütun adları, sözleşme (JSON şema) alan adları, test adları, log ve geliştiriciye dönük hata ayrıntısı metinleri.
+
+- Belgeler (`docs/`, README'ler) ve kullanıcıyla yazışma Türkçe kalır.
+- Kullanıcıya görünen metin koda yazılmaz; merkezi dil sisteminden gelir ([D-024](docs/DECISION-REGISTER.md#onaylı-kararlar)).
+- Mimari denemenin mevcut Türkçe açıklamaları ve adları toplu olarak çevrilmez: deneme kodu ürüne kopyalanmaz, ürün kodu ilk satırdan İngilizce yazılır. Denemeye bundan sonra eklenen kod İngilizce olur.
+- Kod yalnız İngilizce terim kullanırken anlam kaymasın diye finansal terimlerin Türkçe–İngilizce karşılığı [finansal sözlükte](docs/discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#finansal-terimler) tutulur.
+
 ## Belge değiştirme kuralı
 
 Alan belgelerini ait oldukları klasörde tut. Ortak platform belgeleri [docs/platform/](docs/platform/) altında yer alır. Kalıcı ayrıntıyı ilgili alan belgesinde güncelle ve diğer belgelerden o bölüme bağlantı ver.
