@@ -1,0 +1,11 @@
+{
+  "aciklama": "Sağlayıcıya özgü küçük birim basamakları (D-032 b). Bir sağlayıcı tutarı en küçük birim TAM SAYI olarak veriyor veya bekliyorsa, çevrim o sağlayıcının BELGELEDİĞİ basamakla yapılır; ISO'dan farklı olanlar burada tutulur, listede olmayan para birimlerinde ISO 4217 basamağı geçerlidir. Her kayıt resmî sağlayıcı belgesine dayanır.",
+  "saglayicilar": {
+    "adyen": {
+      "kaynak": "https://docs.adyen.com/development-resources/currency-codes",
+      "okunma": "2026-12-05",
+      "not": "Adyen belgesi: CLP, CVE, IDR ve ISK için Adyen tablosu ISO 4217'den farklıdır ve en küçük birim çevriminde Adyen tablosu geçerlidir. 6 Aralık 2026'da yeniden okundu: belge ISK/CLP için alt birim tutarına (ör. son iki basamağın 00 olması) ilişkin ek kısıt belirtmiyor; böyle bir kısıt gerçek yanıtla doğrulanırsa buraya eklenir.",
+      "iso_disi": { "CLP": 2, "CVE": 0, "IDR": 0, "ISK": 2 }
+    }
+  }
+}

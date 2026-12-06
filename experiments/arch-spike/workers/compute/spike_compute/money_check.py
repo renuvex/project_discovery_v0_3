@@ -32,6 +32,11 @@ def run(inp: dict) -> dict:
         "aritmetik": [],
         "yuvarlama": [m.round_money(c["tutar"], c["para"], c["mod"]) for c in inp["yuvarlama"]],
         "pg": [],
+        # D-032: küçük birim çevirisi, açık ölçek ve bağlama göre yuvarlama. Sonuç "OK:<json>" ya da hata kodu.
+        "kucuk_birim": [_code(lambda c=c: m.from_minor_units(c["tam"], c["para"], c.get("saglayici"))) for c in inp.get("kucuk_birim", [])],
+        "kucuk_birim_ters": [_code(lambda c=c: m.to_minor_units(c["tutar"], c["para"], c.get("saglayici"))) for c in inp.get("kucuk_birim_ters", [])],
+        "olcek": [_code(lambda c=c: m.round_to_scale(c["tutar"], c["basamak"], c["mod"])) for c in inp.get("olcek", [])],
+        "politika": [_code(lambda c=c: m.round_by_policy(c["tutar"], c["para"], c["politika"])) for c in inp.get("politika", [])],
     }
     for c in inp["aritmetik"]:
         try:

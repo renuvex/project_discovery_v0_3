@@ -1,0 +1,17 @@
+{
+  "aciklama": "Yuvarlama tek bir küresel mod değildir; bağlama ve hukuka göre seçilen, kaynağı yazılı politikadır (D-032 d). Kural KARARI D-004'tedir: 'karar_bekliyor' durumundaki bir politikayla yuvarlama yapılmaz (hata verir); böylece karar verilmemiş bir kural sessizce uygulanamaz. 'para_birimleri' politikanın geçerli olduğu para birimleridir; başka para biriminde politika reddedilir (policy_currency_mismatch). Ulusal paralar (DEM, FRF…) ISO'da tarihsel olduğundan basamakları yoktur; şimdilik yalnız EUR.",
+  "politikalar": {
+    "eur_ulusal_donusum": {
+      "durum": "dogrulandi",
+      "mod": "HALF_UP",
+      "olcek": "para_birimi",
+      "para_birimleri": ["EUR"],
+      "kaynak": "AB 1103/97 sayılı Tüzük md. 5 (EUR-Lex): avro dönüşümünde en yakın alt birime, tam yarıda yukarı",
+      "kaynak_url": "https://eur-lex.europa.eu/eli/reg/1997/1103/2001-01-01/eng"
+    },
+    "fatura_satiri": { "durum": "karar_bekliyor", "karar": "D-004", "not": "Fatura/sipariş satırı tutarı ve satırda mı toplamda mı yuvarlanacağı; ülke vergi mevzuatına bağlı." },
+    "vergi": { "durum": "karar_bekliyor", "karar": "D-004", "not": "Vergi tutarının hesap ve yuvarlama kuralı; ülke ve belge türüne bağlı." },
+    "rapor_gosterimi": { "durum": "karar_bekliyor", "karar": "D-004", "not": "Rapor ve panelde gösterilen toplamların yuvarlanması; hesap tam değerle yapılır." },
+    "doviz_donusumu": { "durum": "karar_bekliyor", "karar": "D-004", "not": "Rapor para birimine dönüşüm; kur kaynağı, kurun anlamlı basamağı ve sonuç yuvarlaması." }
+  }
+}

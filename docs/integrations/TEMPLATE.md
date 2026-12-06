@@ -28,6 +28,14 @@
 |---|---|---|---|---|---|
 | Doldurulacak | Bilinmiyor | Bilinmiyor | Bilinmiyor | Bilinmiyor | Bilinmiyor |
 
+### Para biçimi
+
+[D-032](../DECISION-REGISTER.md#onaylı-kararlar) ve [para tipi sözleşmesi](../platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi).
+
+- Tutarın biçimi (metin ondalık / kayan noktalı sayı / en küçük birim tam sayı) ve para birimi alanı: bilinmiyor.
+- En küçük birimde sağlayıcının belgelediği basamak; ISO 4217'den farklı para birimleri ve resmî kaynağı (fark varsa `contracts/provider-minor-units.json` karşılığına eklenir): bilinmiyor.
+- Sağlayıcıya yazılıyorsa kabul ettiği hassasiyet sınırı (ölçek, en büyük tutar) ve sınırda kullanılacak yuvarlama politikası: bilinmiyor / yazma yok.
+
 ## Olay yaşam döngüsü ve diğer kaynaklarla ilişki
 
 Bu bölümde yalnız **bu sağlayıcıda** doğrulanan olay/durumları ve işletmede gerçekten birlikte kullanılan kaynak ilişkilerini doldurun. [Ortak yaşam döngüsü taslağı](../discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#13-kaynaklar-arası-sipariş-fatura-ve-gider-yaşam-döngüsü--inceleme-taslağı) kimlik/kanıt sınırını verir; başka sağlayıcının tetikleyicisini buraya kopyalamayın. Bağlı ikinci kaynak yoksa “yok” veya “bilinmiyor” yazın; onu kurulum koşulu saymayın.

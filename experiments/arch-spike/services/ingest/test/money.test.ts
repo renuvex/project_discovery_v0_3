@@ -13,7 +13,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { parse as losslessParse, LosslessNumber } from "lossless-json";
-import { canonicalAmount, money, assertMoney, add, sub, roundMoney, D, MoneyError, type RoundingMode } from "../src/money.ts";
+import { canonicalAmount, money, assertMoney, add, sub, roundMoney, D, MoneyError, type RoundingMode,
+  fromMinorUnits, toMinorUnits, roundToScale, roundByPolicy, minorDigits } from "../src/money.ts";
 
 const R = JSON.parse(readFileSync(new URL("../../../contracts/money-reference-cases.json", import.meta.url), "utf8"));
 const MINOR: Record<string, number> = JSON.parse(readFileSync(new URL("../../../contracts/currency-minor-units.json", import.meta.url), "utf8")).basamak;
@@ -74,9 +75,41 @@ test("geçersiz tutar, para birimi, mod ve işlenen beklenen hata koduyla redded
     assert.equal(code(() => add(v, "1")), "invalid_amount", `add ${JSON.stringify(v)}`);
     assert.equal(code(() => roundMoney(v, "TRY", "HALF_UP")), "invalid_amount", `round ${JSON.stringify(v)}`);
   }
-  for (const md of R.gecersiz_mod) assert.equal(code(() => roundMoney("1", "TRY", md)), "invalid_mode", String(md));
+  for (const md of R.gecersiz_mod) assert.equal(code(() => roundMoney("1", "TRY", md)), "invalid_mode", JSON.stringify(md));
   for (const c of R.gecersiz_ham_para) assert.equal(code(() => assertMoney(c.deger)), c.kod, JSON.stringify(c.deger));
   for (const c of R.yuvarlama_hata) assert.equal(code(() => roundMoney(c.tutar, c.para, c.mod)), c.kod, JSON.stringify(c));
+});
+
+// D-032: beklenen sonuç ya "OK:<json>" ya da hata kodu.
+const want = (c: any) => ("beklenen" in c ? "OK:" + JSON.stringify(c.beklenen) : c.kod);
+const D032 = {
+  kucuk_birim: [...R.kucuk_birim, ...R.kucuk_birim_hata], kucuk_birim_ters: R.kucuk_birim_ters, olcek: R.olcek, politika: R.politika,
+};
+const d032ts = (inp: typeof D032) => ({
+  kucuk_birim: inp.kucuk_birim.map((c: any) => code(() => fromMinorUnits(c.tam, c.para, c.saglayici))),
+  kucuk_birim_ters: inp.kucuk_birim_ters.map((c: any) => code(() => toMinorUnits(c.tutar, c.para, c.saglayici))),
+  olcek: inp.olcek.map((c: any) => code(() => roundToScale(c.tutar, c.basamak, c.mod))),
+  politika: inp.politika.map((c: any) => code(() => roundByPolicy(c.tutar, c.para, c.politika))),
+});
+
+test("D-032: küçük birim çevirisi, açık ölçek ve bağlama göre yuvarlama referans örnekleri (TS)", () => {
+  const got = d032ts(D032);
+  for (const k of Object.keys(D032) as Array<keyof typeof D032>) {
+    assert.deepEqual(got[k], D032[k].map(want), k);
+  }
+});
+
+test("D-032 a: para birimi ve basamak yalnız ISO anlık görüntüsünden; tarihsel kodda yuvarlama reddedilir", () => {
+  const iso = JSON.parse(readFileSync(new URL("../../../contracts/iso4217.json", import.meta.url), "utf8"));
+  const enumCodes = new Set<string>(JSON.parse(readFileSync(new URL("../../../contracts/currency.schema.json", import.meta.url), "utf8")).enum);
+  const current = Object.entries(iso.guncel).filter(([, d]) => Number.isInteger(d));
+  assert.deepEqual(MINOR, Object.fromEntries(current));
+  assert.deepEqual([...enumCodes].sort(), [...new Set([...current.map(([c]) => c), ...Object.keys(iso.tarihsel)])].sort());
+  for (const [c, d] of Object.entries(iso.guncel)) if (d === null) assert.equal(code(() => money("1", c)), "invalid_currency", c);
+  for (const c of Object.keys(iso.tarihsel)) {
+    assert.deepEqual(money("1", c), { amount: "1", currency: c });
+    assert.equal(code(() => roundMoney("1", c, "HALF_UP")), "unverified_currency_scale", c);
+  }
 });
 
 test("çok büyük üslü girdi işçiyi kilitlemez", () => {
@@ -112,8 +145,9 @@ test("zincir: TS → PostgreSQL NUMERIC → Python → TS metin ve sayı olarak 
     kanonik: R.kanonik.map((c: any) => c.kaynak), gecersiz_tutar: R.gecersiz_tutar.map((c: any) => c.kaynak),
     gecersiz_para: R.para_birimi.gecersiz, gecersiz_islenen: R.gecersiz_islenen.degerler, gecersiz_mod: R.gecersiz_mod,
     gecersiz_ham_para: R.gecersiz_ham_para.map((c: any) => c.deger), yuvarlama_hata: R.yuvarlama_hata,
-    aritmetik: R.aritmetik, yuvarlama: R.yuvarlama, pg: true,
+    aritmetik: R.aritmetik, yuvarlama: R.yuvarlama, pg: true, ...D032,
   });
+  for (const k of Object.keys(D032) as Array<keyof typeof D032>) assert.deepEqual(py[k], D032[k].map(want), `Python ${k}`);
   assert.deepEqual(py.kanonik, canon, "Python kanonik tutarları TS'den farklı");
   // Hata KODLARI da iki dilde aynı olmalı (yalnız "reddedildi" yetmez).
   assert.deepEqual(py.gecersiz_tutar, R.gecersiz_tutar.map((c: any) => code(() => canonicalAmount(c.kaynak))));
@@ -197,4 +231,33 @@ test("üretilmiş TS ve Python tipleri sözleşmeyle güncel (sözleşme değiş
     assert.equal(readFileSync(join(dir, "py", f), "utf8"), readFileSync(join(COMPUTE_DIR, "spike_compute", "generated", f), "utf8"),
       `Python tipleri güncel değil (${f}): contracts'tan yeniden üretin`);
   }
+});
+
+test("D-032 b: 3.000 rastgele küçük birim gidiş-dönüşü (sağlayıcı yok/null/adyen) TS ve Python'da aynı; to(from(x)) = x; fazla basamak reddedilir", () => {
+  const r = rng(32);
+  const codes = Object.keys(MINOR).sort();
+  const kucuk_birim: any[] = [], kucuk_birim_ters: any[] = [];
+  for (let i = 0; i < 3000; i++) {
+    const para = codes[Math.floor(r() * codes.length)];
+    const p = r(); const saglayici = p < 0.4 ? "adyen" : p < 0.7 ? null : undefined;
+    const len = 1 + Math.floor(r() * 28); // 28 basamağa kadar: tam kısmı sınırın hemen altı
+    let tam = String(1 + Math.floor(r() * 9)) + Array.from({ length: len - 1 }, () => Math.floor(r() * 10)).join("");
+    if (r() < 0.05) tam = "0"; else if (r() < 0.3) tam = "-" + tam;
+    kucuk_birim.push({ tam, para, saglayici });
+    // Ters yön: aynı tutar ve basamak sınırını bir basamak aşan tutar (sessiz yuvarlama yerine scale_exceeded beklenir).
+    const amt = fromMinorUnits(tam, para, saglayici);
+    assert.equal(toMinorUnits(amt, para, saglayici), tam);
+    const digits = minorDigits(para, saglayici);
+    const base = new D(amt).toFixed(digits);
+    kucuk_birim_ters.push({ tutar: amt, para, saglayici });
+    kucuk_birim_ters.push({ tutar: digits === 0 ? `${base}.7` : `${base}7`, para, saglayici });
+  }
+  const inp = { kucuk_birim, kucuk_birim_ters, olcek: [], politika: [] };
+  const ts = d032ts(inp);
+  const py = python({ kanonik: [], gecersiz_tutar: [], gecersiz_para: [], aritmetik: [], yuvarlama: [], pg: false, ...inp });
+  assert.deepEqual(py.kucuk_birim, ts.kucuk_birim, "Python küçük birim çevirisi TS'den farklı");
+  assert.deepEqual(py.kucuk_birim_ters, ts.kucuk_birim_ters, "Python ters çeviri TS'den farklı");
+  const odd = ts.kucuk_birim_ters.filter((_, i) => i % 2 === 1);
+  assert.ok(odd.every((x) => x === "scale_exceeded"), "fazla basamak sessizce kabul edildi");
+  assert.deepEqual(ts.kucuk_birim_ters.filter((_, i) => i % 2 === 0), kucuk_birim.map((c) => "OK:" + JSON.stringify(c.tam)));
 });

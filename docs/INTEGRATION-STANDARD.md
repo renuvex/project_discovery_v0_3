@@ -14,6 +14,7 @@ Seçilen her sağlayıcı için `integrations/` altında [şablona](integrations
 - Sağlayıcı hesabı, tenant, ülke, ortam, API sürümü, izin kapsamı ve veri kullanım hakkı.
 - Endpoint/webhook ve işlemler: okuma, yazma, olay bildirimi, geçmişe dönük aktarım; desteklenmeyen işlemler.
 - Kaynak nesnesi ve alanı → merkezi varlık/olay/alan eşlemesi; kimlik, zaman, para birimi, vergi, durum, granülerlik ve boş değer anlamı.
+- Para biçimi ([D-032](DECISION-REGISTER.md#onaylı-kararlar)): sağlayıcı tutarı metin ondalık mı, kayan noktalı sayı mı, en küçük birim tam sayı mı gönderiyor; en küçük birimde sağlayıcının belgelediği basamak ve ISO 4217'den farklı olduğu para birimleri (kaynağıyla). Sağlayıcıya yazılıyorsa kabul ettiği hassasiyet sınırı (ondalık basamak/ölçek) ve sınırda kullanılacak yuvarlama politikası. [Para tipi sözleşmesi](platform/foundation/LOCALIZATION-AND-ACCESSIBILITY.md#para-sozlesmesi)
 - Sipariş, sipariş kalemi, ürün, ödeme, iade, reklam, e-posta veya diğer olayların gerçek sağlayıcı anlamı ile platformdaki hesaplama anlamı.
 - Sayfalama, artımlı senkronizasyon, webhook tekrarı, idempotency, gecikme, rate limit, retry, geri doldurma ve silme/erişim iptali davranışı.
 - Aynı olayın başka entegrasyonda görülmesi halinde tekilleştirme, kaynak önceliği, çelişki çözümü ve mutabakat kuralları.

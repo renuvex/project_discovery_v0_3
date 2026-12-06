@@ -1,5 +1,5 @@
 {
-  "aciklama": "İP-1 ortak referans örnekleri. TypeScript, PostgreSQL ve Python aynı dosyayı okur; sonuçlar birebir aynı olmalıdır. Kod yazılmadan önce yazıldı (AGENTS.md kod doğrulama güvencesi 1). 5 Aralık 2026: bağımsız inceleme bulgularından gelen girdiler eklendi (hata kodlarıyla).",
+  "aciklama": "İP-1 ortak referans örnekleri. TypeScript, PostgreSQL ve Python aynı dosyayı okur; sonuçlar birebir aynı olmalıdır. Kod yazılmadan önce yazıldı (AGENTS.md kod doğrulama güvencesi 1). 5 Aralık 2026: bağımsız inceleme bulgularından gelen girdiler eklendi (hata kodlarıyla). 5 Aralık 2026 (D-032): ISO 4217 tek kaynak, sağlayıcıya özgü küçük birim, ölçeğe yuvarlama ve yuvarlama politikası örnekleri eklendi.",
   "kanonik": [
     {
       "kaynak": "0",
@@ -182,14 +182,19 @@
       "USD",
       "EUR",
       "JPY",
-      "KWD"
+      "KWD",
+      "IQD",
+      "HRK",
+      "BGN"
     ],
     "gecersiz": [
       "ABC",
       "try",
       "TRYY",
       "",
-      "XXX"
+      "XXX",
+      "XAU",
+      "XTS"
     ]
   },
   "aritmetik": [
@@ -296,6 +301,12 @@
       "para": "TRY",
       "mod": "HALF_UP",
       "beklenen": "0"
+    },
+    {
+      "tutar": "1.2345",
+      "para": "IQD",
+      "mod": "HALF_UP",
+      "beklenen": "1.235"
     }
   ],
   "gecersiz_islenen": {
@@ -317,7 +328,10 @@
     "HALF_DOWN",
     "half_up",
     "",
-    null
+    null,
+    {
+      "toString": 1
+    }
   ],
   "gecersiz_ham_para": [
     {
@@ -359,14 +373,295 @@
     },
     {
       "tutar": "1",
-      "para": "IQD",
+      "para": "constructor",
+      "mod": "HALF_UP",
+      "kod": "invalid_currency"
+    },
+    {
+      "tutar": "1",
+      "para": "HRK",
       "mod": "HALF_UP",
       "kod": "unverified_currency_scale"
     },
     {
       "tutar": "1",
-      "para": "constructor",
+      "para": {
+        "toString": 1
+      },
       "mod": "HALF_UP",
+      "kod": "invalid_currency"
+    }
+  ],
+  "kucuk_birim": [
+    {
+      "tam": "1099",
+      "para": "USD",
+      "beklenen": "10.99"
+    },
+    {
+      "tam": "10",
+      "para": "JPY",
+      "beklenen": "10"
+    },
+    {
+      "tam": "10000",
+      "para": "BHD",
+      "beklenen": "10"
+    },
+    {
+      "tam": "-500",
+      "para": "IQD",
+      "beklenen": "-0.5"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "beklenen": "1000"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "saglayici": "adyen",
+      "beklenen": "10"
+    },
+    {
+      "tam": "1000",
+      "para": "IDR",
+      "saglayici": "adyen",
+      "beklenen": "1000"
+    },
+    {
+      "tam": "1000",
+      "para": "IDR",
+      "beklenen": "10"
+    },
+    {
+      "tam": "0",
+      "para": "USD",
+      "beklenen": "0"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "saglayici": null,
+      "beklenen": "1000"
+    }
+  ],
+  "kucuk_birim_ters": [
+    {
+      "tutar": "10.99",
+      "para": "USD",
+      "beklenen": "1099"
+    },
+    {
+      "tutar": "10",
+      "para": "ISK",
+      "saglayici": "adyen",
+      "beklenen": "1000"
+    },
+    {
+      "tutar": "-0.5",
+      "para": "IQD",
+      "beklenen": "-500"
+    },
+    {
+      "tutar": "10.999",
+      "para": "USD",
+      "kod": "scale_exceeded"
+    },
+    {
+      "tutar": "10.5",
+      "para": "CLP",
+      "saglayici": null,
+      "kod": "scale_exceeded"
+    },
+    {
+      "tutar": "1",
+      "para": "USD",
+      "saglayici": [
+        "adyen"
+      ],
+      "kod": "invalid_provider"
+    }
+  ],
+  "kucuk_birim_hata": [
+    {
+      "tam": "10.5",
+      "para": "USD",
+      "kod": "invalid_amount"
+    },
+    {
+      "tam": "01",
+      "para": "USD",
+      "kod": "invalid_amount"
+    },
+    {
+      "tam": "100",
+      "para": "HRK",
+      "kod": "unverified_currency_scale"
+    },
+    {
+      "tam": "100",
+      "para": "USD",
+      "saglayici": "yok-boyle",
+      "kod": "invalid_provider"
+    },
+    {
+      "tam": "100",
+      "para": "ABC",
+      "kod": "invalid_currency"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "saglayici": [
+        "adyen"
+      ],
+      "kod": "invalid_provider"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "saglayici": 1,
+      "kod": "invalid_provider"
+    },
+    {
+      "tam": "1000",
+      "para": "ISK",
+      "saglayici": "",
+      "kod": "invalid_provider"
+    },
+    {
+      "tam": "1",
+      "para": "USD",
+      "saglayici": {
+        "toString": "adyen"
+      },
+      "kod": "invalid_provider"
+    },
+    {
+      "tam": "1",
+      "para": {
+        "toString": 1
+      },
+      "kod": "invalid_currency"
+    }
+  ],
+  "olcek": [
+    {
+      "tutar": "0.1234567891",
+      "basamak": 9,
+      "mod": "HALF_EVEN",
+      "beklenen": "0.123456789"
+    },
+    {
+      "tutar": "0.1234567895",
+      "basamak": 9,
+      "mod": "HALF_EVEN",
+      "beklenen": "0.12345679"
+    },
+    {
+      "tutar": "-2.5",
+      "basamak": 0,
+      "mod": "HALF_EVEN",
+      "beklenen": "-2"
+    },
+    {
+      "tutar": "1.5",
+      "basamak": -1,
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    },
+    {
+      "tutar": "1.5",
+      "basamak": 19,
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    },
+    {
+      "tutar": "1.005",
+      "basamak": 2.0,
+      "mod": "HALF_UP",
+      "beklenen": "1.01"
+    },
+    {
+      "tutar": "1.005",
+      "basamak": 2.5,
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    },
+    {
+      "tutar": "1.005",
+      "basamak": true,
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    },
+    {
+      "tutar": "1.005",
+      "basamak": "2",
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    },
+    {
+      "tutar": "1",
+      "basamak": {
+        "toString": 1
+      },
+      "mod": "HALF_UP",
+      "kod": "invalid_scale"
+    }
+  ],
+  "politika": [
+    {
+      "tutar": "1.005",
+      "para": "EUR",
+      "politika": "eur_ulusal_donusum",
+      "beklenen": "1.01"
+    },
+    {
+      "tutar": "-1.005",
+      "para": "EUR",
+      "politika": "eur_ulusal_donusum",
+      "beklenen": "-1.01"
+    },
+    {
+      "tutar": "1.005",
+      "para": "TRY",
+      "politika": "fatura_satiri",
+      "kod": "undecided_rounding_policy"
+    },
+    {
+      "tutar": "1.005",
+      "para": "TRY",
+      "politika": "yok-boyle",
+      "kod": "invalid_policy"
+    },
+    {
+      "tutar": "1.005",
+      "para": "JPY",
+      "politika": "eur_ulusal_donusum",
+      "kod": "policy_currency_mismatch"
+    },
+    {
+      "tutar": "1.005",
+      "para": "DEM",
+      "politika": "eur_ulusal_donusum",
+      "kod": "policy_currency_mismatch"
+    },
+    {
+      "tutar": "1",
+      "para": "EUR",
+      "politika": {
+        "toString": 1
+      },
+      "kod": "invalid_policy"
+    },
+    {
+      "tutar": "1",
+      "para": {
+        "toString": 1
+      },
+      "politika": "eur_ulusal_donusum",
       "kod": "invalid_currency"
     }
   ]

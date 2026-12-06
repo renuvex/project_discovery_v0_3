@@ -6,7 +6,10 @@
 - decimal modülünün varsayılan bağlamı 28 anlamlı basamaktır; 28 tam + 18 ondalık basamaklı tutarlar için yetmez. Bu yüzden
   bütün işlemler 64 basamaklı ayrı bir bağlamda yapılır (TypeScript tarafındaki Decimal örneğiyle aynı); decimal hataları
   MoneyError'a çevrilir.
-- Yuvarlama yalnız geçerli modla ve yalnız izinli para birimlerinde yapılır (T15).
+- Para birimi ve küçük birim basamağı yalnız resmî ISO 4217 anlık görüntüsünden (D-032 a); tarihsel kodda basamak
+  olmadığından yuvarlama reddedilir. Yuvarlama yalnız açıkça seçilen geçerli modla; bağlam politikası rounding-policies.json.
+- Sağlayıcı yok = None (JSON null); metin olmayan sağlayıcı invalid_provider. Ölçek JSON'da 2.0 gibi tam değerli sayı
+  olabilir (JavaScript 2.0 ile 2'yi ayırmaz); kesirli değer ve bool reddedilir.
 - Python re'de '$' sondaki satır sonundan önce de eşleşir; bu yüzden kalıplar her yerde fullmatch ile uygulanır ve sözleşme
   doğrulamasından önce tutar ayrıca denetlenir ("10\\n" jsonschema'dan geçebiliyordu).
 """
@@ -23,9 +26,11 @@ from referencing import Registry, Resource
 _CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 _money_schema = json.loads((_CONTRACTS / "money.schema.json").read_text(encoding="utf-8"))
 _currency_schema = json.loads((_CONTRACTS / "currency.schema.json").read_text(encoding="utf-8"))
-_minor_units = json.loads((_CONTRACTS / "currency-minor-units.json").read_text(encoding="utf-8"))
-MINOR: dict[str, int] = _minor_units["basamak"]
-ROUNDING_ALLOWED = frozenset(_minor_units["pilot_yuvarlama_izinli"])
+# Küçük birim basamağı yalnız ISO 4217 güncel listesinden (D-032); tarihsel kodlarda basamak yok -> yuvarlama reddedilir.
+MINOR: dict[str, int] = json.loads((_CONTRACTS / "currency-minor-units.json").read_text(encoding="utf-8"))["basamak"]
+PROVIDERS: dict = json.loads((_CONTRACTS / "provider-minor-units.json").read_text(encoding="utf-8"))["saglayicilar"]
+POLICIES: dict = json.loads((_CONTRACTS / "rounding-policies.json").read_text(encoding="utf-8"))["politikalar"]
+_INT_RE = re.compile(r"-?(0|[1-9][0-9]{0,45})")
 CURRENCIES = frozenset(_currency_schema["enum"])
 _AMOUNT_RE = re.compile(_money_schema["properties"]["amount"]["pattern"])
 # Kaynak sayı metni: JSON sayı dilbilgisi (RFC 8259); TypeScript tarafındaki SOURCE_RE ile aynı. [0-9] yalnız ASCII.
@@ -110,13 +115,77 @@ def sub(a: str, b: str) -> str:
 _MODES = {"HALF_UP": ROUND_HALF_UP, "HALF_EVEN": ROUND_HALF_EVEN}
 
 
-def round_money(amount: str, currency: str, mode: str) -> str:
+def _check_mode(mode):
     if not isinstance(mode, str) or mode not in _MODES:
         raise MoneyError("invalid_mode", repr(mode))
-    if not isinstance(currency, str) or currency not in CURRENCIES or currency not in MINOR:
+    return _MODES[mode]
+
+
+def minor_digits(currency: str, provider: str | None = None) -> int:
+    """Para biriminin (veya verilmişse sağlayıcının belgelediği) küçük birim basamağı. Tarihsel kodda basamak yoktur."""
+    if not isinstance(currency, str) or currency not in CURRENCIES:
         raise MoneyError("invalid_currency", repr(currency))
-    if currency not in ROUNDING_ALLOWED:
+    if provider is not None:
+        if not isinstance(provider, str) or provider not in PROVIDERS:
+            raise MoneyError("invalid_provider", repr(provider))
+        override = PROVIDERS[provider]["iso_disi"]
+        if currency in override:
+            return override[currency]
+    if currency not in MINOR:
         raise MoneyError("unverified_currency_scale", currency)
+    return MINOR[currency]
+
+
+def round_to_scale(amount: str, digits: int, mode: str) -> str:
+    """Açık bir ölçeğe yuvarlar (ör. dış sistemin hassasiyet sınırı). D-032 c."""
+    rounding = _check_mode(mode)
+    if isinstance(digits, float) and digits.is_integer():
+        digits = int(digits)
+    if not isinstance(digits, int) or isinstance(digits, bool) or digits < 0 or digits > 18:
+        raise MoneyError("invalid_scale", repr(digits))
     x = _operand(amount)
-    q = Decimal(1).scaleb(-MINOR[currency], CTX)
-    return _guard(lambda: x.quantize(q, rounding=_MODES[mode], context=CTX), f"round({amount}, {currency}, {mode})")
+    q = Decimal(1).scaleb(-digits, CTX)
+    return _guard(lambda: x.quantize(q, rounding=rounding, context=CTX), f"round_to_scale({amount}, {digits}, {mode})")
+
+
+def from_minor_units(integer: str, currency: str, provider: str | None = None) -> str:
+    """Sağlayıcının en küçük birim TAM SAYISINI kanonik tutara çevirir. D-032 b."""
+    if not isinstance(integer, str) or not _INT_RE.fullmatch(integer):
+        raise MoneyError("invalid_amount", repr(integer))
+    digits = minor_digits(currency, provider)
+    return _guard(lambda: Decimal(integer).scaleb(-digits, CTX), f"from_minor_units({integer}, {currency})")
+
+
+def to_minor_units(amount: str, currency: str, provider: str | None = None) -> str:
+    """Kanonik tutarı sağlayıcının en küçük birim tam sayısına çevirir; basamak sığmazsa sessizce yuvarlamaz, hata verir."""
+    x = _operand(amount)
+    digits = minor_digits(currency, provider)
+    places = max(0, -x.as_tuple().exponent)  # kanonik tutarda sondaki sıfır yok: üs = ondalık basamak sayısı
+    if places > digits:
+        raise MoneyError("scale_exceeded", f"{amount} {currency} ({digits} basamak)")
+    r = x.scaleb(digits, CTX)
+    return "0" if r.is_zero() else format(r.quantize(Decimal(1), context=CTX), "f")
+
+
+def round_by_policy(amount: str, currency: str, policy_id: str) -> str:
+    """Bağlama göre seçilen yuvarlama politikası; kararı verilmemiş politika hata verir. D-032 d."""
+    if not isinstance(policy_id, str) or policy_id not in POLICIES:
+        raise MoneyError("invalid_policy", repr(policy_id))
+    p = POLICIES[policy_id]
+    if p.get("durum") != "dogrulandi" or not p.get("mod"):
+        raise MoneyError("undecided_rounding_policy", policy_id)
+    if p.get("olcek") != "para_birimi" or not isinstance(p.get("para_birimleri"), list):
+        raise MoneyError("invalid_policy", f"{policy_id}: desteklenmeyen ölçek veya para birimi listesi yok")
+    if not isinstance(currency, str) or currency not in CURRENCIES:
+        raise MoneyError("invalid_currency", repr(currency))
+    if currency not in p["para_birimleri"]:
+        raise MoneyError("policy_currency_mismatch", f"{policy_id}: {currency}")
+    return round_money(amount, currency, p["mod"])
+
+
+def round_money(amount: str, currency: str, mode: str) -> str:
+    rounding = _check_mode(mode)
+    digits = minor_digits(currency)
+    x = _operand(amount)
+    q = Decimal(1).scaleb(-digits, CTX)
+    return _guard(lambda: x.quantize(q, rounding=rounding, context=CTX), f"round({amount}, {currency}, {mode})")

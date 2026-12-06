@@ -73,3 +73,64 @@ def test_buyuk_us_hizli_reddedilir():
     t0 = time.perf_counter()
     assert code(lambda: m.canonical_amount("1e99999999")) == "invalid_amount"
     assert time.perf_counter() - t0 < 0.05
+
+
+def expect(c):
+    return ("OK", c["beklenen"]) if "beklenen" in c else (c["kod"], None)
+
+
+def result(fn):
+    try:
+        return ("OK", fn())
+    except m.MoneyError as e:
+        return (e.code, None)
+
+
+@pytest.mark.parametrize("c", R["kucuk_birim"] + R["kucuk_birim_hata"], ids=lambda c: f'{c["tam"]} {c["para"]} {c.get("saglayici")}')
+def test_kucuk_birim(c):
+    assert result(lambda: m.from_minor_units(c["tam"], c["para"], c.get("saglayici"))) == expect(c)
+
+
+@pytest.mark.parametrize("c", R["kucuk_birim_ters"], ids=lambda c: f'{c["tutar"]} {c["para"]} {c.get("saglayici")}')
+def test_kucuk_birim_ters(c):
+    assert result(lambda: m.to_minor_units(c["tutar"], c["para"], c.get("saglayici"))) == expect(c)
+
+
+@pytest.mark.parametrize("c", R["olcek"], ids=lambda c: f'{c["tutar"]} {c["basamak"]} {c["mod"]}')
+def test_olcek(c):
+    assert result(lambda: m.round_to_scale(c["tutar"], c["basamak"], c["mod"])) == expect(c)
+
+
+@pytest.mark.parametrize("c", R["politika"], ids=lambda c: f'{c["tutar"]} {c["para"]} {c["politika"]}')
+def test_politika(c):
+    assert result(lambda: m.round_by_policy(c["tutar"], c["para"], c["politika"])) == expect(c)
+
+
+def test_iso_tek_kaynak():
+    """D-032 a: geçerli kodlar ve basamaklar yalnız iso4217.json'dan; basamaksız güncel kodlar (fon, metal, test) geçersiz."""
+    iso = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "iso4217.json").read_text(encoding="utf-8"))
+    current = {k: v for k, v in iso["guncel"].items() if isinstance(v, int)}
+    assert m.MINOR == current
+    assert m.CURRENCIES == set(current) | set(iso["tarihsel"])
+    for k, v in iso["guncel"].items():
+        if v is None:
+            assert k not in m.CURRENCIES
+    for k in iso["tarihsel"]:
+        assert code(lambda k=k: m.round_money("1", k, "HALF_UP")) == "unverified_currency_scale"
+    # Sağlayıcı istisnası yalnız ISO'da da bulunan kodlar için ve ISO'dan GERÇEKTEN farklı olmalı (gereksiz istisna yok).
+    for p in m.PROVIDERS.values():
+        for k, v in p["iso_disi"].items():
+            assert k in current and current[k] != v
+
+
+def test_kucuk_birim_gidis_donus_ozellik():
+    """Rastgele tam sayılarla: to_minor(from_minor(x)) == x; bütün güncel kodlar ve sağlayıcı istisnaları."""
+    import random
+    rnd = random.Random(20261205)
+    codes = sorted(m.MINOR)
+    for _ in range(5000):
+        cur = rnd.choice(codes)
+        prov = rnd.choice([None, "adyen"])
+        n = str(rnd.randint(-(10**28 - 1), 10**28 - 1))  # 28 basamağa kadar
+        amt = m.from_minor_units(n, cur, prov)
+        assert m.to_minor_units(amt, cur, prov) == n
