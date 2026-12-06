@@ -16,5 +16,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # Job queue comparison (IP-2): synthetic data only, separate from the database that holds real store data.
+  # Image ships PostgreSQL 18 with the pgmq extension (https://github.com/pgmq/pgmq, PostgreSQL license).
+  queue-postgres:
+    image: ghcr.io/pgmq/pg18-pgmq:v1.13.2
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - spike_queue_pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   spike_pg:
+  spike_queue_pg:

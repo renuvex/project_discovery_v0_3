@@ -1,0 +1,13 @@
+{
+  "name": "@arch-spike/queue",
+  "private": true,
+  "description": "Architecture spike: job queue comparison (IP-2). Not product code.",
+  "type": "module",
+  "scripts": {
+    "test": "node --env-file=../../.env --test test/*.test.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "pg-boss": "12.41.0"
+  }
+}

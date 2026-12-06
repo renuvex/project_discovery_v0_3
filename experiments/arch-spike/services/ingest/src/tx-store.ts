@@ -88,8 +88,12 @@ export async function ensureTxSchema(db: pg.Client) {
       raw_response_id bigint not null
     );
     -- Aynı gözlemin aynı içeriği bir kez yazılır: yeniden kurulumu tekrar çalıştırmak geçmişi çoğaltmaz.
-    create unique index if not exists payment_transaction_version_obs
-      on payment_transaction_version (tenant_id, provider, store_id, source_transaction_id, learned_at, content_sha256);
+    -- The raw response id is part of the key: observations with equal times are distinct steps of the ordering rule
+    -- (T16 (2)); without it an A, B, A sequence at one time dropped the last A and history disagreed with current state.
+    drop index if exists payment_transaction_version_obs;
+    create unique index if not exists payment_transaction_version_obs_raw
+      on payment_transaction_version (tenant_id, provider, store_id, source_transaction_id, learned_at, raw_response_id,
+                                      content_sha256);
 
     create or replace view payment_transaction_current as select * from payment_transaction_state;
     -- Geç gözlem kontrolü ve yeniden kurulum siparişin ham gözlemlerini arar: sipariş kimliği için dizin.
@@ -120,7 +124,7 @@ export async function ensureTxSchema(db: pg.Client) {
             v as (
               select distinct on (pv.tenant_id, pv.provider, pv.store_id, pv.source_transaction_id) pv.*
               from payment_transaction_version pv where pv.learned_at <= cut
-              order by pv.tenant_id, pv.provider, pv.store_id, pv.source_transaction_id, pv.learned_at desc, pv.id desc),
+              order by pv.tenant_id, pv.provider, pv.store_id, pv.source_transaction_id, pv.learned_at desc, pv.raw_response_id desc, pv.id desc),
             t as (
               select v.tenant_id, v.provider, v.store_id, v.source_order_id, v.currency_code,
                 coalesce(sum(v.amount) filter (where v.type = 'SALE'   and v.status = 'SUCCESS' and not coalesce(v.deleted, false)), 0) as brut,
@@ -168,7 +172,8 @@ export async function writeOrderTransactions(
     const newer = await db.query(
       `select 1 from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
        where r.tenant_id = $1 and r.provider = $2 and r.store_id = $3 and r.query_name = 'listOrderTransactions'
-         and r.variables->>'orderId' = $4 and o.observed_at > $5::timestamptz limit 1`, [...scope, orderId, raw.observedAt]);
+         and r.variables->>'orderId' = $4 and (o.observed_at, r.id) > ($5::timestamptz, $6::bigint) limit 1`,
+      [...scope, orderId, raw.observedAt, /^\d+$/.test(String(raw.id)) ? raw.id : "0"]);
     // Yeniden kurulum yalnız GÜVENLİYSE yapılır: bu gözlemin kendisi ham kayıtta olmalı ve siparişin bütün geçmiş satırları
     // ham gözlemlerden yeniden üretilebilmeli. Aksi hâlde (ham kaydı olmayan eski/doğrudan satır) silme yapılmaz.
     const safe = newer.rowCount ? await db.query(
@@ -200,7 +205,8 @@ export async function writeOrderTransactions(
       installment_rate: dec(inst?.rate), installment_original_rate: dec(inst?.originalRate), installment_total: dec(inst?.totalPrice),
     }];
   })).values()];
-  // $1-3 kapsam, $4 sipariş, $5 satırlar, $6 ham kayıt, $7 sorgu özeti, $8 gözlem anı, $9 yeniden kurulum anı, $10 kural sürümü
+  // Ordering rule (T16 (2), IP-2 f): observations are ordered by (observation time, raw response id); equal times are
+  // broken by the raw response id in this live path, in rebuildOrderFromRaw and in reconciliation_asof alike.
   // $1-3 kapsam, $4 sipariş, $5 satırlar, $6 ham kayıt, $7 sorgu özeti, $8 gözlem anı, $9 yeniden kurulum anı, $10 kural sürümü
   const SCOPE = (a: string) => `${a}.tenant_id = $1 and ${a}.provider = $2 and ${a}.store_id = $3`;
   const r = await db.query(
@@ -208,30 +214,31 @@ export async function writeOrderTransactions(
        select x.* from jsonb_to_recordset($5::jsonb) as x(source_transaction_id text, ${COLS})),
      hashed as (select i.*, ${hashOf("i.", "false")} as hsh from incoming i),
      cmp as (
-       select n.*, s.content_sha256 as cur_h, s.observed_at as cur_obs from hashed n
+       select n.*, s.content_sha256 as cur_h, s.observed_at as cur_obs, s.last_raw_response_id as cur_raw from hashed n
        left join payment_transaction_state s on ${SCOPE("s")} and s.source_transaction_id = n.source_transaction_id),
      -- Bu siparişin işlemleri için gözlem anında (obs) GEÇERLİ olan geçmiş satırı (deyim başındaki anlık görüntü).
      eff as (
        select distinct on (v.source_transaction_id) v.* from payment_transaction_version v
-       where ${SCOPE("v")} and v.source_order_id = $4 and v.learned_at <= $8::timestamptz
-       order by v.source_transaction_id, v.learned_at desc, v.id desc),
+       where ${SCOPE("v")} and v.source_order_id = $4 and (v.learned_at, v.raw_response_id) <= ($8::timestamptz, $6::bigint)
+       order by v.source_transaction_id, v.learned_at desc, v.raw_response_id desc, v.id desc),
      -- Bu siparişin obs'tan SONRAKİ ilk gözlemi (ham gözlem kaydından).
      nxt as (
        select o.observed_at as t, r.id as raw_id from raw_observation o join raw_provider_response r on r.id = o.raw_response_id
        where ${SCOPE("r")} and r.query_name = 'listOrderTransactions' and r.variables->>'orderId' = $4
-         and o.observed_at > $8::timestamptz
+         and (o.observed_at, r.id) > ($8::timestamptz, $6::bigint)
        order by o.observed_at, r.id limit 1),
      -- Yeni (veya aynı anlı) gözlem: güncel duruma göre karşılaştırılır.
-     changed as (select * from cmp where cur_h is distinct from hsh and (cur_obs is null or cur_obs <= $8::timestamptz)),
+     changed as (select * from cmp where cur_h is distinct from hsh
+       and (cur_obs is null or (cur_obs, cur_raw) <= ($8::timestamptz, $6::bigint))),
      -- Geç gelen gözlem (güncel durumdan eski): KENDİ ZAMANINDA geçerli olan değerle karşılaştırılır; farklıysa geçmişe yazılır,
      -- güncel durum değişmez.
      late as (
        select c.* from cmp c left join eff e on e.source_transaction_id = c.source_transaction_id
-       where c.cur_obs > $8::timestamptz and e.content_sha256 is distinct from c.hsh),
+       where (c.cur_obs, c.cur_raw) > ($8::timestamptz, $6::bigint) and e.content_sha256 is distinct from c.hsh),
      -- Geç gelen gözlemde hiç bulunmayan, o anda geçerli (kaynakta görünen) işlem: o an için "kaynakta yok" satırı.
      late_gone as (
        select e.* from eff e join payment_transaction_state s on ${SCOPE("s")} and s.source_transaction_id = e.source_transaction_id
-       where s.observed_at > $8::timestamptz and not e.absent_from_source
+       where (s.observed_at, s.last_raw_response_id) > ($8::timestamptz, $6::bigint) and not e.absent_from_source
          and e.source_transaction_id not in (select source_transaction_id from incoming)),
      -- Geç satırın geçerliliği bir sonraki gözleme kadardır: aradaki değişmemiş gözlemler geçmişe satır yazmadığı için,
      -- (obs, sonraki gözlem] aralığında geçmiş satırı yoksa önceki geçerli değer sonraki gözlem anında yeniden yazılır.
@@ -244,12 +251,14 @@ export async function writeOrderTransactions(
          and not exists (
            select 1 from payment_transaction_version v2
            where ${SCOPE("v2")} and v2.source_transaction_id = e.source_transaction_id
-             and v2.learned_at > $8::timestamptz and v2.learned_at <= coalesce((select t from nxt), s.observed_at))),
+             and (v2.learned_at, v2.raw_response_id) > ($8::timestamptz, $6::bigint)
+             and (v2.learned_at, v2.raw_response_id) <= (coalesce((select t from nxt), s.observed_at),
+                                                         coalesce((select raw_id from nxt), s.last_raw_response_id)))),
      gone as (
        update payment_transaction_state s set absent_from_source = true, valid_from = $8::timestamptz, observed_at = $8::timestamptz,
          last_raw_response_id = $6::bigint, content_sha256 = ${hashOf("s.", "true")}
        where ${SCOPE("s")} and s.source_order_id = $4 and not s.absent_from_source
-         and s.observed_at <= $8::timestamptz
+         and (s.observed_at, s.last_raw_response_id) <= ($8::timestamptz, $6::bigint)
          and s.source_transaction_id not in (select source_transaction_id from incoming)
        returning s.*),
      hist as (
@@ -280,13 +289,14 @@ export async function writeOrderTransactions(
          installment_original_rate = excluded.installment_original_rate, installment_total = excluded.installment_total,
          absent_from_source = false, content_sha256 = excluded.content_sha256, valid_from = excluded.valid_from,
          last_seen_at = excluded.last_seen_at, last_raw_response_id = excluded.last_raw_response_id, observed_at = excluded.observed_at
-       where payment_transaction_state.observed_at <= excluded.observed_at
+       where (payment_transaction_state.observed_at, payment_transaction_state.last_raw_response_id)
+             <= (excluded.observed_at, excluded.last_raw_response_id)
        returning 1),
      seen as (
        update payment_transaction_state s set last_seen_at = $8::timestamptz, observed_at = $8::timestamptz, last_raw_response_id = $6::bigint
        from hashed n
        where ${SCOPE("s")} and s.source_transaction_id = n.source_transaction_id and s.content_sha256 = n.hsh
-         and s.observed_at <= $8::timestamptz
+         and (s.observed_at, s.last_raw_response_id) <= ($8::timestamptz, $6::bigint)
        returning 1)
      select (select count(*) from changed)::int as new_versions, (select count(*) from gone)::int as absent,
             ((select count(*) from late) + (select count(*) from late_gone))::int as late`,

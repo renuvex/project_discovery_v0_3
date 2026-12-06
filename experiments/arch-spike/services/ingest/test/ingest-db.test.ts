@@ -447,7 +447,7 @@ import { writePricePage } from "../src/live-products.ts";
 // Tahsilat geçmişinde "t anında değer neydi?" sorusu: t'den önceki veya t'deki en son geçmiş satırı (kaynakta yoksa null).
 async function txAsOf(store: string, txId: string, t: Date): Promise<string | null> {
   const row = (await db.query(`select amount::text a, absent_from_source x from payment_transaction_version
-    where store_id = $1 and source_transaction_id = $2 and learned_at <= $3 order by learned_at desc, id desc limit 1`, [store, txId, t])).rows[0];
+    where store_id = $1 and source_transaction_id = $2 and learned_at <= $3 order by learned_at desc, raw_response_id desc, id desc limit 1`, [store, txId, t])).rows[0];
   return !row || row.x ? null : row.a;
 }
 const txObj = (id: string, order: string, amt: string) => ({ id, orderId: order, type: "SALE", status: "SUCCESS", amount: amt,
@@ -532,7 +532,7 @@ test("mutabakat: yalnız başka para biriminde tahsilatı olan sipariş 'işlem 
   const drift = await one(`select count(*)::int n from payment_transaction_state s join lateral (
       select v.content_sha256 from payment_transaction_version v
       where v.tenant_id = s.tenant_id and v.provider = s.provider and v.store_id = s.store_id and v.source_transaction_id = s.source_transaction_id
-      order by v.learned_at desc, v.id desc limit 1) l on true where l.content_sha256 is distinct from s.content_sha256`);
+      order by v.learned_at desc, v.raw_response_id desc, v.id desc limit 1) l on true where l.content_sha256 is distinct from s.content_sha256`);
   assert.equal(drift.n, 0, "güncel durum ile en son geçmiş satırı ayrışmış");
   // Altın referans toplamları para birimine göre ayrıdır; USD tahsilatı TRY toplamına karışmaz, tutarı bilinmeyen sıfır sayılmaz.
   const g = await goldenCompute(db, "infinity");

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job.schema.json",
+  "title": "StartedJob",
+  "description": "A job as a worker receives it after starting it (columns returned by services/queue/sql/start.sql and claim-fair.sql). Shared by TypeScript and Python workers; types are generated from this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "store_id", "kind", "payload", "attempts", "max_attempts", "checkpoint"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[1-9][0-9]*$", "description": "Job id (bigint carried as a decimal string)." },
+    "tenant_id": { "type": "string", "minLength": 1, "description": "Tenant from trusted server context." },
+    "store_id": { "type": ["string", "null"], "description": "Provider store, when the job belongs to one." },
+    "kind": { "type": "string", "minLength": 1, "description": "Job type, e.g. sync or compute." },
+    "payload": { "type": "object", "description": "Job input; never contains secrets or personal data." },
+    "attempts": { "type": "integer", "minimum": 1, "description": "Starts so far, including this one." },
+    "max_attempts": { "type": "integer", "minimum": 1 },
+    "checkpoint": { "description": "Last progress saved with the data it describes, or null.", "type": ["object", "null"] }
+  }
+}
