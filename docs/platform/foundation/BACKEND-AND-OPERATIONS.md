@@ -145,7 +145,7 @@ PatternFly'ın sayfadan ayrılmadan bildirim yönetimi bir referanstır. İş ta
 - **MUST:** Export bağlantıları ve geçici dosyalar yetki kontrollü olmalı; mümkünse süreli erişim kullanılmalıdır.
 - **MUST:** Hassas veriler loglara, URL'lere veya hata mesajlarına gereksiz yere yazılmamalıdır.
 - **MUST:** Oturum kapatma, kullanıcı silme, organizasyondan ayrılma ve workspace silme durumlarında dosya/önbellek/yerel kurtarma verisinin yaşam döngüsü tanımlanmalıdır.
-- **SHOULD:** Veri saklama, yedekleme, silme ve yasal saklama politikaları ayrı bir veri yönetimi standardında tanımlanmalıdır.
+- **SHOULD:** Veri saklama, yedekleme, silme ve yasal saklama politikaları ayrı bir veri yönetimi standardında tanımlanmalıdır. Standart yazılırken kapsanacak, şu an açık noktalar (6 Aralık 2026): hesap, işletme, mağaza ve entegrasyon düzeyinde silme; ham yanıt, normalize kayıt, yedek ve analitik kopyalara etkisi ([T17, T18](../../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)); bağlantı yaşam döngüsü, veri sahipliği ve kaynaklar arası ilişkiler ([T14](../../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler) madde 1–3).
 
 ---
 
