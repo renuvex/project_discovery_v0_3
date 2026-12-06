@@ -72,9 +72,10 @@ Kod evrenseldir ve İngilizce yazılır (kullanıcı kararı, 6 Aralık 2026). K
 <a id="kod-duzeni"></a>
 ## Kod düzeni
 
-Kod küçük, tek işli ve bağlantıları açık dosyalarla yazılır (kullanıcı kararı, 6 Aralık 2026).
+Kod özelliğe/modüle göre gruplanır; birlikte değişen kod birlikte durur, birbirinden bağımsız kod ayrı durur (kullanıcı kararı, 6 Aralık 2026).
 
-- Her dosya tek bir iş yapar ve adı ne yaptığını söyler. Kesin satır sınırı yoktur; elle yazılmış bir dosyanın birkaç yüz satırı geçmesi bölünmesi gerektiğinin işaretidir.
+- **Uzunluk tek başına bölme gerekçesi değildir.** Bir dosya, içinde birden fazla bağımsız iş birleştiyse bölünür. Yalnız kısalsın diye bölmek mantığı dağıtır, bir değişiklik için çok sayıda dosya açmayı gerektirir ve okuyanın (insan veya ajan) hata yapma olasılığını artırır. Aynı konunun çok örnekli testi, tek modülün tabloları veya referans veri tablosu uzun olabilir.
+- Dosyanın adı ne yaptığını söyler; dosyalar arası bağlantı açıktır (gizli, döngüsel bağımlılık yok).
 - Veritabanı şeması modül başına ayrı dosyadadır; her modül kendi tablolarının sahibidir ([yapı sözleşmesi](docs/ARCHITECTURE-HYPOTHESES.md#cok-dilli-sozlesme)). Tablo değişiklikleri (migration) kodun içine gömülmez; ayrı klasörde, sıralı ve geri alınabilir tutulur. Seçilecek veritabanı erişim aracı şemayı modüllere bölmeyi desteklemelidir.
 - Sağlayıcıya özel kod (ör. ikas bağlayıcısı) ile ortak altyapı ayrı klasörlerdedir ([ayrım tablosu](experiments/arch-spike/README.md#urun-koduna-gecis)).
 - Sözleşmeler `contracts/` altında konu başına ayrı dosyadadır; testler konuya göre ayrı dosyalardadır.
