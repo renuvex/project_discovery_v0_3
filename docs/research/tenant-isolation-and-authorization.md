@@ -1,6 +1,6 @@
 # İşletme izolasyonu ve yetkilendirme
 
-[Bilgi kütüphanesi](../INDEX.md#bilgi-kutuphanesi) · [Araştırma ve karar standardı](../RESEARCH-AND-DECISION-STANDARD.md) · [Yetkilendirme ve izolasyon ADR taslağı](../ARCHITECTURE-HYPOTHESES.md#adr-yetki-izolasyon) · [T4](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)
+[Bilgi kütüphanesi](../INDEX.md#bilgi-kutuphanesi) · [Araştırma ve karar standardı](../RESEARCH-AND-DECISION-STANDARD.md) · [Yetkilendirme ve izolasyon ADR'si](../ARCHITECTURE-HYPOTHESES.md#adr-yetki-izolasyon) · [T4](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)
 
 > **Belge kartı** · Durum: araştırma notu ([sözlük](../INDEX.md#belge-durumu)); karar değildir · Son güncelleme: 7 Aralık 2026 · Araştırma derinliği: tam
 
@@ -126,8 +126,8 @@ Sınanmayanlar: işçi ve kuyruk yolunda izolasyon (İP-4'te iş yükündeki iş
 
 ## 7. Kararlar ve açık konular
 
-- Önerilen mimari, alternatifler, sınırlar ve gelişim yolları: [ADR taslağı](../ARCHITECTURE-HYPOTHESES.md#adr-yetki-izolasyon) (onaylanmadı).
-- D-006 önerisi: [karar kaydı](../DECISION-REGISTER.md) D-006 satırından bağlı (onaylanmadı).
+- Mimari, alternatifler, karar sınırları ve gelişim yolları: [ADR](../ARCHITECTURE-HYPOTHESES.md#adr-yetki-izolasyon).
+- Kararlar: [D-006 ve D-034](../DECISION-REGISTER.md#onaylı-kararlar) (7 Aralık 2026 kullanıcı onayı).
 - Açık kayıt: [T4](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler).
 
 ## 8. Kaynak kaydı
@@ -169,4 +169,4 @@ Erişim tarihi: 6–7 Aralık 2026. Yol: doğrudan (web-fetch), aksi yazılmış
 
 | Tarih | Değişiklik |
 |---|---|
-| 7 Aralık 2026 | Not açıldı: teori, endüstri, olaylar, seçenekler, 11 sentetik testle deney sonuçları |
+| 7 Aralık 2026 | Not açıldı: teori, endüstri, olaylar, seçenekler, 11 sentetik testle deney sonuçları. Aynı gün D-006 ve D-034 onaylandı |

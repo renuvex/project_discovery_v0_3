@@ -42,7 +42,7 @@ Projede birden çok kimlik sistemi bilinçli olarak bulunur; her biri farklı bi
 | Kimlik | Neyi tanımlar | Nerede | Durum |
 |---|---|---|---|
 | `SRC-001`–`SRC-293` | Sabit özgün kaynağın numaralı bölümü; atomik gereksinim değildir | [SOURCE-INDEX.md](SOURCE-INDEX.md) | Sabit |
-| `D-001`–`D-033` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
+| `D-001`–`D-034` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
 | `G0`–`G5` | Proje çapında keşif → üretim kapıları | [DECISION-REGISTER.md](DECISION-REGISTER.md#kesif-kapilari) | Mevcut kapı [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) |
 | `A0`–`A4` | Tek bir sağlayıcı entegrasyonunun aşaması; G kapılarından ayrıdır | [INTEGRATION-STANDARD.md](INTEGRATION-STANDARD.md) ve sağlayıcı belgesi | Sağlayıcı başına |
 | Faz 0–4 | Uygulama fazları (hazırlık → veri → finans → panel → canlı UI/UX ayarı); hepsi pilot iç test ortamında (D-021) | [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) | Öneri |
@@ -152,7 +152,7 @@ Problem alanı başına bir not; yeni bilgi geldiğinde not güncellenir, aynı 
 | Not | Problem alanı | Bağlı kararlar | Son güncelleme |
 |---|---|---|---|
 | [İş zamanlama ve kuyruklar](research/job-scheduling-and-queues.md) | Arka plan işlerinin güvenilir ve işletmeler arası adil dağıtımı | D-028, D-033 | 6 Aralık 2026 |
-| [İşletme izolasyonu ve yetkilendirme](research/tenant-isolation-and-authorization.md) | Bir işletmenin verisinin hiçbir yoldan başka işletmeye görünmemesi; her yolda aynı yetki kararı | T4, D-006 (öneri), D-031 | 7 Aralık 2026 |
+| [İşletme izolasyonu ve yetkilendirme](research/tenant-isolation-and-authorization.md) | Bir işletmenin verisinin hiçbir yoldan başka işletmeye görünmemesi; her yolda aynı yetki kararı | T4, D-006, D-034, D-031 | 7 Aralık 2026 |
 
 <a id="gelistirme-hafizasi"></a>
 ## Geliştirme hafızası
