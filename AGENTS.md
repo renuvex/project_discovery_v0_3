@@ -47,6 +47,11 @@ Bir iş kuralı, sayı veya atıf gerektiğinde [SOURCE-INDEX.md](docs/SOURCE-IN
 - *(Keşif fazı)* Geliştirme başlamadan önce ilgili [G0–G5 keşif kapılarına](docs/DECISION-REGISTER.md) göre ürün kapsamını, veri erişimini, tehditleri, referans doğruluk örneklerini ve kabul kriterlerini netleştir. Önemli yeni kararın kaynağını, gerekçesini, alternatifini, riskini, maliyetini, geri alınabilirliğini ve doğrulama kanıtını kaydet.
 - *(Keşif fazı)* Yeni özellik veya ortak sözleşme değişikliğinde [Foundation özellik etki kaydını](docs/platform/foundation/CHANGE-CONTROL.md#135-özellik-etki-kaydı) kullan. Keşif notlarını, ilgili kararları ve alan kurallarını bu kayda bölüm bağlantılarıyla bağla.
 
+<a id="arastirma-standardi"></a>
+## Araştırma ve karar standardı
+
+Önemli mimari bileşen, teknoloji, bilimsel yöntem, veri, güvenlik, finansal hesap, performans ve deneyim kararlarında [araştırma ve karar standardı](docs/RESEARCH-AND-DECISION-STANDARD.md) uygulanır (kullanıcı kararı, 6 Aralık 2026). Kısaca: araştırma derinliği kararın önemi, riski ve geri dönüş maliyetiyle orantılıdır (hafif / standart / tam); her bulgu kanıt sınıfıyla yazılır; teori, endüstri deneyimi ve başarısız yöntemler [bilgi kütüphanesinde](docs/INDEX.md#bilgi-kutuphanesi) problem alanı başına tek notta tutulur; **araştırma geliştirme onayı değildir**, kurulum ve kapsam genişletmesi kullanıcı onayı ister. Araştırma, kararı gündeme gelen bileşen için yapılır; bütün alanlar önceden araştırılmaz.
+
 <a id="kod-dogrulama"></a>
 ## Kod doğrulama güvenceleri
 

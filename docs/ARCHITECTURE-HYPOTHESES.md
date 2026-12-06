@@ -154,7 +154,7 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 
 *Alternatifler.* Baştan Kafka/NATS veya Redis tabanlı kuyruk: ikinci altyapı, iş ile veri arasında ek outbox ve ikinci yedek/izleme noktası gerektirir; bugünkü iş hacmi için gerekçesi ölçülmedi. Baştan Temporal: kalıcı iş akışı için güçlü, ama ayrı bir hizmet ve kendi veritabanı demektir ([persistence](https://docs.temporal.io/self-hosted-guide/persistence)); çok adımlı süreç ihtiyacı doğunca değerlendirilir. *Geri alınabilirlik:* teslim katmanı değiştirilebilir; iş sözleşmesi pahalı değişir, bu yüzden ürün kodundan önce sabitlenir.
 
-*Karar (D-033, 6 Aralık 2026).* Faz 1 teslim katmanı ince `SKIP LOCKED` katmanıdır. İP-2'de adil sıra kriteri son kodla 13 koşunun 12'sinde karşılandı; başarısız koşunun nedeni kanıtlanmadı; kabul kriteri değiştirilmedi ([sonuçlar](../experiments/arch-spike/services/queue/README.md#sonuçlar)). Aşağıdaki iki bölüm, teslim katmanı hangisi olursa olsun gereken açık işlerdir.
+*Karar (D-033, 6 Aralık 2026).* Faz 1 teslim katmanı ince `SKIP LOCKED` katmanıdır. İP-2'de adil sıra kriteri son kodla 13 koşunun 12'sinde karşılandı; başarısız koşunun nedeni kanıtlanmadı; kabul kriteri değiştirilmedi ([sonuçlar](../experiments/arch-spike/services/queue/README.md#sonuçlar)). Endüstri kaynakları, başarısız yöntemler ve kaynak kaydı: [bilgi kütüphanesi notu](research/job-scheduling-and-queues.md). Aşağıdaki iki bölüm, teslim katmanı hangisi olursa olsun gereken açık işlerdir.
 
 <a id="is-zamanlama-gereksinimleri"></a>
 *İş sözleşmesi ve zamanlama gereksinimleri (açık; tek kayıt burasıdır).* Veri aktarımı, finansal hesap, raporlama, bilimsel model, simülasyon, optimizasyon, Ar-Ge ve gelecekteki bütün arka plan işleri için ortaktır.

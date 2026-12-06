@@ -11,6 +11,7 @@ Proje adı: belirlenmedi. Adlandırma politikası için [D-014 ve D-015](DECISIO
 - Keşif dosyalarının adları numaralandırılmaz; konu ve faz sırası [AGENTS.md](../AGENTS.md) ile bu indekste belirlenir. Böylece dosya adı değişmeden yeni alan eklenebilir.
 - `wiki/`: geliştirme boyunca kısa güncel durum ve çalışma hafızası; keşif belgelerinin kopyası değildir.
 - `sources/`: 14 sabit özgün kaynak kopyası; kaynak manifesti ve bölüm indeksi bunlara bağlıdır.
+- `research/`: mühendislik bilgi kütüphanesi; problem alanı başına bir not (teori, endüstri deneyimi, başarısız yöntemler, kendi deneylerimiz, kaynak kaydı). Not karar değildir; kararlar karar kaydındadır ([standart](RESEARCH-AND-DECISION-STANDARD.md)).
 - `integrations/`: seçilen ve aday sağlayıcılar için sürümlü API belgeleri; ilk satış altyapısı ikas için belge açılmıştır. Aşama kaydı aşağıdadır.
 - Proje kökündeki `scripts/`: belge ve wiki yapısı için yerel, salt okunur denetim; yeni uygulama scriptleri de burada tutulur.
 - Proje kökü: [AGENTS.md](../AGENTS.md), `docs/` ve yerel belge denetimini içeren `scripts/`. Ürün özeti, karar kaydı, entegrasyon standardı, kaynak indeksi ve bu giriş haritası `docs/` kökündedir.
@@ -27,6 +28,7 @@ Belgelerdeki uyarıların ortak anlamı burada tek yerde tanımlanır. Aksi aç�
 | Açık karar | Kanıt bekleyen karar (D-001–012, D-015) | [DECISION-REGISTER.md](DECISION-REGISTER.md) |
 | Keşif adayı / taslak | Araştırma önerisi; kapsam, ekran, servis veya teslim taahhüdü değildir | `discovery/`, `platform/`, [ARCHITECTURE-HYPOTHESES.md](ARCHITECTURE-HYPOTHESES.md) |
 | Sağlayıcı sözleşmesi | Resmî belge ve gözlemle tutulan entegrasyon kaydı; aşaması kendi tablosunda | `integrations/` |
+| Araştırma notu | Bir problem alanının teorisi, endüstri deneyimi, kendi deneylerimiz ve kaynak kaydı; karar değildir | `research/` |
 | Navigasyon | Yönlendirme ve gruplama; yeni gereksinim içermez | Bu indeks, [CAPABILITY-MAP.md](CAPABILITY-MAP.md), `wiki/` |
 | Uygulama / test kanıtı | Henüz yok; oluşunca kod ve test kaydına bağlanır | [Current_Status.md](wiki/01_Project/Current_Status.md) |
 
@@ -40,7 +42,7 @@ Projede birden çok kimlik sistemi bilinçli olarak bulunur; her biri farklı bi
 | Kimlik | Neyi tanımlar | Nerede | Durum |
 |---|---|---|---|
 | `SRC-001`–`SRC-293` | Sabit özgün kaynağın numaralı bölümü; atomik gereksinim değildir | [SOURCE-INDEX.md](SOURCE-INDEX.md) | Sabit |
-| `D-001`–`D-032` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
+| `D-001`–`D-033` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
 | `G0`–`G5` | Proje çapında keşif → üretim kapıları | [DECISION-REGISTER.md](DECISION-REGISTER.md#kesif-kapilari) | Mevcut kapı [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) |
 | `A0`–`A4` | Tek bir sağlayıcı entegrasyonunun aşaması; G kapılarından ayrıdır | [INTEGRATION-STANDARD.md](INTEGRATION-STANDARD.md) ve sağlayıcı belgesi | Sağlayıcı başına |
 | Faz 0–4 | Uygulama fazları (hazırlık → veri → finans → panel → canlı UI/UX ayarı); hepsi pilot iç test ortamında (D-021) | [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) | Öneri |
@@ -80,6 +82,7 @@ Görevine karşılık gelen bölümden başla. Bir satır birden fazla konuya ba
 | Metrik tanımı, kırılımlar ve özel formüller | [Metrik anatomisi](discovery/METRIC-MATRIX-EXPERIENCE.md#7-metrik-anatomisi-ve-bilimsel-bütünlük) · [Güvenli hesaplama](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md#4-semantik-ve-güvenli-hesaplama) |
 | Simülasyon ve senaryo karşılaştırması | [Simülasyon yaşam döngüsü](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md#5-simülasyon-yaşam-döngüsü) · [Kabul ve örnek senaryolar](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md#6-uçtan-uca-kabul-senaryosu-temsili) · [CA-10 kampanya etkileşimi ve kuantum araştırma adayı](discovery/CUSTOM-ANALYTICS-AND-SIMULATION.md#ca-10-kampanya-etkilesimi) |
 | Ar-Ge, ürün özellikleri ve araştırma | [Ürün özelliklerini tamamlama](discovery/INNOVATION-RD-LAB-EXPERIENCE.md#71-ürün-özelliklerini-ihtiyaca-göre-tamamlama) · [Bilimsel deney](discovery/SCIENTIFIC-RESEARCH-EXPERIENCE.md#9-deney-ve-aktif-araştırma-deneyimi) |
+| Mimari, teknoloji, bilimsel yöntem veya altyapı kararı (araştırma derinliği, süreç, kanıt sınıfları) | [Araştırma ve karar standardı](RESEARCH-AND-DECISION-STANDARD.md) · [Bilgi kütüphanesi](#bilgi-kutuphanesi) · [ADR şablonu](RESEARCH-AND-DECISION-STANDARD.md#adr-sablonu) |
 | Teknoloji, kütüphane ve araç seçimi | [Teknoloji adayları](ARCHITECTURE-HYPOTHESES.md#teknoloji-adaylari) · [Karşılaştırma ölçütleri](platform/tooling/TOOL-SELECTION-AND-PROTOTYPES.md#26-teknoloji-seçerken-özellikle-karşılaştırılacak-konular) · [Araç değerlendirme kartı](platform/tooling/TOOL-SELECTION-AND-PROTOTYPES.md#42-araç-değerlendirmesi-için-örnek-karar-kartı) |
 | API, hesaplama ve yeni istemci yüzeyleri | [API ve hesaplama sınırları](ARCHITECTURE-HYPOTHESES.md#api-ve-hesaplama-sinirlari) · [Mobil ve Chrome hazırlığı](ARCHITECTURE-HYPOTHESES.md#mobil-ve-chrome-hazirligi) · [Etki eşlemesi](platform/foundation/FEATURE-IMPACT-RECORDS.md#139-api-hesaplama-ve-istemci-hazırlığı) |
 | Performans ve yayın incelemesi | [Veri ve yük profilleri](platform/PERFORMANCE_ENGINEERING_STANDARD.md#4-benchmark-veri-ve-yük-profilleri) · [Teknoloji PoC ölçüm planı](platform/PERFORMANCE_ENGINEERING_STANDARD.md#teknoloji-poc-olcum-plani) · [İstemci performansı](platform/PERFORMANCE_ENGINEERING_STANDARD.md#istemci-performans-profilleri) · [Yayın kontrolleri](platform/PERFORMANCE_ENGINEERING_STANDARD.md#7-cicd-ve-yayın-kontrolü-adayları) |
@@ -96,6 +99,7 @@ Yeni bir ajan önce [AGENTS.md](../AGENTS.md) içindeki kısa yön bulma adımla
 - [AI-AGENT-POLICY.md](AI-AGENT-POLICY.md) — onaylı ürün sınırı: kullanıcıya açık AI sohbeti yok; kaynak SRC-198 içindeki adayın üzerinde önceliklidir.
 - [PRODUCT-BASELINE.md](PRODUCT-BASELINE.md) — konsolide ürün sınırları ve öncelikler
 - [PUBLIC-SITE-READINESS.md](platform/PUBLIC-SITE-READINESS.md) — tanıtım sitesi için içerik güveni, yapılandırılmış veri, onay yönetimi, reklam olay sözlüğü, sunucu tarafı ölçüm ve backlink kuralları; İz C'de uygulanır
+- [RESEARCH-AND-DECISION-STANDARD.md](RESEARCH-AND-DECISION-STANDARD.md) — önemli kararlarda araştırma derinliği, 12 adımlı süreç, kanıt sınıfları, kayıt yerleri ve ADR şablonu
 - [PILOT-SLICE.md](PILOT-SLICE.md) — pilotun faz haritası, kapsamı ve ölçülebilir kabul kriterleri; uygulamada "faz bitti mi?" sorusunun tek cevap yeri
 - [CAPABILITY-MAP.md](CAPABILITY-MAP.md) — keşif adaylarını ortak yeteneklere (OY) ve pilot / yakın / uzun vadeli okuma katmanlarına yerleştiren harita
 - [ARCHITECTURE-HYPOTHESES.md](ARCHITECTURE-HYPOTHESES.md) — mantıksal katmanlar ve adaylar
@@ -139,6 +143,15 @@ Yeni bir ajan önce [AGENTS.md](../AGENTS.md) içindeki kısa yön bulma adımla
 - [SOURCE-INDEX.md](SOURCE-INDEX.md) — 293 numaralı kaynak bölümüne erişim
 - [source-manifest.json](source-manifest.json) — kaynak dosyalarının SHA-256 özeti
 - [source-sections.json](source-sections.json) — makine tarafından okunabilir bölüm indeksi
+
+<a id="bilgi-kutuphanesi"></a>
+## Bilgi kütüphanesi
+
+Problem alanı başına bir not; yeni bilgi geldiğinde not güncellenir, aynı alan için ikinci not açılmaz. Not açma ve doldurma kuralı: [standart](RESEARCH-AND-DECISION-STANDARD.md#uygulama); şablon: [research/TEMPLATE.md](research/TEMPLATE.md).
+
+| Not | Problem alanı | Bağlı kararlar | Son güncelleme |
+|---|---|---|---|
+| [İş zamanlama ve kuyruklar](research/job-scheduling-and-queues.md) | Arka plan işlerinin güvenilir ve işletmeler arası adil dağıtımı | D-028, D-033 | 6 Aralık 2026 |
 
 <a id="gelistirme-hafizasi"></a>
 ## Geliştirme hafızası
