@@ -69,6 +69,18 @@ Kod evrenseldir ve İngilizce yazılır (kullanıcı kararı, 6 Aralık 2026). K
 - Mimari denemenin mevcut Türkçe açıklamaları ve adları toplu olarak çevrilmez: deneme kodu ürüne kopyalanmaz, ürün kodu ilk satırdan İngilizce yazılır. Denemeye bundan sonra eklenen kod İngilizce olur.
 - Kod yalnız İngilizce terim kullanırken anlam kaymasın diye finansal terimlerin Türkçe–İngilizce karşılığı [finansal sözlükte](docs/discovery/MULTI-SOURCE-FINANCIAL-READINESS.md#finansal-terimler) tutulur.
 
+<a id="kod-duzeni"></a>
+## Kod düzeni
+
+Kod küçük, tek işli ve bağlantıları açık dosyalarla yazılır (kullanıcı kararı, 6 Aralık 2026).
+
+- Her dosya tek bir iş yapar ve adı ne yaptığını söyler. Kesin satır sınırı yoktur; elle yazılmış bir dosyanın birkaç yüz satırı geçmesi bölünmesi gerektiğinin işaretidir.
+- Veritabanı şeması modül başına ayrı dosyadadır; her modül kendi tablolarının sahibidir ([yapı sözleşmesi](docs/ARCHITECTURE-HYPOTHESES.md#cok-dilli-sozlesme)). Tablo değişiklikleri (migration) kodun içine gömülmez; ayrı klasörde, sıralı ve geri alınabilir tutulur. Seçilecek veritabanı erişim aracı şemayı modüllere bölmeyi desteklemelidir.
+- Sağlayıcıya özel kod (ör. ikas bağlayıcısı) ile ortak altyapı ayrı klasörlerdedir ([ayrım tablosu](experiments/arch-spike/README.md#urun-koduna-gecis)).
+- Sözleşmeler `contracts/` altında konu başına ayrı dosyadadır; testler konuya göre ayrı dosyalardadır.
+- Üretilmiş dosyalar (sözleşmeden üretilen tipler) ve kilit dosyaları bu kuralın dışındadır; elle düzenlenmez.
+- Mimari denemenin mevcut dosyaları bu kural için yeniden düzenlenmez (deneme kodu ürüne kopyalanmaz); ürün kodu ilk satırdan bu düzenle yazılır.
+
 ## Belge değiştirme kuralı
 
 Alan belgelerini ait oldukları klasörde tut. Ortak platform belgeleri [docs/platform/](docs/platform/) altında yer alır. Kalıcı ayrıntıyı ilgili alan belgesinde güncelle ve diğer belgelerden o bölüme bağlantı ver.
