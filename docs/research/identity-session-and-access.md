@@ -122,7 +122,7 @@ Okunamayanlar: Okta 2023 kök neden yazısı, Microsoft Midnight Blizzard yazıs
 
 ## 6. Kendi deneylerimiz
 
-Henüz yapılmadı. Deney 13 Aralık 2026'da onaylandı ([D-037](../DECISION-REGISTER.md#onaylı-kararlar)); bu, teknoloji seçimi değildir. Protokol ve kabul kriterleri deneyden önce sabitlendi (araştırma standardı adım 7). Kriter deneyden sonra değiştirilmez; sonuç kritere uymazsa sonuç raporlanır.
+İlk tur 14 Aralık 2026'da yapıldı (sonuçlar aşağıda). Deney 13 Aralık 2026'da onaylandı ([D-037](../DECISION-REGISTER.md#onaylı-kararlar)); bu, teknoloji seçimi değildir. Protokol ve kabul kriterleri deneyden önce sabitlendi (araştırma standardı adım 7). Kriter deneyden sonra değiştirilmez; sonuç kritere uymazsa sonuç raporlanır.
 
 <a id="kimlik-deney-protokolu"></a>
 **Protokol (üç aday için aynı):**
@@ -131,9 +131,33 @@ Henüz yapılmadı. Deney 13 Aralık 2026'da onaylandı ([D-037](../DECISION-REG
 - **Aday rolleri:** Keycloak ve Logto kimlik doğrulamayı yapar. Better Auth uygulama içinde çalışır. Üçünde de üyelik, rol, işlem güvenlik profili ve kapsam **bizim** küçük bir test servisimizde kalır (D-006, D-034). Aday bunların yerine geçmez.
 - **Senaryolar:** [ADR senaryo listesi](../ARCHITECTURE-HYPOTHESES.md#kimlik-senaryolari) 1–22. Otomatikleştirilebilen her senaryo bir veya daha çok otomatik testtir; adayın geçebilmesi için test değiştirilmez. Senaryo 1–2 (alan adı ve sağlayıcı geçişi), 15 (destek kurtarmasında kimlik kanıtlama, tanımlanmadı) ve 16'nın sosyal mühendislik kısmı yerel deneyde otomatikleştirilemez; şimdiden **NOT TESTED** olarak bildirilir veya belge ve deneme üzerinde ayrı işaretlenir.
 
-**Adayları ayırt etmeyen konular:** K10, K12, K19 ve K20 büyük ölçüde **bizim** test servisimizi sınar. Adaydan yalnız gereken entegrasyon noktasını (kademeli yükseltme, oturum ve olay bilgisi) ister; adaylar arası karşılaştırmada ayrı gösterilir.
+**Aday yeteneği ve bütünleşik sistem ayrı değerlendirilir** (14 Aralık 2026 düzeltmesi, deneyden önce): K10, K11, K12, K19 ve K20 büyük ölçüde **bizim** servisimizin sorumluluğundadır. Adaydan yalnız gereken entegrasyon noktası istenir (kademeli yükseltme, oturum ve olay bilgisi, iptal bildirimi). Karşılaştırma tablosunda iki ayrı sütun vardır: *aday yeteneği* ve *bütünleşik sistem* (aday + bizim servis). **Bütünleşik sistem sütunundaki FAIL, hangi aday olursa olsun güvenlik kabulünü engeller.** K11 bütünleşik sistemin zorunlu güvenlik kriteridir.
 
-**Eleme kuralı** (deneyden önce sabit): K1, K2, K3, K5, K7, K8, K13 veya K15'te FAIL alan ve yapılandırma veya makul özel kodla düzeltilemeyen aday elenir. Bu konulardaki PARTIAL kullanıcıya ayrıca sunulur. Diğer konulardaki FAIL ve BLOCKED karşılaştırma tablosunda gösterilir, tek başına eleme sebebi değildir.
+**Sonuçların seçime etkisi** (deneyden önce sabit). Kritik kriterler: K1, K2, K3, K5, K7a (yerel test kimlik sağlayıcıyla federasyon), K8, K11, K13, K15c (hesap sürekliliği). K7b (gerçek Google ve Microsoft) kritik değildir; BLOCKED kalması seçimi engellemez, ama ilk gerçek entegrasyonda sınanır. Aynı tablo *bütünleşik sistem* sütununa da uygulanır.
+
+| Sonuç (kritik kriterde) | Seçime etkisi |
+|---|---|
+| PASS | Seçilebilir |
+| FAIL, deney içinde düzeltilemedi | Aday elenir |
+| FAIL, deney içinde yapılandırma veya özel kodla düzeltildi ve yeniden sınanınca geçti | "PASS (yapılandırma)" veya "PASS (özel kod, N satır)" olarak yazılır; özel kod bizim entegrasyon katmanımızda kalır ve bakım yükü olarak sayılır. Adayın kendi kodunu değiştirmek "düzeltme" sayılmaz |
+| PARTIAL | Kalan risk yazılır; adayın seçilmesi açık kullanıcı kabulü ister |
+| BLOCKED (dış hesap, lisans veya onay eksik) | Engel kalkıp sınanana kadar nihai seçim yapılamaz; ya da kullanıcı riski açıkça kabul eder |
+| NOT TESTED | Nihai seçim yapılamaz; sınanması gerekir |
+
+Kritik olmayan kriterlerdeki FAIL, BLOCKED ve NOT TESTED karşılaştırma tablosunda gösterilir; tek başına eleme sebebi değildir.
+
+**Sağlayıcı değişimi ile K15 ilişkisi:** K15 dört parçaya ayrılır (aşağıdaki tablo). Gerçek bir sağlayıcıdan sağlayıcıya geçiş (K16) yerelde tam sınanamayabilir; bu NOT TESTED olarak kalır. Ama K15c'nin sonucu ayrımı yapar:
+- **Güvenli geçiş yolu olmayan aday** (kimlik verisi dışa aktarılamıyor, kullanıcılar ancak yeniden kayıtla devam edebiliyor): K15c FAIL → elenir.
+- **Geçişte kontrollü yeniden MFA kaydı gerektiren aday** (parola ve hesap taşınıyor, passkey veya TOTP yeniden kaydediliyor): K15c PARTIAL → kullanıcı etkisi yazılır, seçilebilir (kullanıcı kabulüyle).
+- **Parola özeti dışa aktarılamayan aday** (kimlik ve üyelik taşınıyor, herkese zorunlu parola sıfırlama gerekiyor): K15c PARTIAL (zorunlu sıfırlama) → kullanıcı etkisi ve sıfırlama sırasında ele geçirme riski yazılır, seçilebilir (kullanıcı kabulüyle).
+
+Bu iki durum aynı değerlendirilmez.
+
+**Gerçek ve yerel federasyon ayrıdır:** K7'nin sonuçları iki ayrı satırdır.
+- *Yerel test kimlik sağlayıcı* (ör. ikinci bir Keycloak realm'i, OIDC): yerel deney sonucu.
+- *Gerçek Google ve Microsoft:* dış uygulama kaydı gerektirdiği için BLOCKED.
+
+Biri ötekinin sonucu olarak yazılmaz.
 
 **Her özellik için destek sınıfı:** doğal destek; yapılandırmayla destek; özel kod gerekir; ticari lisans gerekir; desteklenmiyor; doğrulanamadı.
 
@@ -158,16 +182,19 @@ Henüz yapılmadı. Deney 13 Aralık 2026'da onaylandı ([D-037](../DECISION-REG
 | K4 | Birden çok doğrulayıcı | En az iki passkey ve bir TOTP; son yöntem kaldırılamaz |
 | K5 | Hesap kurtarma | Kurtarma MFA'yı atlatmaz; kurtarma sonrası oturumlar düşer; bildirim |
 | K6 | Davet ve üyelik yaşam döngüsü | Senaryo 5–7: GET kabul etmez; atomik kabul; kabulde yetki ve politika yeniden denetlenir |
-| K7 | Google ve Microsoft federasyonu | Eşleme `iss + sub` ile; e-posta eşleşmesi birleştirmez; sosyal giriş MFA sayılmaz |
+| K7 | Federasyon: (a) yerel test kimlik sağlayıcı, (b) gerçek Google ve Microsoft | Eşleme `iss + sub` ile; e-posta eşleşmesi birleştirmez; sosyal giriş MFA sayılmaz. (a) ve (b) ayrı satır; (b) BLOCKED (dış uygulama kaydı onaylı değil) |
 | K8 | Güvenli hesap eşleme | Bağlama yalnız oturum açmış ve yeniden doğrulanmış kullanıcıyla; kaldırma ve bildirim |
 | K9 | Kurumsal SSO ve SCIM | Organizasyon başına OIDC ve SAML; SCIM ile kapatma yalnız o organizasyonu etkiler (senaryo 8) |
 | K10 | Hassas işlem doğrulaması | Adayın kademeli yükseltme (`acr`/`max_age` veya eşdeğer) yeteneği; onay kaydı bizim serviste; senaryo 9, 21 |
-| K11 | Oturum iptali ve yetki değişikliği | İptal bir sonraki istekte etkili; yetki değişince bekleyen onaylar düşer |
+| K11 | Oturum iptali ve yetki değişikliği (**zorunlu, bütünleşik sistem**) | Oturum veya üyelik iptali ve yetki değişikliği **bir sonraki istekte** etkili (iptal edilen oturumun belirteci reddedilir, yenileme belirteci çalışmaz); yetki değişince bekleyen onaylar düşer |
 | K12 | Son yönetici ve ikinci onay | Senaryo 4 ve 17; eşik düşürülemez |
 | K13 | D-034 ve satır güvenliği | Adayın oturumu bizim doğrulanmış kapsam fonksiyonumuza bağlanır; İP-3 ve T4 testleri değişmeden geçer |
 | K14 | İletişim altyapısı | Adayın kendi e-postası kapatılabilir; kimlik e-postaları bizim talep sözleşmemizden (D-035) geçer |
-| K15 | Kimlik verisi içe ve dışa aktarımı | Parola özeti (Argon2id veya bcrypt), TOTP tohumu, passkey ve `iss + sub` dışa aktarılır ve başka adaya aktarılır |
-| K16 | Sağlayıcı değiştirme ve çıkış | Adaydan çıkınca kullanıcıların yeniden kayıt olmadan devam edebilmesi (K15 ile); passkey alan bağının (RP ID) bizim alan adımız olması |
+| K15a | Kimlik verisinin dışa aktarımı | Parola özeti ve algoritması, TOTP tohumu, passkey kimlik bilgisi (açık anahtar, kimlik, sayaç), `iss + sub` bağlantıları, kullanıcı ve doğrulanmış e-posta dışa aktarılabilir (kanıt: dışa aktarım dosyası, sırlar maskelenerek incelenir) |
+| K15b | Başka sağlayıcıya içe aktarım | K15a çıktısı başka bir adaya veya bizim modelimize aktarılır; parola yeniden belirlenmeden giriş çalışır |
+| K15c | Hesap sürekliliği (**kritik**) | Geçişten sonra kullanıcı yeniden kayıt olmadan, aynı kullanıcı kimliğiyle devam eder; üyelikler ve roller (bizim veritabanımızda) korunur |
+| K15d | Güvenli yeniden doğrulayıcı kaydı | Taşınamayan doğrulayıcı (ör. farklı alan bağlı passkey) için kontrollü yeniden kayıt: önce kalan güçlü yöntemle giriş, sonra yeni kayıt, bildirim. Güçlü yöntem kalmamışsa kurtarma kuralları uygulanır (bekleme süresi, bildirim, hassas işlem yok); yalnız e-postayla yeniden kayıt kabul edilmez |
+| K16 | Sağlayıcı değiştirme ve çıkış | Passkey alan bağı (RP ID) bizim alan adımız; adayın çıkış yolu belgelenir. Gerçek sağlayıcıdan sağlayıcıya geçiş yerelde tam sınanamazsa NOT TESTED; K15c ve K15d bu satırın kanıtıdır |
 | K17 | İşletim, bakım, kaynak, maliyet | Bellek ve disk ölçülür, eşik konmaz; sürüm yükseltme adımları ve güvenlik duyurusu sıklığı kaydedilir |
 | K18 | Lisans ve ticari kullanım | Kullanılan her özelliğin lisansı; ücretli veya bulut sürüme bağlı olanlar ayrıca işaretlenir |
 | K19 | Kanal atlatma ve kapsam | Senaryo 19–20 |
@@ -180,6 +207,33 @@ Henüz yapılmadı. Deney 13 Aralık 2026'da onaylandı ([D-037](../DECISION-REG
 | Keycloak | 26.8.2 (GitHub latest) | Apache-2.0 | `quay.io/keycloak/keycloak:26.8.2`, linux/amd64 sıkıştırılmış yaklaşık 265 MB | PostgreSQL 18 resmî olarak destekleniyor. Bellek sınırı en az 750 MB önerilir. Port 8080/8443 (9000 sağlık). Geliştirme kipi üretimde kullanılmaz |
 | Logto | v1.47.0 | MPL-2.0 | `ghcr.io/logto-io/logto:1.47.0` (veya `svhd/logto`), sıkıştırılmış yaklaşık 172 MB | Belge PostgreSQL `^14` diyor; 18 "garanti değil" (deneyde ayrıca kaydedilir). npm ile kurulum Node `^26` istiyor (bizde 24); bu yüzden yalnız Docker imajı kullanılır. Port 3001/3002. Belgedeki asgari donanım 2 vCPU, 8 GiB bellek. Yalnız bulut sürümde olanlar: çok kiracı, konsol MFA zorunluluğu, IdP başlatmalı SSO; açık kaynakta en fazla 3 SAML uygulaması |
 | Better Auth | 1.7.30 | MIT (npm) | `better-auth` yaklaşık 2,1 MB; `@better-auth/passkey` (MIT, SimpleWebAuthn'e dayanır); `@better-auth/sso` (MIT, OIDC ve SAML) | Kysely'ye bağımlı. `@better-auth/telemetry` bağımlılığı var: varsayılan davranışı doğrulanıp deneyde kapatılır. SSO'nun self-servis kurulumu ücretli altyapıda; paket MIT |
+
+<a id="kimlik-deney-sonuclari"></a>
+**Sonuçlar (14 Aralık 2026; yerel deney, sentetik kullanıcılar; kod ve sürümler: [foundation-spikes](../../experiments/foundation-spikes/README.md)).** Bütünleşik sistem (bizim servis) sütunu bu turda kurulmadı; K10–K12, K19 ve K20 için *NOT TESTED*.
+
+| Kriter | Keycloak 26.8.2 | Logto 1.47.0 | Better Auth 1.7.30 |
+|---|---|---|---|
+| K1 kimlik alanı ayrımı | PASS (yapılandırma: iki realm; müşteri belirteci personel realm'inde etkisiz) | BLOCKED | PASS (yapılandırma: iki örnek, ayrı şema ve sır; müşteri çerezi personel çerez adıyla yeniden gönderildi, reddedildi) |
+| K2 parola politikası | PASS (yapılandırma: 15+ karakter, kullanıcı adı yasak). Sızmış parola listesi: NOT TESTED | BLOCKED | PASS (yapılandırma: 15+). Sızmış parola eklentisi dış hizmete gidiyor: NOT TESTED |
+| K2 TOTP tekrar kullanımı | **PASS** (doğal: aynı kod ikinci kez reddedildi) | BLOCKED | **FAIL** (doğal: aynı kod 30 saniyelik pencerede ikinci kez kabul edildi ve geçerli oturum açtı; düzeltme denemesi yapılmadı) |
+| K2 passkey (UV denetimi) | NOT TESTED (sanal doğrulayıcı aracı onaylı değil) | NOT TESTED | NOT TESTED |
+| K3 MFA'dan önce erişim yok | PASS (TOTP kurulumu zorunluyken belirteç yok; kurulu TOTP olmadan giriş yok) | BLOCKED | PASS (2FA etkinken parolayla oturum yok; e-posta doğrulaması zorunlu). Hiç MFA kurmamış kullanıcıyı durdurmak bizim servisin işi: NOT TESTED |
+| K4 birden çok doğrulayıcı / yedek kod | NOT TESTED | BLOCKED | PASS (yedek kod tek kullanımlık) |
+| K5 hesap kurtarma | NOT TESTED | BLOCKED | NOT TESTED |
+| K7a yerel IdP ile federasyon / K7b gerçek Google, Microsoft | NOT TESTED (tarayıcı akışı) / BLOCKED | NOT TESTED / BLOCKED | NOT TESTED / BLOCKED |
+| K11 oturum iptali (aday yeteneği) | PASS (çıkış yaptırılınca denetimde etkisiz, yenileme başarısız; devre dışı kullanıcıya yeni belirteç yok). Not: imzalı erişim belirteci süresi dolana kadar imza olarak geçerli; anında iptal için her istekte denetim gerekir | BLOCKED | PASS (iptal edilen oturum bir sonraki istekte geçersiz) |
+| K13 satır güvenliğiyle uyum | NOT TESTED (bütünleşik servis kurulmadı) | NOT TESTED | NOT TESTED |
+| K14 iletişim altyapısı | NOT TESTED | NOT TESTED | PASS (yapılandırma: e-posta bizim geri çağırma fonksiyonumuza gidiyor) |
+| K15a dışa aktarım | PASS (argon2 parola özeti ve TOTP sırrı dışa aktarımda; dosya hassastır) | BLOCKED | PASS (kendi tablolarımızda; parola `salt:hash`, TOTP sırrı şifreli/kodlanmış saklanıyor) |
+| K15b–d, K16 | NOT TESTED | NOT TESTED | NOT TESTED |
+| K17 kaynak | Bellek 425–660 MiB (1 GiB sınırda), imaj 750 MB | Bellek yaklaşık 247 MiB, imaj 992 MB | Uygulama sürecinin içinde; ayrı servis yok |
+| K18 lisans ve dış ağ | Apache-2.0 | MPL-2.0; bazı özellikler yalnız bulut veya lisansla | MIT; telemetri kaynak kodda varsayılan kapalı (kaynak kod doğrulaması); çalışırken yalnız 127.0.0.1:5434'e bağlantı (yerel deney) |
+| PostgreSQL 18 | PASS (çalıştı) | PASS (seed ve çalışma), ama veritabanı rolünde `CREATEROLE` istedi. **Bulgu:** başarısız seed, oluşturduğu rolün parolasını sunucu günlüğüne yazdırdı | PASS |
+
+**Seçime etkisi (sonuçların seçime etkisi tablosuna göre):**
+- **Keycloak:** Kritik kriterlerde FAIL yok. K5, K7a, K8, K13 ve K15c NOT TESTED olduğu için nihai seçim henüz yapılamaz.
+- **Better Auth:** Kritik K2'de FAIL var (TOTP tekrar kullanımı). Kural gereği, düzeltilip yeniden sınanmadıkça elenir. Düzeltme özel kod gerektirir: kod tekrarını kullanıcı başına kaydeden kontrol.
+- **Logto:** İşlevsel kriterler BLOCKED; yönetim konsolu kurulumu gerektiriyor. Nihai seçim yapılamaz.
 
 ## 7. Kararlar ve açık konular
 
@@ -213,4 +267,5 @@ Erişim: 13 Aralık 2026; doğrudan okuma (web-fetch). "Arama özeti" ile işare
 
 | Tarih | Değişiklik |
 |---|---|
+| 14 Aralık 2026 | Deney öncesi düzeltme: K11 zorunlu; aday yeteneği ve bütünleşik sistem ayrı; K15 dörde ayrıldı; sonuçların seçime etkisi tablosu; yerel ve gerçek federasyon ayrımı (gerekçe: kullanıcı talimatı ve bağımsız inceleme) |
 | 13 Aralık 2026 | Deney protokolü (§6) sabitlendi; aday sürüm, lisans ve boyutları kayıt defterinden doğrulandı. Not açıldı; bağımsız incelemenin bulguları ADR'ye işlendi (MFA tabanı, çift onay eşiğinin korunması, acil ve destek erişiminin sınırı, davet, SSO kapsamı, oturum ve OAuth temelleri, API anahtarı, ilk MFA kaydı yarışı; kaynağı arama özeti olan iddiaların etiketlenmesi) |

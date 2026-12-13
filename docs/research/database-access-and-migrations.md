@@ -113,7 +113,28 @@ Deney yalnız ilk ikisini sınar; diğer ikisi sunucuya geçişte yapılır.
 
 ## 6. Kendi deneylerimiz
 
-Yok. Mimari denemede `pg` + elle yazılmış SQL dosyaları kullanıldı; bu kalıp İP-1–İP-4'te sınandı.
+<a id="veritabani-deney-sonuclari"></a>
+**Sonuçlar (14 Aralık 2026; yerel deney, sentetik veri, PostgreSQL 18; kod: [foundation-spikes/db-tools](../../experiments/foundation-spikes/README.md)).** Mevcut İP-1–İP-4 ve T4 test takımları değiştirilmeden yeniden çalıştırıldı (referans).
+
+| Kriter | `pg` (referans) | postgres.js | Kysely + `pg` | Kysely + postgres.js | Python (psycopg) | dbmate |
+|---|---|---|---|---|---|---|
+| V1 izolasyon (satır güvenliği, kapsam yoksa hata, başka işletmeye yazma reddi) | PASS | PASS | PASS | PASS | PASS (yalnız kendi işletmesi, kapsam yoksa hata) | Şema denetimi boşluk bulmadı |
+| V2 kesin ondalık | PASS (metin) | PASS (metin, varsayılan) | PASS (metin) | PASS (metin) | PASS (`Decimal`) | — |
+| V3 aynı bağlantı, havuzda sızıntı yok | PASS | PASS | PASS | PASS | PASS | — |
+| V4 güvenlik nesneleri ileri-geri-ileri | — | — | — | — | — | PASS |
+| V5 dolu veritabanında veri korunması | — | — | — | — | — | PASS (eklemeli değişiklik) |
+| V5 yıkıcı değişikliğin araç tarafından tespiti | — | — | — | — | — | **FAIL** (uyarı yok) |
+| V6 yarım kalan migration | — | — | — | — | — | PASS (dbmate süreci öldürüldü: açık işlem geri alındı, sürüm kaydı yok). **Kontrol:** `transaction:false` migration'da gövde işlendi, sürüm kaydı yazılmadı, yeniden çalıştırma hata verdi |
+| V7 eşzamanlı migration | — | — | — | — | — | PASS (`--migration-lock` ile tek uygulama). Kilitsiz kontrolde ikinci çalıştırmayı yalnız tablo çakışması durdurdu; kilit zorunlu kalmalı |
+| V8 kilit zaman aşımı (politika) | — | — | — | — | — | PASS |
+| V9 PostgreSQL 18 | PASS | PASS | PASS | PASS | PASS | PASS |
+| V10 tek migration otoritesi (politika) | — | — | — | — | PASS (aynı migration'lar) | PASS |
+
+Bulgular:
+- Dört TypeScript yolu da gereksinimleri karşıladı; yollar arasında güvenlik veya doğruluk farkı ölçülmedi.
+- Seçim ölçütü bu yüzden ergonomi, tip güvenliği ve bakım yükü olur.
+- dbmate'te yıkıcı değişiklik tespiti yok. Bunu CI'da bizim migration denetimimizin yapması gerekir (FAIL, araç sınırı).
+- `transaction:false` yarıda kalırsa kısmi değişiklik kalıyor. Bu işaret yalnız tekrar çalıştırılabilir migration'larda kullanılmalı (örneğin `create index concurrently if not exists`) ve CI'da denetlenmeli.
 
 ## 7. Kaynak kaydı
 

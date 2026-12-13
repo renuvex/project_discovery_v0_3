@@ -1,0 +1,7 @@
+{
+  "name": "foundation-spikes",
+  "private": true,
+  "description": "Faz 0 deneyleri (kimlik, veritabanı araçları, sır yönetimi). Ürün kodu değildir. Bkz. README.md",
+  "type": "module",
+  "engines": { "node": ">=24" }
+}

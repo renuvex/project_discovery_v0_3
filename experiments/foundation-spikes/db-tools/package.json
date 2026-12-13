@@ -1,0 +1,16 @@
+{
+  "name": "@foundation-spikes/db-tools",
+  "private": true,
+  "description": "Faz 0 veritabanı araçları deneyi (pg referans; postgres.js, Kysely, dbmate). Ürün kodu değildir.",
+  "type": "module",
+  "scripts": {
+    "test": "node --env-file=../.env --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "dbmate": "2.39.0",
+    "kysely": "0.29.9",
+    "kysely-postgres-js": "5.1.0",
+    "pg": "8.23.1",
+    "postgres": "4.3.0"
+  }
+}

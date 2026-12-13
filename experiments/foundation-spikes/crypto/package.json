@@ -1,0 +1,12 @@
+{
+  "name": "@foundation-spikes/crypto",
+  "private": true,
+  "description": "Faz 0 sır yönetimi deneyi: zarf şifreleme, TypeScript ve Python birlikte çalışması. Ürün kodu değildir.",
+  "type": "module",
+  "scripts": {
+    "test": "node --env-file=../.env --test test/*.test.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

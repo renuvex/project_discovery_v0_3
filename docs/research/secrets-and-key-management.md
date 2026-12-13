@@ -56,7 +56,33 @@ Kabul kriterleri: [Faz 1 kriter 2 ve 3](../PILOT-SLICE.md#faz-1-kabul) (sır hi�
 
 ## 6. Kendi deneylerimiz
 
-Yok. Mimari denemede sırlar depo dışı ortam dosyasında; İP-3'te rol parolaları bellekte rastgele üretiliyor.
+<a id="sir-deney-sonuclari"></a>
+**Sonuçlar (14 Aralık 2026; yerel deney, sentetik sırlar; kod: [foundation-spikes/crypto](../../experiments/foundation-spikes/README.md)).** TypeScript'te 13, Python'da 12 test; hepsi PASS. Bağımsız inceleme bir kritik hata buldu: Aynı şifreleyicide eşzamanlı çağrılar kullanım sınırını aşabiliyordu (sınır 10 iken 53 şifreleme). Hata düzeltildi; onu yakalayan test eklendi ve mutasyonla sınandı.
+
+| Davranış | Sonuç |
+|---|---|
+| TypeScript şifreler, Python çözer; tersi | PASS (20 + 20 değer) |
+| Yanlış işletme, bağlantı (boş dahil), kayıt, amaç veya veri türüyle çözme | PASS (reddedildi; iki dilde) |
+| Değiştirilmiş IV, şifreli metin, etiket; kısaltılmış IV veya etiket | PASS (reddedildi; iki dilde) |
+| Planlı KEK rotasyonu (eşzamanlı okuma ve yazma altında) | PASS |
+| Planlı DEK rotasyonu (eski sürüm yalnız okunur, sonra iptal) | PASS |
+| Kullanım sınırı: 3 TypeScript + 2 Python süreci aynı anda blok ayırıyor | PASS (her süreç, Python dahil, bloklarını aldı; bloklar çakışmadı) |
+| Kullanım sınırı dolunca | PASS (şifreleme durdu; kullanılmayan kalan iade edilmedi) |
+| Tek nesnede 50 eşzamanlı şifreleme | PASS (düzeltmeden sonra; tam 8 kullanım ayrıldı, tam 8 şifreleme yapıldı) |
+| 1'den küçük blok boyutu | PASS (reddedildi; ikinci incelemenin bulgusu düzeltildi) |
+| Anahtarın işletmeye bağlı olması | PASS (başka işletmenin verisi için kullanım reddedildi; iki dilde) |
+| Anahtar kaybı | PASS (anahtar yoksa güvenli tarafta duruyor; yedekle kurtarılıyor; yedek de yoksa kurtarılamıyor; belgelenmiş sınır) |
+| KEK ihlali: yeni KEK, yeni DEK, yeniden şifreleme, iptal | PASS (eski DEK'e bağlı veri kalmadı) |
+| Sırların günlük kayıtlarına, hata mesajlarına ve depoya girmemesi | PASS (yakalanan çıktı ve deney klasörü tarandı) |
+
+Mutasyon denemeleri: AAD'den amaç alanı iki dilde birden çıkarılınca AAD bağlama testi kaldı. Kullanım hakkı alma işlemi bir beklemeden sonraya taşınınca (eski hata) eşzamanlılık testi kaldı.
+
+Deneyde çıkan işletim kuralı: Planlı DEK rotasyonunda eski sürüm yalnız okunur yapıldıktan sonra, sürmekte olan yazmaların bitmesi için bir bekleme süresi tanınır. Yeniden şifreleme taraması ve iptal ondan sonra yapılır; yoksa son anda eski sürümle yazılan bir kayıt iptalle okunamaz hale gelebilir (ikinci incelemenin bulgusu; yalnız kod okuması, test edilmedi).
+
+Sınananlar dışında kalanlar:
+- Yönetilen anahtar servisine geçiş.
+- Yedekten geri yüklemenin sayacı geri alması.
+- Gerçek ikas kimlik bilgisiyle çalışma.
 
 ## 7. Öneri ve açık konular
 
@@ -67,13 +93,14 @@ Yok. Mimari denemede sırlar depo dışı ortam dosyasında; İP-3'te rol parola
 | 1 | Anahtar ve sır envanteri | §1 tablosu. Her kayıt: sahip modül, kapsam (platform, işletme, personel), saklama yeri, döndürme süresi, iptal yolu. Kullanılmadığı sanılanlar dahil (Cloudflare dersi) | Taslak |
 | 2 | Ana anahtar ve veri anahtarı | Ana anahtar yalnız veri anahtarlarını şifreler, veriyi asla. Veri anahtarı işletme ve veri türü başına; şifreli halde verinin yanında, anahtar kimliğiyle saklanır | Tasarım |
 | 3 | Müşteri ve personel anahtarlarının ayrılması | Ayrı ana anahtarlar; personel alanının anahtarı müşteri verisini çözemez | Tasarım |
-| 4 | AES-GCM nonce güvenliği | Her şifrelemede 96 bitlik rastgele nonce. Aynı anahtarla ileti sayısı sınırlanır; sınıra yaklaşınca veri anahtarı yenilenir (anahtar başına kullanım sayacı). Nonce hiçbir zaman sayaçla elle üretilmez. Kesin sınır seçimden önce NIST SP 800-38D'den doğrulanır (okunmadı) | Açık |
-| 5 | AAD ile bağlama | Şifreli değer, AAD olarak işletme kimliği, bağlantı kimliği, veri türü ve biçim sürümüyle şifrelenir. Başka satıra veya işletmeye kopyalanan şifreli değer çözülmez | Tasarım |
+| 4 | AES-GCM nonce ve anahtar başına kullanım sınırı | **Doğrulandı (resmî standart, NIST SP 800-38D, Kasım 2007, yürürlükte; 2024'teki revizyon notu bir plan, yürürlükteki değişiklik değil):** IV 96 bit önerilir (§5.2.1.1). Rastgele (RBG tabanlı) IV kullanıldığında bir anahtarla yapılan toplam şifreleme sayısı, bütün süreçler dahil **2^32'yi aşamaz** (§8.3); bu küresel şart yerel sınırlarla sağlanır. **Tasarım:** Her şifrelemede 96 bit rastgele IV. Veri anahtarı başına kullanım sayacı veritabanında tutulur; her süreç blok halinde (ör. 2^16) kullanım hakkı ayırır. Yeniden başlatmada veya hatada kullanılmamış hak geri alınmaz, harcanmış sayılır (ihtiyatlı). Anahtar 2^28'e ulaşmadan yenilenir. Ayırma, şifrelemeden önce ayrı bir işlemde kesinleşir; sayaç deposuna ulaşılamazsa şifreleme durur (güvenli tarafta). Yedekten geri yükleme sayacı geri alabilir; 2^28 ile 2^32 arasındaki 16 katlık pay bunu karşılar. Pratikte işletme ve veri türü başına anahtarla bu sınıra yaklaşılmaz | Tasarım; sayaç deneyde *sınanmadı* |
+| 5 | AAD ile bağlama | AAD sabit sırayla şunları içerir: biçim sürümü, işletme kimliği, bağlantı kimliği (varsa), **değişmez kayıt kimliği**, **alanın amacı** (ör. `ikas.client_secret`), veri türü. Böylece şifreli değer başka satıra, başka alana, başka işletmeye veya başka amaca kopyalanınca çözülmez. Kodlama kanoniktir: sabit sıralı JSON dizisi, boş bağlantı için açık `null`, kimlikler sınırlı karakter kümesiyle denetlenir (JSON tırnaklaması alan sınırlarını belirsiz bırakmaz). Kayıt kimliği hiç değişmeyen birincil anahtardır ve şifrelemeden önce var olmalıdır | Deneyde sınanır |
 | 6 | Biçim sürümlemesi | Zarf: biçim sürümü, algoritma, anahtar kimliği ve sürümü, nonce, şifreli metin, etiket. Eski sürümler okunabilir kalır, yazma yalnız güncel sürümle yapılır | Tasarım |
 | 7 | TypeScript ve Python birlikte çalışması | Zarf biçimi `contracts/` altında JSON şeması olarak tanımlanır. İki dilde aynı test vektörleri (İP-1 kalıbı) | Açık (deney) |
-| 8 | Döndürme sırasında eşzamanlılık | Yeni anahtar sürümü önce "okunabilir", sonra "yazma için etkin" olur. Yeniden şifreleme işi kuyrukta, satır başına ve tekrar zararsız çalışır. Eski sürüm, hiçbir kayıt ona bağlı kalmayınca emekliye ayrılır | Tasarım |
+| 8 | Planlı KEK (ana anahtar) rotasyonu | Yeni KEK sürümü oluşturulur; DEK'ler yeni KEK ile yeniden sarılır, veri yeniden şifrelenmez. İş kuyrukta, satır başına, tekrar zararsız. Rotasyon sırasında eski ve yeni KEK ile sarılmış DEK'ler birlikte **okunabilir**; yeni sarmalar yalnız yeni KEK ile yapılır. Eski KEK, ona bağlı DEK kalmayınca emekliye ayrılır | Deneyde sınanır |
+| 8b | Planlı DEK rotasyonu | Kullanım sınırına (2^28) yaklaşınca veya süre dolunca yeni DEK sürümü "etkin" olur; eski sürüm **yalnız okunur** (yeni yazma yok, satır 6). Veri, iş kuyruğunda yeni DEK ile yeniden şifrelenir; eski sürüm ona bağlı veri kalmayınca kaldırılır | Deneyde sınanır |
 | 9 | Anahtar kaybı ve felaket kurtarma | Ana anahtarın en az iki ayrı yerde yedeği; yedekten geri yükleme düzenli denenir (T7). Ana anahtar kaybı, işletme kimlik bilgilerinin kaybıdır; işletmeler yeniden bağlanır (veri kaybolmaz, yalnız sırlar). Sunucuda yönetilen servisin silme koruması | Açık |
-| 10 | Sızan anahtarın iptali | Sızan veri anahtarı: o işletmenin sırları yeniden şifrelenir ve dış kimlik bilgileri döndürülür. Sızan ana anahtar: bütün veri anahtarları yeni ana anahtarla yeniden şifrelenir, bütün dış kimlik bilgileri döndürülür. Etki işletme başına anahtarla sınırlanır | Tasarım |
+| 10 | DEK ihlali ve KEK ihlali (planlı rotasyondan ayrı) | **DEK ihlali:** O DEK ile şifrelenmiş veri yeni bir DEK ile **yeniden şifrelenir**; eski DEK iptal edilir; o veride saklanan dış kimlik bilgileri (ör. ikas sırrı) sağlayıcıda döndürülür. Eski şifreli kopyalar ve yedekler açığa çıkmış sayılır. Etki o DEK'in işletmesi ve veri türüyle sınırlıdır. **KEK ihlali:** O KEK'in sardığı bütün DEK'lerin de açığa çıkmış olabileceği varsayılır; etki **o KEK'in sardığı bütün işletmelerdir**. Yalnız yeniden sarmak **yetmez**: yeni KEK oluşturulur, etkilenen her veri yeni DEK'lerle yeniden şifrelenir, eski DEK'ler ve KEK iptal edilir, bütün dış kimlik bilgileri döndürülür; yedeklerdeki eski şifreli kopyalar açığa çıkmış sayılır | Tasarım; ihlal akışı deneyde kısmen sınanır |
 | 11 | Yedek, kayıt ve kuyruktaki sırlar | Kuyruk yükünde, günlük ve hata kayıtlarında, iz verisinde düz sır yok (D-035 netleştirmesi); yalnız kimlik veya şifreli değer. Yedekler şifreli değerleri içerir; ana anahtar yedekle aynı yerde tutulmaz. Kayıt filtresi bilinen sır biçimlerini maskeler | Tasarım |
 | 12 | Yerelden yönetilen servise geçiş | Uygulama "ana anahtar sağlayıcısı" arayüzünü kullanır (yerel dosya veya yönetilen servis). Geçişte yalnız veri anahtarları yeni ana anahtarla yeniden şifrelenir; veri yeniden şifrelenmez | Tasarım |
 | 13 | Anahtar silerek veri silmenin sınırları | İşletme anahtarını silmek o işletmenin şifreli alanlarını okunamaz yapar. Ama şifrelenmemiş kopyaları (analitik, önbellek, dışa aktarılmış dosya, sağlayıcıdaki kayıt, yedeğin anahtarlı eski hali) silmez. Bu yüzden T18 silme akışının yerine geçmez, tamamlayıcıdır | Açık (T18) |
@@ -87,6 +114,7 @@ Erişim: 13 Aralık 2026, doğrudan okuma.
 
 | Kaynak | Kanıt sınıfı | Sınırı |
 |---|---|---|
+| [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final) (Kasım 2007; PDF metni okundu: §5.2.1.1, §8.2, §8.3) | Resmî standart | 2024 revizyon notu bir plan, yürürlükteki metin değil |
 | [NIST SP 800-57 Pt 1 Rev 5](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final) | Resmî standart | Yalnız özet |
 | [AWS KMS concepts](https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html) | Resmî teknik belge | "Zarf şifreleme" adı sayfada geçmiyor |
 | [Windows DPAPI-NG](https://learn.microsoft.com/en-us/windows/win32/seccng/cng-dpapi) | Resmî teknik belge | Temel DPAPI sınırları okunmadı |
@@ -101,4 +129,5 @@ Erişim: 13 Aralık 2026, doğrudan okuma.
 
 | Tarih | Değişiklik |
 |---|---|
+| 14 Aralık 2026 | Deney öncesi düzeltme: AAD'ye kayıt kimliği ve alan amacı; planlı KEK rotasyonu, DEK ihlali ve KEK ihlali ayrı; NIST SP 800-38D'den doğrulanmış nonce ve kullanım sınırı |
 | 13 Aralık 2026 | Not açıldı; 14 maddelik tasarım ve açık konular tablosu eklendi |

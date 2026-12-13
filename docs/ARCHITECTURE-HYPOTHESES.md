@@ -261,10 +261,10 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
      | İstek kapsamı | Kurulduğu kanıt | Açtığı veri nesnesi sınıfları | Açmadıkları |
      |---|---|---|---|
      | işletme | Oturum + o işletmede üyelik, veya işin işletmesi | *işletme* (alan A) | Başka işletme |
-     | organizasyon | Oturum + organizasyon üyeliği | Organizasyon ayarı, SSO ve SCIM yapılandırması, organizasyon üyelikleri (*kontrol* sınıfı, alan B) | İşletme verisi. Bir işletmenin üyeliğini değiştirmek işletme kapsamlı karardır; organizasyon yöneticisi kendini işletmeye ekleyemez; işletme sahibinin onayı gerekir. Bu, D-006 madde 2'ye dayanan **yeni bir kural önerisidir** (D-006 bunu açıkça yazmıyor). Konsolide rapor işletme başına okunur |
+     | organizasyon | Oturum + organizasyon üyeliği | Organizasyon ayarı, SSO ve SCIM yapılandırması, organizasyon üyelikleri (*kontrol* sınıfı, alan B) | İşletme verisi. Bir işletmenin üyeliğini değiştirmek işletme kapsamlı karardır; organizasyon yöneticisi kendisine doğrudan veya dolaylı yoldan (başka hesap, rol, grup, SCIM eşlemesi veya otomatik katılım ayarı) işletme üyeliği ya da işletme verisi erişimi veremez; işletme sahibinin veya açıkça yetkilendirilmiş bağımsız bir onaylayıcının onayı gerekir ([D-037](DECISION-REGISTER.md#onaylı-kararlar), 14 Aralık 2026; D-006 madde 2 ve D-034 korunur). Konsolide rapor işletme başına okunur |
      | kullanıcı hesabı | Oturum | Kendi profili, giriş yöntemleri, oturumları, tercihleri (*kontrol*, alan B) | Başka kullanıcı, her işletme verisi |
      | işletme (makine) | Servis kimliği veya kişisel API anahtarı ([API anahtarları](#api-anahtarlari)); sağlayıcı olayında bağlantı → işletme kesin eşlemesi ve imza (D-034 K1) | Anahtarın veya bağlantının işletmesinde, verilen rolle sınırlı *işletme* verisi | Başka işletme; kullanıcı hesabı ve organizasyon işlemleri |
-     | platform | Personel oturumu + personel rolü | Platform görevleri; *sistem*; *platform sahibi şirket verisi* (alan C); personel rolüne göre *kontrol* sınıfındaki platform hesap verisi (alan B: kullanıcı, organizasyon, abonelik yönetimi); *ürün analitiği* (alan D, yalnız analitik rolü); *denetim kaydı* (alan E, yalnız denetçi rolü) | **Müşteri işletme verisi.** Yalnız destek erişim izniyle, süreli bir işletme kapsamına girilir |
+     | platform | Personel oturumu + personel rolü | Platform görevleri; *sistem*; *platform sahibi şirket verisi* (alan C); personel rolüne göre *kontrol* sınıfındaki platform hesap verisi (alan B: kullanıcı, organizasyon, abonelik yönetimi); *ürün analitiği* (alan D, yalnız analitik rolü); *denetim kaydı* (alan E, yalnız denetçi rolü) | **Müşteri işletme verisi** (yalnız destek erişim izniyle, süreli bir işletme kapsamına girilir). **Müşteri hesabının ve organizasyonunun güvenlik ayarları:** personel, hangi rol veya acil erişimle olursa olsun, müşteri kullanıcısının e-postasını, giriş yöntemlerini, MFA'sını, üyeliklerini ve rollerini; organizasyonun SSO, SCIM ve kimlik sağlayıcı ayarlarını **değiştiremez**. Personelin yapabileceği tek şey, gerekçeli ve denetim kayıtlı olarak, müşteriye bildirimle **askıya almak veya kilitlemektir** (yetkiyi daraltan, güvenli yönde işlem) |
      | herkese açık | Kimlik yok, hız sınırı | Kayıt, giriş, sıfırlama talebi, bülten aboneliği; yalnız kendi tek işi | Her şey |
      | belirtece bağlı (eylem) | Tek kullanımlık, süreli belirteç | Belirtecin taşıdığı tek işlem: sıfırlama, davet kabulü, doğrulama | Her şey |
      | belirtece bağlı (amaçlı bağlantı) | İmzalı, amaca bağlı, tekrar kullanılabilir bağlantı | Yalnız o alıcının tercih merkezi ve tek tık çıkma (RFC 8058) | Her şey |
@@ -354,11 +354,11 @@ Bunlardan biri ötekinin yerine geçmez: kimlik doğrulama yetki vermez, onay ye
   - **Yaşam döngüsü aşamaları ayrıdır:** (1) kayıt (kimlik oluşturma); (2) hesap doğrulama (e-posta); (3) MFA kaydı; (4) işletmeye üyelik (davet kabulü veya işletme oluşturma); (5) işletme verisine erişim. (5)'e, (3) tamamlanmadan geçilmez. MFA kaydını kayıt sırasında, henüz hiçbir üyelik yokken istemek, ele geçirme penceresini en aza indirir ([ilk MFA kaydı](#ilk-mfa-kaydi)).
   - **Yöntem önceliği:** passkey öncelikli; TOTP desteklenir; kurtarma kodları ve ikinci doğrulayıcı önerilir.
   - **Ayrı politikalar:** Müşteri, personel ve makine kimliklerinin politikaları ayrıdır (aşağıda).
-  - **Açık öneri (onaylı kararı değiştirmez):** D-037 tabanı işletme üyeliği üzerinden korunan verileri kapsıyor. Organizasyon kapsamındaki yöneticiler (SSO, SCIM, organizasyon üyelikleri) bu ifadenin dışında kalıyor. Tabanın organizasyon kapsamını kullanan bütün insan kullanıcılara genişletilmesi önerilir; ayrı kullanıcı kararıdır.
+  - **Organizasyon yönetimi (14 Aralık 2026 genişletmesi, D-037):** Korunan organizasyon yönetim işlemlerini yapabilen bütün insan kullanıcılar da MFA tabanına tabidir. SSO, SCIM, üyelik ve organizasyon güvenlik politikasını yöneten hesaplar: organizasyon kapsamındaki her yazma işlemi, oturumda MFA ile doğrulanmış olmayı ister (yalnız kayıtlı olması yetmez). SSO, SCIM ve kimlik sağlayıcı değişiklikleri bizim G3 faktörümüzü ister; değiştirilen kimlik sağlayıcının kendi MFA beyanı bu işlemler için sayılmaz. "Korunan organizasyon yönetim işlemi", işlem kataloğunda organizasyon kapsamlı ve yazma türündeki her işlemdir.
 
 <a id="islem-guvenligi"></a>
 *Ortak işlem güvenliği politikası (D-034 işlem kataloğunun parçası).* Kataloğun her işlemi bir güvenlik profili taşır:
-- **Gerekli doğrulama gücü:** G1 tek faktör, G2 çok faktör, G3 oltalamaya dayanıklı ve kullanıcı doğrulamalı (UV bayrağı sunucuda denetlenen passkey veya donanım anahtarı; UV yoksa G3 sayılmaz), G4 cihaza bağlı (eşitlenmeyen) donanım anahtarı; doğrulama belgesi (attestation) ve izinli model listesiyle (AAGUID) kanıtlanır.
+- **Gerekli doğrulama gücü:** G1 tek faktör, G2 çok faktör, G3 oltalamaya dayanıklı ve kullanıcı doğrulamalı (UV bayrağı sunucuda denetlenen passkey veya donanım anahtarı; UV yoksa G3 sayılmaz), G4 cihaza bağlı (eşitlenmeyen) donanım doğrulayıcısı; güvenilir bir köke (FIDO MDS veya üretici) zincirlenen doğrulama belgesi (attestation), izinli model listesi (AAGUID) ve BE=0 ile kanıtlanır; `none` ve kendi kendine doğrulama belgesi kabul edilmez.
 - **Güncellik:** son doğrulamadan bu yana geçebilecek en uzun süre.
 - **İzin verilen yöntemler** ve **gerekli oturum güvence düzeyi.**
 - **Risk sinyalleri:** yeni cihaz, yeni konum, yakın zamanda kurtarma yapılmış olması, yöntem değişikliği. Sinyal kanıt değildir; yalnız ek doğrulama tetikler (NIST §5.3).
@@ -373,7 +373,7 @@ Kurallar:
 - **Onay yetki değildir:** İşlem yürütülmeden hemen önce yetki ve güncel güvenlik politikası sunucuda yeniden denetlenir (D-034 K2).
 - **İkinci onaylayıcı:** İsteyen kişi olamaz, o işlem için yetkili olmalı, kendisi de güncel bir yeniden doğrulamadan geçer. İstek süresi dolunca düşer (Google Ads: 20 gün). Destek ekibi onayı atlatamaz.
 - **Tek yöneticili başlangıç (kalıcı kural, pilot istisnası değil):** Kilitlenmeyi önlemek için ikinci onay ancak en az iki **uygun** onaylayıcı varsa zorunlu olur. Google Ads bu eşiği üçten fazla yöneticide uyguluyor (arama özeti); bizim eşiğimiz ürün kararıdır. Tek uygun onaylayıcı varken işlem ek bekleme süresi ve bildirimle yapılır. Bildirim işletmenin bütün üyelerine ve kurtarma kişisine gider; bekleme bildirimden iptal edilebilir.
-- **Eşik yapışkandır:** İşletmede bir kez iki veya daha çok uygun onaylayıcı olduysa, sayının 1'e düşmesi hangi yolla olursa olsun (rol düşürme, SCIM veya kimlik sağlayıcıdan kapatma, kurtarma sonrası bekleme, MFA sıfırlama) tek yönetici yolunu açmaz. Bu durumda çift onay gereken işlemler ya ikinci uygun onaylayıcı gelene kadar bekler ya da [erişim sürekliliği kurtarmasıyla](#erisim-surekliligi) çözülür.
+- **Eşik yapışkandır:** İşletmede bir kez iki veya daha çok uygun onaylayıcı olduysa, sayının 1'e düşmesi hangi yolla olursa olsun (rol düşürme, SCIM veya kimlik sağlayıcıdan kapatma, kurtarma sonrası bekleme, MFA sıfırlama) tek yönetici yolunu açmaz. Bu durumda çift onay gereken işlemler ya ikinci uygun onaylayıcı gelene kadar bekler ya da [erişim sürekliliği kurtarmasıyla](#erisim-surekliligi) çözülür (o yol kapalıyken bekler). Aynı yapışkan kural organizasyon kapsamındaki çift onaylı işlemler için de geçerlidir. SCIM veya kimlik sağlayıcıdan kapatma erişimi **anında** kaldırır (güvenlik önce gelir), ama eşik politikasını düşürmez.
 - **Eşik düşürülemez:**
   - Onaylayıcıyı kaldırmak, rolünü düşürmek veya onay politikasını gevşetmek de çift onay ister.
   - Onaylayıcı sayısı istek anında sabitlenir.
@@ -505,7 +505,7 @@ Her istisna denetim kaydında istisna olarak işaretlenir. İstisna listesi kull
 - **Diğer durumlar:**
   - Mevcut üyeye tekrar davet yeni üyelik açmaz.
   - Davet değiştirilince eski bağlantı geçersiz olur; reddetme ve süre dolumu kaydedilir.
-- **Erişim e-posta adresinden gelmez:** Doğrulanmış e-posta veya şirket alan adı tek başına hiçbir işletmeye erişim vermez. Alan adıyla otomatik katılım ancak doğrulanmış alan adı ve organizasyon yöneticisinin açık ayarıyla mümkündür (kurumsal genişleme).
+- **Erişim e-posta adresinden gelmez:** Doğrulanmış e-posta veya şirket alan adı tek başına hiçbir işletmeye erişim vermez. Alan adıyla otomatik katılım, SCIM veya grup eşlemesi **tek başına hiçbir işletme üyeliği oluşturamaz**. Bir işletme rolüne eşleme ancak o işletmenin sahibinin veya onun atadığı bağımsız onaylayıcının onayıyla kurulur; eşlemeyi değiştirmek işletme kapsamlı bir işlemdir (kurumsal genişleme). Bağımsız onaylayıcıyı işletme sahibi atar; organizasyon yöneticisi veya onun davet ettiği kişiler olamaz.
 - **E-posta kimlik değildir:** Değiştirmek yeniden doğrulama, yeni adresin doğrulanması ve eski adrese bildirim ister. Başka bir çalışana yeniden verilen kurumsal adres, eski hesaba yalnız e-postayla erişim sağlamaz; MFA tabanı sayesinde ikinci faktör her zaman gerekir. SSO organizasyonlarında kimlik kimlik sağlayıcının `sub` değeridir.
 - **Ayrılma ve devir:** İşten ayrılma ve üyelik kaldırma o kapsamdaki oturum yetkisini anında düşürür (D-034 K6). Sahiplik devri alıcının kabulü ve her iki tarafın yeniden doğrulamasıyla olur.
 - **Hesap silme:** Hesap silme, hesabın son sahip olduğu işletmeler için önce devir veya işletme silme kararını ister.
@@ -522,6 +522,7 @@ Her istisna denetim kaydında istisna olarak işaretlenir. İstisna listesi kull
   - kurumsal kimlik sağlayıcı kesintisi (organizasyonun tanımladığı yedek sahip girişi).
 - **Kurtarma alternatif bir kapı değildir:** NIST AAL2 kurtarması ya iki ayrı yoldan gelen iki kurtarma kodu, ya bir kod ile kalan bir doğrulayıcı, ya da kimliğin yeniden kanıtlanmasını ister.
 - **İlk MFA kaydı yarışı:** Parolayı ele geçiren saldırgan, yalnız parolalı hesapta veya davet kabulünde kendi TOTP'sini önce kaydedebilir. Bunu önlemek için ilk kayıt taze e-posta onayı ve bildirim ister; yeni kaydedilen faktör bekleme süresince hassas işlemlerde G2 sayılmaz.
+- **İki ayrı güven sınırı:** *Destekle kimlik kurtarma*, bir kişinin **kendi hesabına** tekrar girmesini sağlar; hiçbir işletmede üyelik veya rol vermez, yalnız mevcut üyeliklerine (MFA tabanı ve bekleme süresiyle) geri döner. *Erişim sürekliliği kurtarması* ise **işletmenin** yönetimini sürdürür ve yeni sahip üyeliği oluşturabilir; bu yüzden sahiplik kanıtı ister. Biri diğerinin yerine kullanılamaz. Personel acil erişimi ikisini de başlatamaz.
 - **Destekle kurtarma (yalnız bütün yöntemler kaybolunca; kimlik kanıtlama yöntemi tanımlanana kadar kapalıdır):** Bu sürede tek yol, işletme sahibinin kişiyi kaldırıp yeniden davet etmesi veya erişim sürekliliği kurtarmasıdır. Tanımlandığında şu adımlarla çalışır:
   - kimlik kanıtlama;
   - iki personelin onayı;
@@ -542,7 +543,7 @@ Her istisna denetim kaydında istisna olarak işaretlenir. İstisna listesi kull
 
 | Durum | Davranış |
 |---|---|
-| Tek yönetici | Çift onay gereken işlem bekleme süresi ve bütün kanallara bildirimle yürür; bekleme bildirimden iptal edilebilir (pilot istisnası) |
+| Tek yönetici (hiç iki uygun onaylayıcısı olmamış işletme) | Çift onay gereken işlem bekleme süresi ve bütün kanallara bildirimle yürür; bekleme bildirimden iptal edilebilir. Kalıcı kuraldır, pilot istisnası değildir. **Bir kez çift onaya geçmiş işletme hiçbir yolla bu satıra dönmez** (eşik yapışkan) |
 | İkinci yönetici henüz onaylayıcı olamıyor (yeni eklendi) | Uygun onaylayıcı sayısı 1 kalır; tek yönetici yolu geçerlidir. Yeni yönetici onaylayamaz, bu yüzden kendi eklediği ikinci hesapla onaylatamaz |
 | Onaylayıcı isteği reddeder | İstek biter. Aynı istek bekleme süresinden sonra yeniden açılabilir. Ret üst yola taşınmaz ve atlatılmaz. Tekrarlanan reddetme bir denetim sinyalidir |
 | Bir yönetici ayrıldı veya ulaşılamıyor | Onu kaldırmak da çift onay ister. Onaylayan yoksa erişim sürekliliği kurtarması devreye girer (aşağıda); personel ulaşılamayan yöneticiye ulaşma girişimlerini belgelemek zorundadır |
@@ -551,7 +552,9 @@ Her istisna denetim kaydında istisna olarak işaretlenir. İstisna listesi kull
 
 **Erişim sürekliliği kurtarması** (yavaş ama güvenli yol):
 1. Talep, işletmenin kalan bir üyesinden veya kimliği doğrulanan bir başvurandan gelir.
-2. İşletmeye sahiplik kanıtlanır: bağlı sağlayıcı hesabında sahiplik, ticari belge veya önceden tanımlanmış kurtarma kişisi. Kanıt yöntemi ürün kararıdır.
+2. İşletmeye sahiplik kanıtlanır: bağlı sağlayıcı hesabında sahiplik, ticari belge veya önceden tanımlanmış kurtarma kişisi. Kanıt yöntemi ürün kararıdır. **Kanıt yöntemi tanımlanıp onaylanana kadar bu yol kapalıdır;** sahiplik kanıtlanmadan hiçbir yol (acil erişim ve komut satırı kurtarması dahil) yeni sahip üyeliği oluşturamaz.
+
+   **Kapalıyken sonucu (kabul edilmiş risk):** Yol kapalıyken "onaylayan yok", "bütün yöneticiler erişimi kaybetti" ve "SSO dışı acil sahip yok" durumlarının **çözümü yoktur; işletme yönetimi kalıcı olarak kilitlenir** (veri silinmez, salt okunur erişimi olan üyeler sürer). Bu risk pilotta kabul edilir; sahiplik kanıtı yönteminin tanımlanması kullanıcıya açılış öncesi kapıdır.
 3. İki personel onay verir.
 4. Uzun bir bekleme süresi uygulanır (ör. 7 gün).
 5. Bütün mevcut yönetici ve üyelere bildirim gider. Bekleme içinde herhangi bir yönetici bildirimden iptal edebilir.
@@ -616,8 +619,8 @@ Her iki türde istek denetim kaydına anahtar kimliğiyle yazılır; anahtarın 
 7. **Davet saldırıları:** İletilen, çalınan, yeniden kullanılan veya eşzamanlı kabul edilen davet; tarayıcının otomatik açması; mevcut üyeye tekrar davet; kabul anında yetki değişimi.
 8. **Organizasyon kapsamı:** Organizasyon SSO veya SCIM'inin diğer organizasyondaki erişimi bozmaması; kimlik sağlayıcı ekleme ve otomatik eşleme saldırısı.
 9. **Kurtarma ve onay:** Sosyal giriş veya kurtarma yoluyla MFA'nın atlatılmaması; onayın parametre değişiminde ve tekrar kullanımda geçersizliği; owner'ın kontrollerden muaf olmaması.
-10. **Personel erişimi:** Acil erişimin müşteri verisini açmaması; sözleşmesel dayanak yolunun ikinci onay ve bildirim olmadan çalışmaması; çift onay eşiğinin onaylayıcı kaldırılarak düşürülememesi.
-11. **Oturum ve federasyon temelleri:** girişte ve kademeli yükseltmede yeni oturum kimliği; MFA öncesi yarım oturumun hiçbir erişimi olmaması; OAuth `state`, `nonce`, PKCE, tam yönlendirme adresi, `iss` karışma denetimi, açık yönlendirme yapmayan dönüş adresi; API, mobil ve uzantı belirteçlerinin kısa ömürlü veya anında doğrulanabilir olması ve yenileme belirtecinin döndürülmesi.
+10. **Personel erişimi:** Acil erişimin müşteri verisini açmaması; hiçbir personel rolünün müşteri kullanıcısının e-postasını, giriş yöntemini, MFA'sını, üyeliğini veya organizasyonun SSO/SCIM ayarını değiştirememesi (yalnız askıya alma ve kilitleme); sözleşmesel dayanak yolunun ikinci onay ve bildirim olmadan çalışmaması; çift onay eşiğinin onaylayıcı kaldırılarak düşürülememesi.
+11. **Oturum ve federasyon temelleri:** girişte ve kademeli yükseltmede yeni oturum kimliği; MFA öncesi yarım oturumun hiçbir erişimi olmaması; OAuth `state`, `nonce`, PKCE, tam yönlendirme adresi, `iss` karışma denetimi, açık yönlendirme yapmayan dönüş adresi; API, mobil ve uzantı belirteçleri her istekte sunucu tarafındaki oturum veya iptal durumuna karşı denetlenir (iptal bir sonraki istekte etkili, K11); kısa ömür tek başına yetmez; yenileme belirteci döndürülür.
 12. **Kaba kuvvet ve hesap tespiti:** parola denemesi ve kimlik bilgisi doldurma sınırı, sızmış parola denetimi; TOTP deneme sınırı ve geçerlilik penceresinde tekrar kullanımın reddi; kayıt, giriş, davet ve sıfırlamada aynı yanıt.
 13. **API anahtarı yaşam döngüsü:**
     - sahibi kullanıcı mı, işletmenin servis öznesi mi;
@@ -778,7 +781,7 @@ Gerekçe: Araştırma ortamındaki modeller üretimdeki finansal sonuçları do�
 
 | Yetenek | Erken belirlenecek ortak sözleşme | Uygulama aşaması | Not |
 |---|---|---|---|
-| Organizasyon, işletme ve kullanıcı yönetimi | Personel rolleri, destek erişim izni, denetim kaydı | Kimlik koduyla asgari işlemler (betik veya basit iç sayfa); arayüz İz C | D-006, D-034 |
+| Organizasyon, işletme ve kullanıcı yönetimi (personel yalnız görüntüleme, askıya alma ve kilitleme yapar; müşterinin kimlik ve güvenlik ayarlarını değiştiremez, [platform kapsamı](#kapsam-turleri)) | Personel rolleri, destek erişim izni, denetim kaydı | Kimlik koduyla asgari işlemler (betik veya basit iç sayfa); arayüz İz C | D-006, D-034 |
 | Abonelik, ödeme ve kendi gelirimiz | Paket ve özellik erişimi (D-011) | İz C | Faturalama sağlayıcısı ayrı karar |
 | Panel içi duyuru, bildirim ve fırsatlar | İçerik varlığı (çok dilli, D-024), hedefleme kuralı (paket, rol, segment), uygun olma değerlendirmesi | İz B sonrası | E-posta değil; İYS kapsamı dışında, KVKK geçerli |
 | Hedefli içerik yayınlama | Uygun olma değerlendirmesi: D-011 paketi, D-031 kullanılabilirlik ve bayrak tek noktada değerlendirilir | İz B ile | — |
@@ -822,7 +825,7 @@ Gerekçe: Araştırma ortamındaki modeller üretimdeki finansal sonuçları do�
 - **Oluşturma:** Personel gerekçe ve talep numarasıyla ister.
 - **Kapsam:** işletme, veri alanı ve işlem; varsayılan olarak salt okunur ve maskeli.
 - **Süre:** Kısa ve uzatılamaz; yeni istek gerekir.
-- **Onay:** Müşteri onayı ve ikinci personelin onayı. Müşteri tarafında onaylayan kişi o işletmede destek izni verme yetkisine sahip olmalı ve taze G2 doğrulamasından geçmelidir; izin kapsamı onaylayanın kendi yetkisini aşamaz (yetki devri kuralı). **Sözleşmesel dayanak yolu:** Mimari olarak desteklenir (ikinci personel ve güvenlik rolünün onayı, müşteriye her durumda bildirim). Ama hukuki değerlendirme (T20) ve ürün onayı tamamlanana kadar **varsayılan olarak kapalıdır**; açılması ayrı kullanıcı kararıdır. Destek oturumunda yapılan her yazma, kullanıcı adına değil personel öznesi adına kaydedilir. Personel denetim kaydını silemez ve değiştiremez.
+- **Onay:** Müşteri onayı ve ikinci personelin onayı. Müşteri tarafında onaylayan kişi o işletmede destek izni verme yetkisine sahip olmalı; salt okunur izin için taze G2, yazma kapsamlı izin için G3 doğrulamasından geçmelidir; kurtarma sonrası, yeni faktör veya yeni üye bekleme süresindeyken onaylayamaz; izin kapsamı onaylayanın kendi yetkisini aşamaz (yetki devri kuralı). **Sözleşmesel dayanak yolu:** Mimari olarak desteklenir (ikinci personel ve güvenlik rolünün onayı, müşteriye her durumda bildirim). Ama hukuki değerlendirme (T20) ve ürün onayı tamamlanana kadar **varsayılan olarak kapalıdır**; açılması ayrı kullanıcı kararıdır. Destek oturumunda yapılan her yazma, kullanıcı adına değil personel öznesi adına kaydedilir. Personel denetim kaydını silemez ve değiştiremez.
 - **İptal:** Müşteri, personel veya süre dolumuyla; anında etkili.
 - **Denetim:** Her erişim müşterinin işletme denetim kaydında ve personel denetim kaydında görünür.
 
