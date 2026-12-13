@@ -92,8 +92,8 @@ Başlangıçta iki dil vardır: **TypeScript** (arayüz, API, finans, veri çekm
 | İşlemsel veritabanı | PostgreSQL | Faz 0 | D-008 |
 | Önbellek | Teknoloji seçilmedi (Redis, Valkey, KeyDB, Memcached, uygulama içi önbellek adaydır); kurallar [önbellek ilkeleri](#onbellek-ilkeleri) | Gerçek kullanım ve ölçülen ihtiyaçla, ilgili aşamada | D-005, D-021 |
 | İş kuyruğu | PostgreSQL tabanlı, değiştirilebilir sözleşme arkasında; iş durumu bizim tablomuz; teslim katmanı Faz 1'de ince `SKIP LOCKED` katmanı (İP-2 ölçümüyle) ([ADR](#adr-is-kuyrugu)) | Faz 0 — kararlaştı (D-033); ölçek yolu D-005 | D-028, D-033 |
-| Kimlik ve oturum | İki yol: uygulama içi kütüphane veya kimlik sağlayıcı (kendi barındırılan: Keycloak, Zitadel; yönetilen: Auth0, Clerk vb.). Ölçütler: MFA ve passkey, kurumsal SSO/SAML ve SCIM ([SRC-247](sources/12-enterprise-guvenlik-ve-davranis.md)), D-020 çok şirketli üyelik, veri yerleşimi, maliyet ve bağımlılık riski | Faz 0; pilotta iç giriş gerektiği için | D-022, D-006 |
-| İşlem e-postası | Şifre sıfırlama, davet, e-posta doğrulama ve bildirimler için gönderim servisi; SPF/DKIM/DMARC | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-022 |
+| Kimlik ve oturum | İki yol: uygulama içi kütüphane veya kimlik sağlayıcı (kendi barındırılan: Keycloak, Zitadel; yönetilen: Auth0, Clerk vb.). Ölçütler: MFA ve passkey, kurumsal SSO/SAML ve SCIM ([SRC-247](sources/12-enterprise-guvenlik-ve-davranis.md)), D-020 çok şirketli üyelik, veri yerleşimi, maliyet ve bağımlılık riski; [gereksinim tablosu](#kimlik-gereksinimleri) (13 Aralık 2026), personel ve müşteri kimlik alanlarının ayrımı ([yüzeyler](#yuzeyler-ve-operasyon)), yerelde çalışabilme (D-023) | Faz 0; pilotta iç giriş gerektiği için | D-022, D-006 |
+| İşlem e-postası | Şifre sıfırlama, davet, e-posta doğrulama ve bildirimler için gönderim servisi; SPF/DKIM/DMARC. Ortak iletişim altyapısı: [ADR](#adr-iletisim), [D-035](DECISION-REGISTER.md#onaylı-kararlar) (Amazon SES öncelikli aday; seçim yok) | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-022 |
 | Sır ve anahtar yönetimi | Zarf şifreleme; yerelde yerel anahtar, sunucuda yönetilen anahtar servisi | Faz 0 (yerel); sunucuya geçişte (yönetilen, D-023) | D-007 |
 | Barındırma ve bölge | Yönetilen konteyner + yönetilen PostgreSQL | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-007 |
 | Gözlem ve hata izleme | OpenTelemetry + hata izleme | Yerel pilot onaylandıktan sonra, sunucuya geçişte (D-023) | D-005 |
@@ -118,7 +118,7 @@ Teknoloji (Redis, Valkey, KeyDB, Memcached, uygulama içi önbellek veya başka 
 <a id="adr-is-kuyrugu"></a>
 **İş kuyruğu ve iş yaşam döngüsü (ADR; 4 Aralık 2026'da kullanıcı onayladı: [D-028](DECISION-REGISTER.md#onaylı-kararlar))**
 
-*Onaylanan:* yön ve iş sözleşmesi. *Açık:* teslim katmanı kütüphanesi (aşağıdaki ölçütlerle mimari denemede seçilir).
+*Onaylanan:* yön ve iş sözleşmesi. *Açık:* teslim katmanı kütüphanesi (aşağıdaki ölçütlerle mimari denemede seçilir). **Güncel durum:** teslim katmanı 6 Aralık 2026'da [D-033](DECISION-REGISTER.md#onaylı-kararlar) ile kararlaştı (Faz 1 için ince `SKIP LOCKED` katmanı); bu satır tarihsel kayıttır.
 
 *Bağlam.* Veri çekme, yeniden hesaplama, dışa aktarım ve bilimsel işler uzun sürer, kesilebilir ve tekrar edilebilir. [D-021](DECISION-REGISTER.md#onaylı-kararlar) gereği karar hedef duruma (çok bölge, çok mağaza, çok entegrasyon) göre verilir. Dış denetim listesi iş yaşam döngüsü, kalıcı sahiplik, checkpoint ve kiracı adaletini ürün öncesi işler arasında sayar.
 
@@ -219,7 +219,7 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 | K4 Veri katmanı (ikinci hat) | Her işletme tablosunda `business_id`, `ENABLE` + `FORCE` satır güvenliği; migration'lar süper kullanıcı olmayan sahip rolüyle; servis başına ayrı kısıtlı rol (API, veri çekme, hesaplama), hiçbiri `BYPASSRLS` değil, sahip rolüne üye değil, `TEMP` yetkisi yok; işletme tablolarında `TRUNCATE`, `TRIGGER` ve `REFERENCES` yalnız sahipte; izin veren politika tek ve yalnız işletme eşitliği, ek koşullar kısıtlayıcı (restrictive) politikayla; birincil ve yabancı anahtarlar `(business_id, kimlik)` bileşik; benzersizlik işletme kapsamlı (küresel olması gerekenler ayrıca tasarlanır); görünümler `security_invoker`; işletme verisi üzerinde özet görünüm yok, yerine satır güvenlikli özet tablo; `SECURITY DEFINER` fonksiyonlar izin listesinde, `search_path` sonunda `pg_temp` ve tablo adları şemalı; üyelik ve oturum tanımlayıcı fonksiyonla çözülür; iş yaşam döngüsü tanımlayıcı fonksiyonlarla; katalog denetimi CI'da her migration'dan sonra çalışır, yeni boşluk derlemeyi durdurur. |
 | K5 Yan kanallar | Kullanıcının yazdığı SQL paylaşımlı veritabanında işletme rolüyle çalışmaz (planlayıcı tahmini ve katalog sızar); ayrı yürütme ortamı veya bizim derlediğimiz sorgu dili. Olmayan ve yasak aynı 404 (D-031). Kimlikler tahmin edilemez (UUID). Toplam hacmin katalogdan görünmesi kayıtlı ve kabul edilebilir risk. |
 | K6 Tutarlılık | Sunucu tarafı oturum (anında iptal); uzun işler yetkiyi yeniden denetler; önbellek yetki sürümüne bağlı (önbellek ilkesi 4); silinen veri önbellekten dönmez (ilke 5). |
-| K7 Denetim ve operatör | Hassas işlemlerin ve yetki retlerinin denetim kaydı (kişisel veri olmadan); operatör erişimi süreli, gerekçeli ve kayıtlı (sürekli geniş erişim yok); denetim kaydını okuyan ile platform yöneticisi ayrı. |
+| K7 Denetim ve operatör | Hassas işlemlerin ve yetki retlerinin denetim kaydı ([denetim kaydı ilkeleri](#denetim-kaydi)); operatör erişimi süreli, gerekçeli ve kayıtlı (sürekli geniş erişim yok); denetim kaydını okuyan ile platform yöneticisi ayrı. |
 | K8 Doğrulama | İşlem kataloğundan otomatik üretilen negatif test matrisi (iki işletme × işlem × kaynak türü × yol); TS ve Python için aynı politika testleri; özellik tabanlı testler; katalog denetimi; dolu veritabanında tekrar. |
 
 *D-006 (onaylandı, 7 Aralık 2026).*
@@ -248,8 +248,39 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
    - **Önbellek:** Anahtar yetki sürümünü taşır ([önbellek ilkesi 4](#onbellek-ilkeleri)).
 
 3. **İşletme kapsamlı tabloların eksiksiz tanımı.**
-   - **Kapsamı yazılmamış nesne derlemeyi durdurur.** Ürün kodunda her tablo, görünüm ve fonksiyon migration'da kapsamıyla tanımlanır: *işletme* (satır güvenliği ve bileşik anahtar zorunlu), *kontrol* (üyelik, oturum; çalışan roller yalnız tanımlayıcı fonksiyonla erişir), *küresel başvuru* (ör. ISO para birimi listesi; işletme sütunu yok, çalışan roller yalnız okur), *sistem* (iş tablosu; sütun yetkisi ve tanımlayıcı fonksiyonlarla).
+   - **Kapsamı yazılmamış nesne derlemeyi durdurur.** Ürün kodunda her tablo, görünüm ve fonksiyon migration'da kapsamıyla tanımlanır: *işletme* (satır güvenliği ve bileşik anahtar zorunlu), *kontrol* (üyelik, oturum; çalışan roller yalnız tanımlayıcı fonksiyonla erişir), *küresel başvuru* (ör. ISO para birimi listesi; işletme sütunu yok, çalışan roller yalnız okur), *sistem* (iş tablosu; sütun yetkisi ve tanımlayıcı fonksiyonlarla), *platform sahibi şirket verisi*, *ürün analitiği*, *denetim kaydı*. Sınıf listesinin tek tanımı [kapsam türleri](#kapsam-turleri) maddesidir; şema denetimi yedi sınıfın hepsini bilir.
    - **Denetim bu tanımdan yürür.** Kapsamı olmayan nesne hata verir. `business_id` sütunu yalnız tutarlılık denetimidir: işletme kapsamlı tabloda olmalı, diğerlerinde bulunursa uyarı verir. Denemedeki `isolation-lint.ts` sütuna dayanır; bu, ürün koduna geçişte değişecek sınırdır.
+   - <a id="kapsam-turleri"></a>**Kapsam türleri (tek yetkili tanım; 13 Aralık 2026'da kullanıcı onayladı: [D-037](DECISION-REGISTER.md#onaylı-kararlar)).**
+     - **Kural:** Her istek, iş, olay ve kuyruk iletisi **açık bir kapsam** taşır. Kapsam sunucuda, doğrulanmış bağlamdan kurulur: oturum ve üyelik, işin değiştirilemez kapsamı, belirteç. İstemcinin gönderdiği kimlik yalnız seçicidir. **Kapsamı olmayan veya doğrulanamayan işlem reddedilir; kapsamın yokluğu hiçbir zaman sınırsız erişim değildir.** Başka belgeler kapsam türlerini tekrar yazmaz, bu maddeye bağlantı verir.
+
+     *Üç ayrı kavram:*
+     - **İstek kapsamı:** işlemin kimin adına ve hangi sınırda yapıldığı.
+     - **Veri nesnesi sınıfı:** bir tablonun veya nesnenin hangi kurallarla korunduğu.
+     - **Veri alanı (A–E):** verinin amacı ve yaşam döngüsü ([yüzeyler](#yuzeyler-ve-operasyon)).
+
+     | İstek kapsamı | Kurulduğu kanıt | Açtığı veri nesnesi sınıfları | Açmadıkları |
+     |---|---|---|---|
+     | işletme | Oturum + o işletmede üyelik, veya işin işletmesi | *işletme* (alan A) | Başka işletme |
+     | organizasyon | Oturum + organizasyon üyeliği | Organizasyon ayarı, SSO ve SCIM yapılandırması, organizasyon üyelikleri (*kontrol* sınıfı, alan B) | İşletme verisi. Bir işletmenin üyeliğini değiştirmek işletme kapsamlı karardır; organizasyon yöneticisi kendini işletmeye ekleyemez; işletme sahibinin onayı gerekir. Bu, D-006 madde 2'ye dayanan **yeni bir kural önerisidir** (D-006 bunu açıkça yazmıyor). Konsolide rapor işletme başına okunur |
+     | kullanıcı hesabı | Oturum | Kendi profili, giriş yöntemleri, oturumları, tercihleri (*kontrol*, alan B) | Başka kullanıcı, her işletme verisi |
+     | işletme (makine) | Servis kimliği veya kişisel API anahtarı ([API anahtarları](#api-anahtarlari)); sağlayıcı olayında bağlantı → işletme kesin eşlemesi ve imza (D-034 K1) | Anahtarın veya bağlantının işletmesinde, verilen rolle sınırlı *işletme* verisi | Başka işletme; kullanıcı hesabı ve organizasyon işlemleri |
+     | platform | Personel oturumu + personel rolü | Platform görevleri; *sistem*; *platform sahibi şirket verisi* (alan C); personel rolüne göre *kontrol* sınıfındaki platform hesap verisi (alan B: kullanıcı, organizasyon, abonelik yönetimi); *ürün analitiği* (alan D, yalnız analitik rolü); *denetim kaydı* (alan E, yalnız denetçi rolü) | **Müşteri işletme verisi.** Yalnız destek erişim izniyle, süreli bir işletme kapsamına girilir |
+     | herkese açık | Kimlik yok, hız sınırı | Kayıt, giriş, sıfırlama talebi, bülten aboneliği; yalnız kendi tek işi | Her şey |
+     | belirtece bağlı (eylem) | Tek kullanımlık, süreli belirteç | Belirtecin taşıdığı tek işlem: sıfırlama, davet kabulü, doğrulama | Her şey |
+     | belirtece bağlı (amaçlı bağlantı) | İmzalı, amaca bağlı, tekrar kullanılabilir bağlantı | Yalnız o alıcının tercih merkezi ve tek tık çıkma (RFC 8058) | Her şey |
+
+     İşletme kapsamı ayrıca o işletmenin kendi *denetim kaydını* (alan E) okuma iznine sahip rollere açar.
+
+     Diğer veri nesnesi sınıfları: *küresel başvuru* (ör. ISO para birimi listesi; herkes okur, kimse yazmaz), *ürün analitiği* (alan D) ve *denetim kaydı* (alan E). Her biri kendi modülünün ve rolünün sahipliğindedir.
+
+     *Kapsamın taşıyıcılara etkisi:*
+     - **HTTP isteği:** Kapsam her istekte yeniden kurulur.
+     - **İş, kuyruk iletisi ve olay:** Kapsamı oluşturuldukları anda yazılır ve değiştirilemez (D-034 karar sınırı 1).
+     - **Dosya deposu:** Yol ve erişim kapsam önekiyle ayrılır; indirmede yetki yeniden denetlenir.
+     - **Önbellek:** Anahtar kapsamı ve yetki sürümünü içerir (önbellek ilkesi 2 ve 4).
+     - **Türetilmiş veri** (özet tablo, analitik, model): Kaynağın kapsamını taşır. Kapsamlar arası birleştirilmiş türetme ancak tanımlı ve izinli bir akışla yapılır.
+     - **Denetim kaydı:** Hem işlemin kapsamını hem öznesini yazar.
+     - **Birden çok işletmeyi kapsayan işlem** (konsolide rapor, toplu işlem): Tek bir "çok işletmeli" kapsam yoktur. İşlem, her işletme için ayrı ayrı doğrulanmış işletme kapsamlarının listesiyle çalışır. Listedeki her işletme için yetki ayrı denetlenir. Yetkisi olmayan işletme sessizce atlanmaz; sonuçta tek tip bir "erişilemez" durumu görünür. Bu durum var olmayan işletmeyle aynıdır, varlığı sızdırmaz (D-031, K5).
 
 4. **`SECURITY DEFINER` fonksiyonları.**
    - **Yer:** Yalnız ayrı bir güvenilir şemada durur; o şemada `CREATE` yetkisi yalnız sahip rolündedir. Çalışan rollerin hiçbir şemada `CREATE` ve `TEMP` yetkisi yoktur.
@@ -280,6 +311,543 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 | Kullanıcının kendi sorgusunu yazdığı yetenek | Ayrı yürütme ortamı (işletme başına veri kesiti) |
 | Müşteri verisi alınmaya başlar (D-027) veya silme yükümlülüğü doğar | İşletme veya veri sınıfı başına şifreleme anahtarı ve anahtar silerek silme (T18) |
 | Kurumsal müşteri SSO/SCIM ister | Kimlik kararının o bölümü; yetki modeli değişmez |
+
+<a id="kimlik-gereksinimleri"></a>
+**Kimlik, oturum ve erişim yaşam döngüsü (gereksinimler ve mimari; 13 Aralık 2026; teknoloji seçimi değildir)**
+
+*Durum:* MFA tabanı ve kapsam türleri [D-037](DECISION-REGISTER.md#onaylı-kararlar) ile onaylandı. Rol ayrımı (sistem rolü, özel rol, yetkisiz unvan) kullanıcı tarafından kabul edildi. Diğer politika maddeleri ürün kodundan önce kesinleşecek tasarımdır. Kimlik ve veritabanı deneyleri onaylandı, hazırlandı, yapılmadı ([kimlik protokolü](research/identity-session-and-access.md#kimlik-deney-protokolu), [veritabanı protokolü](research/database-access-and-migrations.md#veritabani-deney-protokolu)).
+
+- **Kanıt ve kaynaklar:** [bilgi kütüphanesi notu](research/identity-session-and-access.md).
+- **Bağlı kararlar:** D-006 ve D-034 korunur. Yetki ve üyelik, hangi kimlik altyapısı seçilirse seçilsin bizim veritabanımızda kalır.
+- **"İlk sürüm":** Kullanıcıya açılan ilk sürümün hedefidir. Yerel pilot aynı modeli hedef haliyle kurar (D-021); yerelde gerçek e-posta gönderilmez (D-023).
+- **Durum:** Gereksinim tablosu kullanıcı kararıdır. Aşağıdaki mimari ve politika maddeleri öneridir; kanıt düzeyleri *standart veya resmî belge* ve *yalnız tasarım*.
+
+| Yetenek | Gereksinim | Aşama |
+|---|---|---|
+| E-posta ve parola, TOTP, passkey, kurtarma kodları, oturum ve cihaz yönetimi | Hedef gereksinim | Kullanıcıya açılan ilk sürüm |
+| Google ve Microsoft ile giriş | Teknoloji seçiminde desteklenmesi zorunlu yetenek | Etkinleştirme zamanı ayrı ürün kararı |
+| Kurumsal SSO (OIDC, SAML 2.0), SCIM, şirkete özel kimlik politikaları | Sonradan eklenebilecek şekilde seçim ölçütü | Kurumsal genişleme |
+| Açık kayıt, davetli kayıt, kontrollü kayıt (yönetici onaylı dahil), satış sonrası müşteri hazırlama | Hepsi aynı mimaride desteklenir | Hangisinin ne zaman açılacağı ayrı karar (pilotta davetli) |
+
+*Kavram ayrımı.* Aşağıdakilerin her biri ayrı kayıt ve ayrı karardır:
+- **Kullanıcı kimliği:** küresel hesap.
+- **Giriş yöntemi:** parola, passkey, TOTP, Google, Microsoft veya kurumsal SSO bağlantısı (`iss + sub`).
+- **Oturum.**
+- **Organizasyon ve işletme.**
+- **Üyelik ve rol** (D-006).
+- **Yetki kararı** (D-034 K2).
+- **Paket ve özellik erişimi** (D-011).
+- **İşlem onayı ve yetki yükseltme** (aşağıda).
+
+Bunlardan biri ötekinin yerine geçmez: kimlik doğrulama yetki vermez, onay yetki vermez, paket güvenlik kontrolünü atlatmaz.
+
+*Ortak giriş ve kurtarma politikası.*
+- **Bütün yollar aynı politikadan geçer:** parola, passkey, Google, Microsoft, kurumsal SSO ve kurtarma akışı. Politika, girişten sonra ve her hassas işlemde sunucuda uygulanır.
+- **Sosyal giriş MFA sayılmaz:** Google ve Microsoft girişi tek başına MFA yapılmış kanıtı değildir. `amr` ve `acr` değerleri sağlayıcıya göre değişir ve isteğe bağlıdır. Bizim ikinci faktörümüz uygulanır. Kurumsal SSO'nun MFA'sına ancak organizasyon yöneticisi o kimlik sağlayıcıyı güvenilir olarak tanımlarsa ve `acr`/`amr`/`auth_time` doğrulanırsa güvenilir. Snowflake'te varsayılan, kimlik sağlayıcının MFA'sına güvenmektir; Snowflake kendi MFA adımını isteğe bağlı olarak ekleyebiliyor (arama özeti).
+- **Hesap eşleme yalnız `iss + sub` ile:** E-posta eşleşmesi hesap birleştirmez. Yeni giriş yöntemi yalnız oturum açmış ve yeniden doğrulanmış kullanıcı tarafından bağlanır. Son giriş yöntemi kaldırılamaz. Her bağlama ve kaldırma bildirilir.
+- **Kurtarma MFA'yı atlatmaz:** Parola sıfırlama MFA'yı kaldırmaz.
+- **Organizasyon kapsamı:** Organizasyonun SSO, SCIM, oturum iptali ve erişim kaldırma işlemleri yalnız o organizasyonun üyeliklerini ve o organizasyona ait oturum kapsamını etkiler. Kullanıcının küresel kimliğine ve diğer organizasyonlardaki meşru erişimine dokunmaz. SCIM ile "kapatılan" kullanıcının yalnız o organizasyondaki üyeliği kapanır. Oturum küreseldir, ama her organizasyonun verdiği erişim ayrı ayrı kapatılabilir. Organizasyon yöneticisi kullanıcının diğer organizasyonlardaki oturum bilgisini göremez.
+- **SSO güveninin kapsamı:** Organizasyon A'nın güvendiği kimlik sağlayıcının MFA beyanı yalnız A kapsamındaki işlemler için geçerlidir. Kullanıcı hesabı kapsamında (giriş yöntemi değiştirme gibi) ve B organizasyonunda geçmez.
+- **Kimlik sağlayıcı ekleme:** Alan adı doğrulaması gerekir. E-postaya göre otomatik hesap eşleme ve otomatik kullanıcı oluşturma kapalıdır. Microsoft çok kiracılı uygulamada kiracı (`tid`) bazında `iss` doğrulanır.
+- **Zorunlu SSO ve kişisel parola:** Organizasyon SSO'yu zorunlu kıldığında, aynı kullanıcının kişisel küresel hesabındaki parola veya passkey o organizasyona girişte kabul edilmez. Diğer organizasyonlarda ve kendi hesabında geçerli kalır.
+- **MFA tabanı (13 Aralık 2026'da kullanıcı onayladı: D-037):** İşletme üyeliği üzerinden korunan verilere erişen bütün insan kullanıcılar için MFA zorunludur ve korunan işletme kaynağına erişimden **önce** uygulanır.
+  - **Yaşam döngüsü aşamaları ayrıdır:** (1) kayıt (kimlik oluşturma); (2) hesap doğrulama (e-posta); (3) MFA kaydı; (4) işletmeye üyelik (davet kabulü veya işletme oluşturma); (5) işletme verisine erişim. (5)'e, (3) tamamlanmadan geçilmez. MFA kaydını kayıt sırasında, henüz hiçbir üyelik yokken istemek, ele geçirme penceresini en aza indirir ([ilk MFA kaydı](#ilk-mfa-kaydi)).
+  - **Yöntem önceliği:** passkey öncelikli; TOTP desteklenir; kurtarma kodları ve ikinci doğrulayıcı önerilir.
+  - **Ayrı politikalar:** Müşteri, personel ve makine kimliklerinin politikaları ayrıdır (aşağıda).
+  - **Açık öneri (onaylı kararı değiştirmez):** D-037 tabanı işletme üyeliği üzerinden korunan verileri kapsıyor. Organizasyon kapsamındaki yöneticiler (SSO, SCIM, organizasyon üyelikleri) bu ifadenin dışında kalıyor. Tabanın organizasyon kapsamını kullanan bütün insan kullanıcılara genişletilmesi önerilir; ayrı kullanıcı kararıdır.
+
+<a id="islem-guvenligi"></a>
+*Ortak işlem güvenliği politikası (D-034 işlem kataloğunun parçası).* Kataloğun her işlemi bir güvenlik profili taşır:
+- **Gerekli doğrulama gücü:** G1 tek faktör, G2 çok faktör, G3 oltalamaya dayanıklı ve kullanıcı doğrulamalı (UV bayrağı sunucuda denetlenen passkey veya donanım anahtarı; UV yoksa G3 sayılmaz), G4 cihaza bağlı (eşitlenmeyen) donanım anahtarı; doğrulama belgesi (attestation) ve izinli model listesiyle (AAGUID) kanıtlanır.
+- **Güncellik:** son doğrulamadan bu yana geçebilecek en uzun süre.
+- **İzin verilen yöntemler** ve **gerekli oturum güvence düzeyi.**
+- **Risk sinyalleri:** yeni cihaz, yeni konum, yakın zamanda kurtarma yapılmış olması, yöntem değişikliği. Sinyal kanıt değildir; yalnız ek doğrulama tetikler (NIST §5.3).
+- **İkinci yetkili onayı:** gerekiyorsa sayı, kimlerin onaylayabileceği ve görev ayrılığı.
+- **Onayın geçerlilik kapsamı.**
+
+Kurallar:
+- **Kimse muaf değildir:** Owner dahil hiçbir rol varsayılan olarak bu kontrollerden muaf değildir.
+- **Yetkili rol herkese açıktır:** Mekanizma personele özel değildir; müşteri organizasyonu ve işletmedeki bütün uygun roller kullanabilir.
+- **Onayın bağlandığı şeyler:** kullanıcı, oturum, işletme, işlem türü ve işlem parametrelerinin özeti ("ne görüyorsan onu onaylarsın"). Çift onaylı ve yıkıcı işlemlerde parametre özeti her zaman zorunludur. İsteyenin veya onaylayanın rolü ya da üyeliği değişirse bekleyen onaylar düşer.
+- **Onayın kendisi:** Onay tek kullanımlık ve süreli; sunucuda üretilir ve atomik olarak tüketilir. Parametre değişirse geçersiz olur. Aynı onayı iki kez kullanma ve yarış durumları atomik tüketimle önlenir.
+- **Onay yetki değildir:** İşlem yürütülmeden hemen önce yetki ve güncel güvenlik politikası sunucuda yeniden denetlenir (D-034 K2).
+- **İkinci onaylayıcı:** İsteyen kişi olamaz, o işlem için yetkili olmalı, kendisi de güncel bir yeniden doğrulamadan geçer. İstek süresi dolunca düşer (Google Ads: 20 gün). Destek ekibi onayı atlatamaz.
+- **Tek yöneticili başlangıç (kalıcı kural, pilot istisnası değil):** Kilitlenmeyi önlemek için ikinci onay ancak en az iki **uygun** onaylayıcı varsa zorunlu olur. Google Ads bu eşiği üçten fazla yöneticide uyguluyor (arama özeti); bizim eşiğimiz ürün kararıdır. Tek uygun onaylayıcı varken işlem ek bekleme süresi ve bildirimle yapılır. Bildirim işletmenin bütün üyelerine ve kurtarma kişisine gider; bekleme bildirimden iptal edilebilir.
+- **Eşik yapışkandır:** İşletmede bir kez iki veya daha çok uygun onaylayıcı olduysa, sayının 1'e düşmesi hangi yolla olursa olsun (rol düşürme, SCIM veya kimlik sağlayıcıdan kapatma, kurtarma sonrası bekleme, MFA sıfırlama) tek yönetici yolunu açmaz. Bu durumda çift onay gereken işlemler ya ikinci uygun onaylayıcı gelene kadar bekler ya da [erişim sürekliliği kurtarmasıyla](#erisim-surekliligi) çözülür.
+- **Eşik düşürülemez:**
+  - Onaylayıcıyı kaldırmak, rolünü düşürmek veya onay politikasını gevşetmek de çift onay ister.
+  - Onaylayıcı sayısı istek anında sabitlenir.
+  - Yeni eklenen yetkili belirli bir süre (ör. 7 gün) onaylayıcı olamaz.
+  - Onaylayıcı, isteyen kişinin aynı süre içinde davet ettiği veya oluşturduğu bir kimlik olamaz.
+- **G sınıfları ve NIST AAL:** G1–G4 bu uygulamanın **kendi** güvence sınıflarıdır. NIST AAL düzeyleriyle doğrudan ve doğrulanmış bir eşdeğerlik kurulmaz. Bir sınıfın bir AAL'yi karşıladığı ancak ilgili NIST şartları tek tek doğrulanırsa söylenir. NIST'e göre eşitlenen passkey AAL3'te kullanılamaz; bu bir NIST kuralıdır, G sınıfı tanımı değildir.
+
+<a id="dogrulayici-guvence"></a>
+*Doğrulayıcıların güvence farkları* (kaynak: NIST 800-63B-4 §3 ve Ek B, WebAuthn L3; kanıt düzeyi: resmî standart, sınıf ataması mimari çıkarım):
+
+| Doğrulayıcı | Oltalamaya dayanıklı mı | Anahtar cihazdan çıkabilir mi | Kişi doğrulaması | Önerilen kullanım |
+|---|---|---|---|---|
+| Eşitlenen passkey (bulut hesabıyla eşitlenir) | Evet | Evet; eşitleme hesabının güvenliğine bağlı ("ortak kader") | UV bayrağı denetlenirse (PIN veya biyometrik) | Müşteri için birincil yöntem; G3'ü karşılar |
+| Cihaza bağlı passkey (eşitlenmez) | Evet | Hayır (beyan edilir; doğrulama belgesi olmadan kanıtlanmaz) | UV ile | G3; G4 için doğrulama belgesi ve izinli model listesi gerekir |
+| Donanım güvenlik anahtarı | Evet | Hayır | UV'li modelde PIN | G4 (personel yönetici işlemleri); doğrulama belgesi, izinli model listesi (AAGUID) ve yedekleme bayrakları (BE/BS) denetlenirse |
+| Yalnız kullanıcı varlığı (UP), UV yok | Evet | Türe bağlı | Hayır, yalnız dokunma | Tek faktör sayılır (NIST Ek B) |
+| TOTP | Hayır | Tohum kopyalanabilir; buluta eşitlenebilir (Retool) | — | G2 |
+| Kurtarma kodu | Hayır | — | — | Yalnız kurtarma; G sınıfı vermez |
+| E-posta veya SMS kodu | Hayır | — | — | Ürün kararı olarak MFA faktörü kabul edilmez. NIST e-postayı yasaklar, SMS'i "kısıtlı" doğrulayıcı sayar |
+
+*Kimlik türlerine göre politika:*
+- **Müşteri:** MFA tabanı; passkey öncelikli, TOTP kabul. İşlem profiline göre G2 veya G3.
+- **Personel:** Sosyal giriş yok. Girişte en az G3; yönetici işlemlerinde G4. Kısa oturum.
+- **Makine** (işçi, servis kimliği, API anahtarı): MFA akışı yoktur. Kısa ömürlü kimlik bilgisi, dar kapsam, döndürme ve iptal ([API anahtarları](#api-anahtarlari)).
+
+*Federasyon güveni:* Google veya Microsoft ile giriş, MFA şartını kendiliğinden karşılamaz. Kimlik sağlayıcı, doğrulama yöntemi (`amr`), güvence (`acr`) ve güncellik (`auth_time`) ayrı ayrı değerlendirilir. Sosyal girişte bizim faktörümüz istenir. Kurumsal SSO'nun beyanına ancak organizasyon kapsamında, açıkça güvenilir tanımlandığında güvenilir (yukarıda).
+
+*Örnek risk ve kontrol matrisi.* Kesin işlem listesi, eşikler ve süreler ilgili yetenek geliştirilirken genişletilir. Süreler öneridir: GitHub sudo modu 2 saat (arama özeti), NIST AAL2 hareketsizlik sınırı 1 saat.
+
+| İşlem | Güç | Güncellik | İkinci onay | Ek |
+|---|---|---|---|---|
+| Rapor görüntüleme | G2 oturumu (MFA tabanı) | Oturum süresi | — | — |
+| Dışa aktarım ve büyük veri indirme | G2 | 1 saat | — | Kurtarmadan sonraki bekleme süresinde kısıtlı |
+| E-posta, parola, MFA veya kurtarma yöntemi değiştirme | G2; mevcut en güçlü yöntemle | 10 dakika | — | Eski ve yeni kanala bildirim; yeni yöntem için bekleme süresi |
+| Üye davet etme ve rol değiştirme | G2 | 1 saat | Yönetici veya onaylayıcı rolü verme ve kaldırmada evet; diğerlerinde işletme politikasına göre | Yalnız sahip olduğun ve devredilebilen izinler; davet eden başına hız sınırı |
+| Entegrasyon bağlantısı ekleme veya sırrını değiştirme | G3 | 10 dakika | İsteğe bağlı | Denetim kaydı |
+| API anahtarı üretme | G3 | 10 dakika | — | Süreli, kapsamlı anahtar |
+| Organizasyon SSO, SCIM veya güvenlik politikası değiştirme | G3 | 10 dakika | Evet (iki yetkili varsa) | Kimlik sağlayıcı eklemek kritik işlemdir (Scattered Spider) |
+| İşletme verisini silme | G3 | 10 dakika | Evet | Bekleme süresi ve geri alma penceresi |
+| Sahiplik devri | G3, iki taraf için | 10 dakika | Alıcının kabulü | Bildirim; son sahip kaldırılamaz |
+| Personel: destek erişim izni, toplu e-posta, özelliği herkese açma, personel rolü değiştirme | G4 | 5 dakika | Evet, görev ayrılığıyla | Denetim kaydı |
+| Personel: acil erişim | G4 | Anlık | Sonradan zorunlu inceleme | Yalnız platform kapsamı: **personel ve platform yöneticisi** kurtarma, özellik durdurma. Müşteri üyeliği oluşturamaz veya değiştiremez, müşteri hesabı kurtaramaz, destek erişim izni veremez; **müşteri işletme verisini asla açmaz** |
+
+<a id="islem-sozlesmesi"></a>
+*İşlem güvenliği sözleşmesi.* Dört kavram ayrıdır:
+
+| Kavram | Ne yapar | Örnek |
+|---|---|---|
+| Yeniden doğrulama (re-authentication) | Aynı kişinin hâlâ oturumda olduğunu, mevcut bir yöntemle yeniden kanıtlar | Uzun hareketsizlikten sonra passkey |
+| Kademeli yükseltme (step-up) | Oturumun güvence sınıfını işlemin gerektirdiği sınıfa çıkarır | G2 oturumda G3 işlem için passkey |
+| İşlem onayı (transaction authorization) | Belirli bir işlemi ve parametrelerini kişinin gördüğü haliyle onaylatır | "B bağlantısının sırrını değiştir" onayı |
+| Çok taraflı onay (multi-party approval) | Bağımsız ikinci yetkilinin onayı | Yönetici rolü verme |
+
+Hiçbiri yetki vermez. Yetki her zaman D-034 K2'den gelir.
+
+**İşlem güvenlik profili** (işlem kataloğunun her kaydında):
+1. işlemi başlatabilecek kimlik türü ve üyelik;
+2. kaynak ve işlem kapsamı ([kapsam türleri](#kapsam-turleri); işletme dışı kapsamlar dahil);
+3. gereken izin;
+4. gereken G sınıfı ve güncellik;
+5. izinli doğrulama yöntemleri;
+6. onayın bağlandığı parametreler;
+7. onay süresi ve tek kullanımlık;
+8. gerekiyorsa bağımsız ikinci onay (sayı, uygun onaylayıcı, görev ayrılığı, eşik koruması);
+9. yürütme anında başlatanın ve onaylayanların yetkisinin yeniden denetimi;
+10. iptal, zaman aşımı, tekrar oynatma ve eşzamanlı yürütme davranışı;
+11. parametre değişince geçersizlik;
+12. dış sistem işlemi başarısız veya belirsiz kalırsa davranış;
+13. denetim kaydı ve kullanıcı bildirimi.
+
+**Onay kaydı** (sunucuda tutulur) şunları içerir: kapsam türü ve kapsam kimliği (işletme, organizasyon, kullanıcı hesabı veya platform), işlem türü, parametre özeti, başlatan, onaylayanlar, oturumlar, geçerlilik süresi, durum.
+
+Durumlar: *bekliyor*, *onaylandı*, *reddedildi*, *süresi doldu*, *iptal edildi*, *kullanıldı*, *geçersiz*. Geçişler tek yönlüdür. Tüketim atomiktir (aynı onay iki kez kullanılamaz). Belirteç olarak kullanılan onay kimliği özetlenmiş saklanır.
+
+**Dış sistem işlemleri:**
+- Yürütme belirsiz kalırsa (ör. sağlayıcıya yazma isteğinin yanıtı kaybolur) onay *kullanıldı* sayılır ve sonuç "belirsiz" diye kaydedilir.
+- Yeniden deneme aynı tekrar önleme anahtarıyla yapılır. Yeni bir yürütme yeni onay ister.
+- Başarısız işlem onayı geri getirmez.
+
+**Kanallar politikayı atlatamaz:** Arayüz, API, mobil istemci, Chrome istemcisi, iç operasyon araçları ve arka plan işleri aynı K2 kararını ve aynı profili kullanır.
+- İstemci tarafında atlanan bir adım sunucuda reddedilir.
+- Arka plan işi, işi başlatan kişinin onayını taşır ve yürütmede yeniden denetler.
+- Bunun kanıtı, kimlik deneyinde ve İz B'de her kanal için aynı negatif testlerin geçmesidir (henüz *sınanmadı*).
+
+<a id="pilot-istisnalari"></a>
+**Pilot istisnaları hedef politikadan ayrı kaydedilir:**
+
+| İstisna | Hedef politika | Sona erme koşulu |
+|---|---|---|
+| Entegrasyon ekleme G3 yerine G2 + taze doğrulama | G3 | Kullanıcıya açılan ilk sürümden önce veya sahibin passkey kaydetmesiyle |
+| Yerelde e-posta yakalayıcı (gerçek bildirim yok) | Gerçek bildirim | Sunucuya geçiş (D-023) |
+
+Her istisna denetim kaydında istisna olarak işaretlenir. İstisna listesi kullanıcıya açılış öncesi kontrol listesindedir.
+
+<a id="rol-modeli"></a>
+*Rol ve yetki devri modeli.*
+- **Rol bir izin demetidir:** Kişinin unvanı veya kimliği değildir. Roller doğrusal bir "Owner > Admin > User" sırası değildir. Birbirinden bağımsız sorumluluk alanları ayrı rollerle verilir: finans, entegrasyon, analitik, araştırma, güvenlik, üyelik yönetimi, salt görüntüleme. Bir kişinin birden çok rolü olabilir; izinleri birleşir (Stripe, Shopify).
+- **Kapsam ve koşullar:** Kapsam organizasyon, işletme veya kanal (WORKSPACE §2.1.1); bağlamsal koşul (ör. süre) ve geçici yetki (bitiş tarihli) eklenebilir.
+- **Yetki devri:** Kimse sahip olmadığı veya devredilemez işaretli bir izni veremez. Devredilemeyenler: sahiplik devri, güvenlik politikasını gevşetme, kurtarma yöntemlerini başkası adına değiştirme. Kendi yetkisini yükseltemez. Bir işletmedeki rol başka işletmeye yayılmaz.
+- **Son sahip:** Kaldırılamaz, rolü düşürülemez, ayrılamaz.
+- **Müşteri yöneticisinin sınırı:** Yalnız kendi kapsamındaki üyelikleri, erişimleri ve güvenlik politikalarını yönetir. Kullanıcının küresel kimliğini, giriş yöntemlerini ve diğer organizasyonlardaki erişimini değiştiremez.
+- **Rol adı ve unvan (önerilen kullanıcı deneyimi):**
+  1. **Sistem rolleri:** Ön tanımlı ve adı sabit; adlar merkezi dil sisteminden çevrilir (D-024). Kullanıcı rol seçerken bunlardan seçer, rolün içindeki izinleri görebilir.
+  2. **Özel roller (kurumsal genişleme):** Organizasyon yöneticisi rolü adlandırır ve izinleri katalogdan seçer. Yalnız kendi sahip olduğu ve devredilebilen izinleri ekleyebilir. Google Workspace, Entra ve Shopify'da özel roller ileri paketlerde ve katalogdan seçilerek kuruluyor.
+  3. **Unvan:** Profilde serbest metin alanıdır (ör. "Finans Müdürü"). Kullanıcı kendisi veya yöneticisi girebilir. **Hiçbir yetki etkisi yoktur**; yalnız gösterilir (Entra'daki `jobTitle` alanı gibi).
+  4. **Etiket ve ekip:** İsteğe bağlı gruplama içindir, yetki vermez. Yetki yalnız rol atamasından gelir.
+  5. **Kullanıcı kendi rolünü giremez:** Rol yetki demek olduğu için bu mümkün değildir; unvanını girebilir.
+- **Açık karar:** Pilotta hangi sistem rollerinin olacağı ve özel rollerin hangi pakette açılacağı ürün kararıdır.
+
+*Bağımsız kavramlar* ([kavram ayrımı](#kimlik-gereksinimleri)): kullanıcı kimliği; organizasyon ve işletme üyeliği; rol (izin demeti); izin; **izin devretme yetkisi** (ayrı bir izindir: bir izni kullanabilmek onu başkasına verebilmek demek değildir); kaynak kapsamı; geçici yetki (bitiş tarihli); işlem güvenlik profili; paket ve özellik erişim hakkı (D-011).
+
+*Etkiler:*
+- **Birden çok rol:** İzinler birleşir, ama yalnız aynı kapsam içinde. A işletmesindeki rol B işletmesine veya organizasyona taşmaz. Organizasyon rolü işletme izni vermez.
+- **Özel rol değişikliği:** Rolün izinleri azalınca bütün sahiplerine anında yansır. Artması, rolü değiştirenin o izinlere ve devretme yetkisine sahip olmasını ve işlem profilindeki onayı ister. Rol değişikliği yetki sürümünü artırır.
+- **Yetki iptali:**
+  - Etkin oturumlar yeniden giriş istemez, ama bir sonraki istekte yeni yetkiyle değerlendirilir (D-034 K6).
+  - İptal edilen izne bağlı **bekleyen onaylar** geçersiz olur.
+  - Yürütmeyi bekleyen işler yürütme anında reddedilir.
+  - Yetki gerektiren önbellek kayıtları yetki sürümüyle düşer.
+- **Ticari paket:** Özel rollerin hangi pakette sunulacağı kararlaştırılmadı. Mimari yetenek ile ticari paketleme ayrıdır; paket yalnız özellik erişimi katmanından okunur (D-011).
+
+*Kayıt, davet ve üyelik yaşam döngüsü.* Kimlik oluşturma, giriş yöntemi bağlama, organizasyon veya işletme oluşturma, üyelik ve davet ayrı işlemlerdir.
+- **Davet tanımı:** Davet belirli bir işletmeye, role, davet edene ve e-posta adresine bağlıdır. Süreli (Stripe: 10 gün), tek kullanımlıktır ve belirteci özetlenmiş saklanır.
+- **Kabul:**
+  - Bağlantıyı açmak (GET) yalnız bir sayfa gösterir; kabul oturum açmış kullanıcının açık eylemiyle (POST) olur. E-posta güvenlik tarayıcıları bağlantıları otomatik açar.
+  - Kabul atomiktir; aynı daveti eşzamanlı iki kez kabul etmek veya tekrar kullanmak engellenir.
+  - Davet mevcut hesaba üyelik ekler, gereksiz yeni hesap açmaz. Kullanıcı istediği giriş yöntemiyle girer. Davet adresi hesap adresinden farklıysa davet adresine gönderilen kodla adresin denetimi kanıtlanır veya davet eden yeniden onaylar; iletilen veya çalınan bağlantı tek başına yetmez. SSO'yu zorunlu kılan organizasyona davet, o organizasyonun kimlik sağlayıcısıyla kabul edilir.
+- **Kabulde yeniden denetlenenler:** Davet edenin yetkisi hâlâ var mı, rol hâlâ devredilebilir mi, davet iptal edilmiş mi? İşletmenin MFA ve SSO politikası kabulde uygulanır; MFA kaydı tamamlanmadan üyelik etkin olmaz.
+- **Diğer durumlar:**
+  - Mevcut üyeye tekrar davet yeni üyelik açmaz.
+  - Davet değiştirilince eski bağlantı geçersiz olur; reddetme ve süre dolumu kaydedilir.
+- **Erişim e-posta adresinden gelmez:** Doğrulanmış e-posta veya şirket alan adı tek başına hiçbir işletmeye erişim vermez. Alan adıyla otomatik katılım ancak doğrulanmış alan adı ve organizasyon yöneticisinin açık ayarıyla mümkündür (kurumsal genişleme).
+- **E-posta kimlik değildir:** Değiştirmek yeniden doğrulama, yeni adresin doğrulanması ve eski adrese bildirim ister. Başka bir çalışana yeniden verilen kurumsal adres, eski hesaba yalnız e-postayla erişim sağlamaz; MFA tabanı sayesinde ikinci faktör her zaman gerekir. SSO organizasyonlarında kimlik kimlik sağlayıcının `sub` değeridir.
+- **Ayrılma ve devir:** İşten ayrılma ve üyelik kaldırma o kapsamdaki oturum yetkisini anında düşürür (D-034 K6). Sahiplik devri alıcının kabulü ve her iki tarafın yeniden doğrulamasıyla olur.
+- **Hesap silme:** Hesap silme, hesabın son sahip olduğu işletmeler için önce devir veya işletme silme kararını ister.
+
+*Hesap ele geçirme ve kurtarma.*
+- **Tehdit modeli:** Şunların ele geçirilmesi senaryoları dahildir: e-posta hesabı, Google veya Microsoft hesabı, parolamız, etkin oturum, TOTP sırrı, passkey cihazı veya eşitleme hesabı, kurtarma kodları, müşteri yöneticisi, personel hesabı.
+- **Akışlar ayrıdır:**
+  - parola sıfırlama (MFA kalır);
+  - MFA kaybı (kurtarma kodu veya ikinci passkey);
+  - e-posta adresine erişim kaybı;
+  - cihaz kaybı;
+  - bütün yöntemlerin kaybı;
+  - sosyal giriş hesabının kaybı;
+  - kurumsal kimlik sağlayıcı kesintisi (organizasyonun tanımladığı yedek sahip girişi).
+- **Kurtarma alternatif bir kapı değildir:** NIST AAL2 kurtarması ya iki ayrı yoldan gelen iki kurtarma kodu, ya bir kod ile kalan bir doğrulayıcı, ya da kimliğin yeniden kanıtlanmasını ister.
+- **İlk MFA kaydı yarışı:** Parolayı ele geçiren saldırgan, yalnız parolalı hesapta veya davet kabulünde kendi TOTP'sini önce kaydedebilir. Bunu önlemek için ilk kayıt taze e-posta onayı ve bildirim ister; yeni kaydedilen faktör bekleme süresince hassas işlemlerde G2 sayılmaz.
+- **Destekle kurtarma (yalnız bütün yöntemler kaybolunca; kimlik kanıtlama yöntemi tanımlanana kadar kapalıdır):** Bu sürede tek yol, işletme sahibinin kişiyi kaldırıp yeniden davet etmesi veya erişim sürekliliği kurtarmasıdır. Tanımlandığında şu adımlarla çalışır:
+  - kimlik kanıtlama;
+  - iki personelin onayı;
+  - bekleme süresi;
+  - bütün kanallara bildirim.
+
+  Personel parola belirleyemez ve kullanıcı adına hareket edemez (ASVS 6.4.6; Scattered Spider dersi).
+- **Kurtarma sonrası:**
+  - bütün oturumlar ve yenileme belirteçleri düşer;
+  - eski yöntemler gözden geçirilir;
+  - bekleyen hassas işlem onayları iptal edilir;
+  - yeni veya değişen yöntem için bekleme süresi uygulanır (ör. 24–72 saat dışa aktarım, sahiplik devri ve API anahtarı yok);
+  - eski ve yeni kanallara bildirim gider.
+- **Ortak kader riski:** Eşitlenen passkey ve sosyal giriş aynı bulut hesabına bağlı olabilir. Personel ve yüksek riskli roller için cihaza bağlı anahtar önerilir; müşteriye birden çok passkey ve yedek yöntem önerilir.
+
+<a id="erisim-surekliligi"></a>
+*Çift onay ve erişim sürekliliği.* Eşik koruması ([işlem güvenliği](#islem-guvenligi)) hiçbir durumda gevşetilmez.
+
+| Durum | Davranış |
+|---|---|
+| Tek yönetici | Çift onay gereken işlem bekleme süresi ve bütün kanallara bildirimle yürür; bekleme bildirimden iptal edilebilir (pilot istisnası) |
+| İkinci yönetici henüz onaylayıcı olamıyor (yeni eklendi) | Uygun onaylayıcı sayısı 1 kalır; tek yönetici yolu geçerlidir. Yeni yönetici onaylayamaz, bu yüzden kendi eklediği ikinci hesapla onaylatamaz |
+| Onaylayıcı isteği reddeder | İstek biter. Aynı istek bekleme süresinden sonra yeniden açılabilir. Ret üst yola taşınmaz ve atlatılmaz. Tekrarlanan reddetme bir denetim sinyalidir |
+| Bir yönetici ayrıldı veya ulaşılamıyor | Onu kaldırmak da çift onay ister. Onaylayan yoksa erişim sürekliliği kurtarması devreye girer (aşağıda); personel ulaşılamayan yöneticiye ulaşma girişimlerini belgelemek zorundadır |
+| Bütün yöneticiler erişimini kaybetti | Erişim sürekliliği kurtarması |
+| Kurumsal SSO kesintisi | Organizasyonun önceden belirlediği en fazla iki "SSO dışı acil sahip" hesabı, oltalamaya dayanıklı yöntemle girer. Kullanımları bütün yöneticilere bildirilir ve denetim kaydına yazılır. Bu hesaplar yoksa erişim sürekliliği kurtarması |
+
+**Erişim sürekliliği kurtarması** (yavaş ama güvenli yol):
+1. Talep, işletmenin kalan bir üyesinden veya kimliği doğrulanan bir başvurandan gelir.
+2. İşletmeye sahiplik kanıtlanır: bağlı sağlayıcı hesabında sahiplik, ticari belge veya önceden tanımlanmış kurtarma kişisi. Kanıt yöntemi ürün kararıdır.
+3. İki personel onay verir.
+4. Uzun bir bekleme süresi uygulanır (ör. 7 gün).
+5. Bütün mevcut yönetici ve üyelere bildirim gider. Bekleme içinde herhangi bir yönetici bildirimden iptal edebilir.
+6. Tamamlanınca yalnız yeni bir sahip üyeliği oluşur. Eski yöneticilerin erişimi kendiliğinden kalkmaz; yeni sahip çift onay kurallarıyla düzenler.
+7. Kurtarmayla oluşan üyelik, kurtarmayı başlatan kişinin isteklerinde onaylayıcı sayılmaz; başlatan zaten yöneticiyse kurtarma yalnız eksik onaylayıcıyı tamamlamak için değil, ulaşılamayan yöneticinin yetkisini askıya almak için yapılır.
+8. Bütün bildirimler işletmenin bütün üyelerine ve kurtarma kişisine gider; yalnız başlatanın kanallarına gitmez.
+
+Bu yol, eşik düşürme korumasının arka kapısı olmaz: hızlı değildir, personel tek başına yürütemez, mevcut yöneticiler iptal edebilir.
+
+<a id="ilk-mfa-kaydi"></a>
+*İlk MFA kaydının riskleri.* Saldırganın hem parolayı hem e-posta hesabını ele geçirmesi, ilk kayıt korumalarını (taze e-posta onayı) aşar. Bu durumda teknik önlemler riski azaltır, tamamen kaldıramaz.
+
+| Durum | Risk | Önlem |
+|---|---|---|
+| Yeni kayıt (üyelik yok) | Düşük: saldırganın eline geçen hesapta veri yok | MFA kaydı kayıt sırasında zorunlu; üyelik ancak sonra |
+| Davet kabulü | Yüksek: kabul, işletme verisine erişim açar | Kabulde MFA kaydı zorunlu. Davet edene kabul eden kimlik, cihaz ve zaman bildirilir. Yönetici ve finans rollerinde yöneticinin önceden etkinleştirme onayı **varsayılan olarak açıktır**; diğer rollerde işletme politikasına bağlıdır |
+| Mevcut üye, MFA'sı yok (geçiş dönemi veya tabandan önce açılmış hesap) | Yüksek | MFA kaydı ilk erişimde zorunlu; işletme yöneticilerine bildirim; yeni faktörle bekleme süresi bitene kadar hassas işlem yok |
+| Hesap kurtarma (bütün yöntemler kayıp) | En yüksek | Kurtarma kuralları: iki bağımsız kanıt, bekleme süresi, bildirim, personel parola belirleyemez |
+
+Kalan risk: E-posta ve parola, MFA kaydından önce birlikte ele geçirilirse hesap saldırgana geçer. Bu yüzden MFA kaydı mümkün olan en erken anda (kayıtta) istenir ve kayıt bütün kanallara bildirilir.
+
+<a id="api-anahtarlari"></a>
+*API anahtarları ve servis kimlikleri* (teknoloji seçilmedi):
+
+| | Kişisel API anahtarı | İşletmenin servis kimliği |
+|---|---|---|
+| Sahibi | Kullanıcı; bir işletme kapsamına bağlı | İşletme; adlandırılmış bir servis öznesi |
+| Yetkisi | Sahibinin o işletmedeki yetkisinin alt kümesi; her istekte yeniden denetlenir | Atanan rol; kişiye bağlı değil |
+| Çalışan ayrılınca | Üyelik bitince anında iptal | Etkilenmez; servis sürekliliği korunur |
+| Yönetimi | Kullanıcı (kendi anahtarları) | Yetkili yönetici; oluşturma ve rol verme işlem profiliyle (G3, gerekirse çift onay) |
+| Yetki devri | Devredilemez | Rolü yalnız o izinlere ve devretme yetkisine sahip olan verir |
+| Döndürme | Süreli; yeni anahtar üretip eskisini kapatma | Süreli; çakışan iki anahtarla kesintisiz döndürme |
+| İptal | Kullanıcı, yönetici veya güvenlik olayı; anında | Yönetici veya güvenlik olayı; anında |
+| Saklama | Özet; tanınabilir önek; son kullanım zamanı | Aynı |
+
+Her iki türde istek denetim kaydına anahtar kimliğiyle yazılır; anahtarın kendisi yazılmaz.
+
+*Oturum.*
+- Sunucu tarafı, anında kapatılabilir (D-034 K6).
+- Müşteri oturumunda NIST'in AAL2 için önerdiği süreler örnek alınır: toplam en fazla 24 saat, hareketsizlik 1 saat (işletme politikası daha sıkı yapabilir). Bu, oturumun AAL2 olduğu anlamına gelmez.
+- Personel oturumunda NIST'in AAL3 için verdiği süreler örnek alınır: 12 saat ve 15 dakika.
+- Yetki değişince oturum kimliği yenilenir.
+- Kullanıcı ve organizasyon yöneticisi oturumları görür ve kapatır.
+- Faktör değişince diğer oturumları kapatma seçeneği; kurtarmada otomatik kapanır.
+- Destek erişimi ayrı bir oturum türüdür.
+
+*Güvenlik merkezi ve operasyon (gelecekteki arayüz gereksinimleri).*
+- **Kullanıcı güvenlik merkezi:** etkin oturumlar, kayıtlı cihaz ve yöntemler, güvenlik geçmişi, şüpheli giriş ve ele geçirilme bildirimi, bekleyen işlem onayları.
+- **Organizasyon güvenlik yönetimi:** müşteri tarafı; personel paneliyle ayrıdır.
+- **Müdahale mekanizmaları:** acil oturum iptali, yöntem iptali, erişim kısıtlama, işletme kapsamlı erişim kaldırma, güvenli yeniden etkinleştirme.
+- **İstemciler politikayı atlatamaz:** API, işçi, mobil, Chrome uzantısı ve gelecekteki istemciler aynı politikayı kullanır.
+- **Makine kimlikleri:** Anahtar veya iş kimliğiyle çalışır (D-034 karar sınırı 1); kullanıcı MFA akışı uygulanmaz, kendi gereksinimleri vardır (kısa ömür, kapsam, döndürme).
+
+<a id="kimlik-senaryolari"></a>
+*Senaryo listesi.* Kimlik altyapısı denemesinin ölçütü ve İz B kimlik kodunun negatif testleri olur. Tehdit modeliyle ([D-034](#adr-yetki-izolasyon)), işlem kataloğuyla ve [T21](wiki/01_Project/Open_Questions.md#teknik-belirsizlikler) ile bağlıdır.
+1. **Alan adı:** Alan adı veya passkey alan bağı (RP ID) değişikliği; ilişkili kaynaklar.
+2. **Geçiş:** Kimlik sağlayıcıdan başka sağlayıcıya geçiş (parola özeti, passkey, `iss + sub` taşıma).
+3. **Hesap değişiklikleri:** Cihaz kaybı; e-posta değişikliği; kurumsal adresin başkasına verilmesi.
+4. **Sahiplik ve yönetici:** Son işletme sahibi; ilk platform yöneticisinin güvenli oluşturulması.
+5. **Sonradan gelen davet:** Google veya Microsoft ile hesap açmış kişinin sonradan davet alması; mevcut parola hesabıyla davet kabulü.
+6. **Birden çok kimlik:** Aynı veya farklı e-postalı farklı giriş kimlikleri; bağlama, kaldırma, yinelenen hesap.
+7. **Davet saldırıları:** İletilen, çalınan, yeniden kullanılan veya eşzamanlı kabul edilen davet; tarayıcının otomatik açması; mevcut üyeye tekrar davet; kabul anında yetki değişimi.
+8. **Organizasyon kapsamı:** Organizasyon SSO veya SCIM'inin diğer organizasyondaki erişimi bozmaması; kimlik sağlayıcı ekleme ve otomatik eşleme saldırısı.
+9. **Kurtarma ve onay:** Sosyal giriş veya kurtarma yoluyla MFA'nın atlatılmaması; onayın parametre değişiminde ve tekrar kullanımda geçersizliği; owner'ın kontrollerden muaf olmaması.
+10. **Personel erişimi:** Acil erişimin müşteri verisini açmaması; sözleşmesel dayanak yolunun ikinci onay ve bildirim olmadan çalışmaması; çift onay eşiğinin onaylayıcı kaldırılarak düşürülememesi.
+11. **Oturum ve federasyon temelleri:** girişte ve kademeli yükseltmede yeni oturum kimliği; MFA öncesi yarım oturumun hiçbir erişimi olmaması; OAuth `state`, `nonce`, PKCE, tam yönlendirme adresi, `iss` karışma denetimi, açık yönlendirme yapmayan dönüş adresi; API, mobil ve uzantı belirteçlerinin kısa ömürlü veya anında doğrulanabilir olması ve yenileme belirtecinin döndürülmesi.
+12. **Kaba kuvvet ve hesap tespiti:** parola denemesi ve kimlik bilgisi doldurma sınırı, sızmış parola denetimi; TOTP deneme sınırı ve geçerlilik penceresinde tekrar kullanımın reddi; kayıt, giriş, davet ve sıfırlamada aynı yanıt.
+13. **API anahtarı yaşam döngüsü:**
+    - sahibi kullanıcı mı, işletmenin servis öznesi mi;
+    - oluşturanın üyeliği bitince otomatik iptal;
+    - kapsamı oluşturanın yetkisinden geniş olamaz ve her istekte yeniden denetlenir;
+    - özetlenmiş saklanır; sır taramasının tanıyacağı bir önek taşır;
+    - son kullanım zamanı tutulur; döndürülebilir.
+14. **Bildirimler:** en az iki bildirim adresi; "bu ben değildim" bağlantıları tarayıcıların otomatik açmasına karşı yalnız açık eylemle (POST) çalışır; davet e-postasında serbest metin yoktur.
+15. **Destek kurtarmasında kimlik kanıtlama:** Hesap açılışında kimlik kanıtlanmadığı için tabanı yoktur. Bu yüzden öncelikli yol, işletme sahibinin kişiyi kaldırıp yeniden davet etmesidir. Bilgiye dayalı sorular yasaktır. NIST 63A-4 okunduktan sonra kesinleşir.
+16. **Ele geçirme:** E-posta, sosyal hesap, oturum, TOTP, passkey ve yönetici ele geçirmesi; destek kurtarmasının sosyal mühendislik dayanıklılığı.
+
+17. **Erişim sürekliliği:** tek yönetici; ikinci yöneticinin bekleme süresi; onaylayıcının reddi; yöneticinin ayrılması; bütün yöneticilerin erişim kaybı; kurumsal SSO kesintisi ve SSO dışı acil sahip; erişim sürekliliği kurtarmasının iptal edilebilmesi.
+18. **İlk MFA kaydı:** parola ve e-postanın birlikte ele geçirilmesi; yeni kayıt, davet kabulü, mevcut üye ve kurtarma ayrımı.
+19. **Kapsam:** her kapsam türü için kapsamsız, doğrulanamayan veya istemcinin uydurduğu kapsamın reddi; organizasyon ve platform kapsamının işletme verisini açmaması; çok işletmeli işlemde her işletmenin ayrı denetimi.
+20. **Kanal atlatma:** aynı işlemin arayüz, API, mobil, Chrome, iç araç ve arka plan işiyle denenmesi; her kanalda aynı ret.
+21. **Onay yaşam döngüsü:** onaylayanın yetkisinin yürütmede yeniden denetimi; yetki iptalinin bekleyen onayları düşürmesi; belirsiz dış işlem; eşzamanlı tüketim.
+22. **API anahtarı ve servis kimliği:** çalışan ayrılınca kişisel anahtarın iptali, servis kimliğinin sürmesi; kesintisiz döndürme.
+
+*Araştırmalara etkisi.*
+
+| Araştırma | Ölçüt |
+|---|---|
+| Kimlik altyapısı | İki kimlik alanı; organizasyon başına SSO ve SCIM (sonradan); passkey (UV, birden çok passkey), TOTP, kurtarma kodu; `acr`/`max_age` veya kendi kademeli yükseltme adımımız; `iss + sub` eşleme; e-posta gönderiminin [iletişim altyapısına](#adr-iletisim) bağlanabilmesi; yerelde çalışma; parola özeti içe ve dışa aktarımı; yukarıdaki senaryolar |
+| Oturum | Yukarıdaki oturum maddeleri; işlem bazlı güncellik; destek oturumu |
+| Yerel sır | Sosyal ve SSO istemci sırları; SAML imza anahtarı; TOTP tohumları (şifreli); kurtarma kodları ve davet belirteçleri (özetlenmiş); çıkma bağlantısı imza anahtarı; e-posta sağlayıcısı ve İYS kimlik bilgileri; personel ve müşteri anahtarlarının ayrılması ([sır notu](research/secrets-and-key-management.md)) |
+| Veritabanı erişim aracı | Kimlik, iletişim, denetim, platform hesap modülleri; kapsam sınıfları ([karar sınırı 3](#adr-yetki-izolasyon)) ([veritabanı notu](research/database-access-and-migrations.md)) |
+
+*Faz 0'da kalacak olanlar ve ertelenebilecekler (inceleme önerisi).*
+- **Faz 0'da kalacaklar** (kimlik altyapısı seçimini ve veri modelini etkilediği için):
+  - işlem kataloğunda güvenlik profili alanı, onay kaydı, kapsam türleri;
+  - oturumda güvence düzeyi ve `auth_time`;
+  - MFA tabanı ve eşik düşürme korumasının değişmez testleri.
+- **Personel ve destek gerçekten oluştuğunda:** G4 ve acil hesaplar, destek izni akışı, iki personelli kimlik kanıtlama.
+- **İlgili ürün aşamasında:** risk sinyali motoru, özel roller, SCIM, alan adıyla otomatik katılım.
+- **Pilotta entegrasyon ekleme:** Yalnız TOTP'si olan sahibi engellememek için G2 + taze doğrulama yeterlidir; G3 politika seçeneği olarak kalır.
+
+*Kimlik altyapısı yolu (öneri, seçim değil).*
+- **Bulgu:** Yönetilen hizmetler yerelde internetsiz çalışmıyor (D-023). Okunan fiyat sayfalarında veri yeri belirtilmiyor; bazılarının AB bölgesi olabilir (doğrulanmadı). Türkiye'deki kullanıcı verisi için KVKK md. 9 değerlendirmesi gerekir (T20). Saf kütüphane veya kendi yazdığımız çözüm kurumsal SSO ve SCIM yükünü bize bırakıyor.
+- **Deney kısa listesi** (13 Aralık 2026'da onaylandı, D-037; indirme ve kurulum ayrıca onayla; yerelde, sentetik kullanıcılarla, yukarıdaki senaryolarla):
+  - kendi barındırılan iki kimlik sağlayıcı: Keycloak (Apache-2.0, realm ayrımı, `acr`) ve Logto (MPL-2.0, TypeScript, passkey, TOTP ve yedek kod, kurumsal SSO, organizasyon);
+  - kütüphane yolu: Better Auth (MIT).
+- **Yalnız belge üzerinde değerlendirilecekler** (deneye alınmaz): ZITADEL (AGPL hukuki değerlendirmesi gerektiği için) ve yönetilen hizmetlerden WorkOS (kurumsal SSO ve SCIM karşılaştırma ölçütü olarak).
+- **Kısa listeye almadıklarım:** Lucia (kullanımdan kaldırıldı), Auth.js (Better Auth'a devredildi), Ory Kratos (kurumsal SSO ve SCIM ücretli lisansta).
+
+<a id="adr-iletisim"></a>
+**İletişim altyapısı (ADR; 13 Aralık 2026'da kullanıcı onayladı: [D-035](DECISION-REGISTER.md#onaylı-kararlar); teknoloji seçmez)**
+
+*1. Bağlam.* Kullanım alanları, teori, SES yetenekleri, alternatifler ve mevzuat: [bilgi kütüphanesi notu](research/communication-and-email-delivery.md). Şimdi yalnız kimlik akışlarını taşıyacak ortak sözleşme gerekir; pazarlama ve otomasyon sistemi geliştirilmez. Araştırma derinliği: standart (sağlayıcı değiştirilebilir); mevzuat hukukçu doğrulaması bekler ([T20](wiki/01_Project/Open_Questions.md#teknik-belirsizlikler)).
+
+*2. Ayrı yetenekler.* Üçü ayrı modüldür ve aralarında yalnız sözleşmeyle konuşur:
+- **Gönderim motoru:** iletiyi alır, izni denetler, oluşturur, sağlayıcıya verir, olayları işler.
+- **Pazarlama yönetimi:** liste, segment, kampanya, bülten.
+- **İletişim otomasyonu:** tetik ve akışlar.
+
+Pazarlama yönetimi ve otomasyon, gönderim motorunu çağıran istemcilerdir; izin kaydına yazmak için onu kullanır, kendi gölge izin listesini tutmaz.
+
+*3. Önerilen yapı (gönderim motoru).*
+
+| Parça | Öneri |
+|---|---|
+| İleti talebi sözleşmesi | `contracts/` altında: kategori, alıcı (kullanıcı kimliği veya adres), şablon anahtarı ve parametreleri, dil, işletme ve organizasyon bağlamı, **tekrar önleme anahtarı**, isteğe bağlı gönderim zamanı. Ürün modülleri yalnız bunu üretir; sağlayıcıyı bilmez |
+| Kategoriler | (a) güvenlik ve kimlik; (b) hizmet ve işlem (fatura, abonelik, entegrasyon, rapor); (c) ürün bildirimi ve sürüm duyurusu; (d) pazarlama ve bülten. Her kategorinin izin kuralı, gönderici alt alan adı, sağlayıcı akışı (ör. SES yapılandırma kümesi ve kiracısı), önceliği ve bastırma kuralı ayrıdır. (a) ve (b) tanıtım içeremez (Yönetmelik md. 6/2); bu şablon denetiminde zorlanır |
+| Kuyruk | Talep, iş verisiyle aynı veritabanı işleminde giden kutusuna yazılır ve iş kuyruğundan (D-028, D-033) işlenir. Ayrı ileti kuyruğu kurulmaz. Güvenlik kategorisi yüksek öncelikte ve kendi işçi kotasıyla çalışır; pazarlama kuyruğu güvenlik iletisini bekletemez |
+| İzin ve tercih kaydı | Tek merkezi kayıt: kanal, kategori ve konu bazında onay ve ret, kaynağı, tarihi, kanıtı; alıcı tipi (bireysel veya tacir); İYS'ye kayıt durumu. Tercih merkezi ve RFC 8058 tek tıkla çıkma uç noktası bizimdir, sağlayıcının liste aracı değildir |
+| Bastırma | Kalıcı geri dönüş, şikâyet ve ret bizim kaydımızda tutulur; sağlayıcının bastırma listesi ikinci hattır |
+| Şablon | Metinler merkezi dil sisteminden (D-024); şablon sürümlüdür; gönderilen iletide şablon sürümü kaydedilir |
+| Sağlayıcı adaptörü | Tek arayüz: gönder, durum, olay al. Sağlayıcı değişikliği veya ikinci sağlayıcı yalnız yeni adaptör ve yapılandırma demektir; modüller değişmez. Yerelde adaptör e-posta yakalayıcıdır |
+| Olay alımı | Teslim, geri dönüş, şikâyet ve çıkma olayları imza doğrulamasıyla alınır, tekrarına karşı korunur; izin ve bastırma kaydını günceller |
+| Güvenlik ve gizlilik | Güvenlik iletisindeki bağlantılar tek kullanımlık ve kısa sürelidir; içerikte sır ve gereksiz kişisel veri yok; günlük kayıtlarında ileti içeriği yok; sağlayıcıya giden veri en aza indirilir (KVKK md. 9, T20) |
+
+*4. Sağlayıcı modeli önerisi.* Başlangıç tek sağlayıcı, kategori başına ayrılmış akış: ayrı alt alan adı ve DKIM, ayrı yapılandırma kümesi, gerekirse ayrı SES kiracısı; ilk aşamada paylaşımlı IP. SES öncelikli aday olarak kalır; seçim sunucuya geçişte deneme hesabıyla doğrulanır. Görevleri ayrılmış ikinci sağlayıcı pazarlama yeteneği geldiğinde değerlendirilir. Ana-yedek modeli yalnız ölçülen kesinti veya teslim sorunu tetiğiyle ve yalnız (a) ile (b) kategorileri için kurulur.
+
+*5. Aşamalar.*
+- **Kimlik koduyla (İz B, yerel):** sözleşme, kategori (a), giden kutusu, izin kaydının şeması, şablon, yakalayıcı adaptörü.
+- **Sunucuya geçişte (İz C):** gerçek sağlayıcı, DNS (SPF, DKIM, DMARC), olay alımı, üretim izni başvurusu, KVKK aktarım güvencesi.
+- **Pazarlama yeteneğiyle:** İYS entegrasyonu, tercih merkezi, kampanya aracı (hazır veya açık kaynak).
+
+*6. Değişim tetikleri.*
+- İstenmeyen posta oranı %0,1'e yaklaşırsa veya tek kategorinin itibarı diğerini etkilerse: ayrılmış IP havuzu.
+- Sağlayıcı kesintisi güvenlik iletisini geciktirirse: yedek sağlayıcı.
+- İşletmeler kendi müşterilerine bizim üzerimizden gönderim isterse: işletme başına kiracı ve ayrı itibar.
+- SMS, anlık bildirim ve uygulama içi bildirim eklenirse: aynı talep sözleşmesine yeni kanal adaptörü.
+
+*7. Netleştirmeler (13 Aralık 2026, kullanıcı onayıyla).*
+- **Teslim anlamı:** Sağlayıcıya yapılan dış gönderim için kesin tek sefer garantisi verilmez. Sağlayıcı iletiyi kabul edip yanıt kaybolabilir; sonuç belirsiz kalabilir. Bu durumlar ayrı tanımlanır:
+  - **Belirsiz sonuç:** Belirsiz durumdaki ileti aynı tekrar önleme anahtarıyla, sağlayıcı destekliyorsa sağlayıcının kendi tekrar önleme anahtarıyla yeniden denenir.
+  - **Güvenlik iletisi:** Yeni bir belirteçle yeniden üretilir; eski belirteç geçersiz kılınır.
+  - **Sağlayıcı değişimi:** Bekleyen iletiler kayıtlı durumlarıyla yeni adaptöre devredilir. Belirsiz olanlar "belirsiz" diye işaretlenir; sessizce ikinci kez gönderilmez.
+- **Durumlar ayrı anlamdadır:** talep, gönderim kabulü, teslim, geri dönüş, şikâyet, bastırma, süre dolumu, iptal.
+  - Durum geçişleri tek yönlü kurallarla yapılır. Gecikmiş, yinelenmiş veya sırasız gelen sağlayıcı olayı kaydı geri götürmez; ör. "teslim edildi"den sonra gelen gecikmiş "gönderildi" olayı durumu değiştirmez.
+  - Olaylar sağlayıcı olay kimliğiyle tekilleştirilir (tahsilat gözlemlerindeki sıra kuralının karşılığı, T16).
+- **Gönderim anında yeniden denetim:** iletişim izni, alıcının geçerliliği ve bastırma durumu, ilgili yetki, kampanya veya davet durumu (iptal edilmiş davetin e-postası gitmez).
+- **Güvenlik iletilerinin süresi:** Süresi dolmuş veya iptal edilmiş güvenlik iletisi gönderilmez.
+- **Hassas belirteçler** (parola sıfırlama, davet, doğrulama bağlantısı):
+  - kuyruk yükünde, günlük kayıtlarında, hata kayıtlarında ve izleme sistemlerinde düz metin bulunmaz;
+  - kuyrukta yalnız belirteci üretecek kimlik veya şifreli değer taşınır;
+  - şablon oluşturma anında çözülür;
+  - sağlayıcının arşivleme özelliği güvenlik kategorisinde kapalıdır.
+- **İzleme kapalı:** Güvenlik ve kimlik iletilerinde açılma ve tıklama izleme varsayılan olarak kapalıdır; bağlantı yeniden yazılmaz.
+- **Ayrımın sınırı:** SES kiracıları, yapılandırma kümeleri ve IP havuzları itibar ve olay akışını ayırır. Ama hesap, bölge, sağlayıcı kesintisi, hesap düzeyinde gönderim kotası ve hesabın askıya alınması bütün kategoriler için ortak risktir. Güvenlik iletisi için tetikli yedek sağlayıcı bu yüzden gelişim yolunda kalır.
+- **İkinci sağlayıcı kural atlatmaz:** Ret, şikâyet veya bastırma kurallarını aşmak için kullanılmaz. Bastırma ve izin kaydı sağlayıcıdan bağımsız olarak bizdedir; her adaptör onu uygular.
+- **Gelen e-posta ayrı yetenektir:** Gelen e-posta, destek konuşması ve talep yönetimi giden iletişim motorundan ayrıdır; ilgili aşamada araştırılır.
+- **Seçim anında yeniden doğrulama:** SES'in güncel paketleri ve toplam işletim maliyeti (olay altyapısı, ayrılmış IP, izleme, kiracı ücreti dahil) nihai seçim sırasında yeniden doğrulanır.
+
+<a id="yuzeyler-ve-operasyon"></a>
+**Yüzeyler ve iç operasyon platformu (ADR; 13 Aralık 2026'da kullanıcı onayladı: [D-036](DECISION-REGISTER.md#onaylı-kararlar))**
+
+*Bağlam.* Platform yalnız müşteri uygulamasından oluşmaz; platform sahibi şirketin kendi operasyonu, müşteri ilişkileri, altyapısı ve ürün geliştirmesi için ayrı bir iç yönetim ve operasyon platformu gerekir (kullanıcı girdisi). Mevcut kaynak gereksinimleri:
+- [SRC-248](sources/12-enterprise-guvenlik-ve-davranis.md): platform içi roller; platform yöneticilerinin müşteri verisine otomatik erişimi yoktur; görevler ayrılır, gerektiğinde çift onay;
+- [SRC-250](sources/12-enterprise-guvenlik-ve-davranis.md): denetim, veri, zekâ, araştırma, yönetim ve deneyim düzlemleri;
+- [D-034 K7](#adr-yetki-izolasyon): süreli ve kayıtlı operatör erişimi.
+
+Bu bölüm sınırları belirler; modül kodu yazılmaz, servis kurulmaz.
+
+*Yüzeyler.*
+
+| Yüzey | Kapsam | Kimlik alanı |
+|---|---|---|
+| 1. Herkese açık web sitesi | Tanıtım sitesi, yardım merkezi, durum sayfası, e-posta tercih merkezi ve çıkma sayfası ([PUBLIC-SITE-READINESS](platform/PUBLIC-SITE-READINESS.md)) | Girişsiz; tercih sayfası imzalı bağlantıyla |
+| 2. Müşteri uygulaması | Panel ve çalışma alanları; ajans ve muhasebeci erişimi burada üyelikle (D-006), ayrı portal değil | Müşteri kimlik alanı |
+| 2a. Müşteri API'si ve istemcileri | Herkese açık API, giden web kancaları, ileride mobil ve Chrome uzantısı ([API sınırları](#api-ve-hesaplama-sinirlari)) | Müşteri kimlik alanı; servis anahtarları işletmeye bağlı |
+| 3. İç yönetim ve operasyon platformu | Aşağıdaki yetenekler | **Ayrı personel kimlik alanı** |
+| 4. İç araştırma çalışma alanı (D-036) | Bilimsel araştırma, model geliştirme ve doğrulama (SRC-250 araştırma düzlemi; D-010, D-012). Operasyon yönetiminden ayrı roller: araştırmacı, model inceleyici, yayın onaylayıcı | Personel kimlik alanı, ayrı rol kümesi |
+
+Gerekçe: Araştırma ortamındaki modeller üretimdeki finansal sonuçları doğrudan değiştirmemeli (SRC-250). Destek personelinin model yayınlama, araştırmacının müşteri hesabı yönetme yetkisi olmamalı (görev ayrılığı, SRC-248).
+
+*Veri alanları* (ayrı amaç, yetki ve yaşam döngüsü):
+
+| Alan | İçerik | Kural |
+|---|---|---|
+| A. Müşteri işletme verisi | Entegrasyon, finans, analiz, araştırma kayıtları | D-006 ve D-034; yalnız o işletmeye hizmet amacıyla. Personel yalnız süreli destek erişimiyle görür |
+| B. Platform hesap verisi | Kullanıcı, organizasyon, üyelik, abonelik ve paket, izin kayıtları, oturumlar | Kontrol sınıfı (D-034 karar sınırı 3); çalışan roller tanımlayıcı fonksiyonla erişir; operasyon platformu rol bazlı yönetir |
+| C. Platform sahibi şirketin kendi ticari verisi | Müşteri ilişkileri, satış, pazarlama listeleri, destek talepleri, kendi gelirimiz | Ayrı depo veya hazır araç. B'den yalnız izin verilen alanlar akar (ör. paket, kayıt tarihi). A'dan hiçbir şey akmaz |
+| D. Ürün kullanım analitiği | Takma adlı olaylar: hangi özellik ne zaman kullanıldı | Ayrı depo; işletmenin ticari değerleri (tutar, ürün, müşteri) olayda yer almaz; hukuki dayanak ve gerekirse rıza T20 ile birlikte belirlenir |
+| E. Teknik telemetri, güvenlik ve denetim kaydı | Hata, iz, performans, erişim ve denetim kaydı | Denetim kaydı ürün analitiğinden ayrıdır ([BACKEND-AND-OPERATIONS](platform/foundation/BACKEND-AND-OPERATIONS.md)); veri azaltma, saklama, erişim ve bütünlük: [denetim kaydı ilkeleri](#denetim-kaydi); telemetride kişisel veri yalnız izinli alanlarla |
+
+*Güvenlik sınırları.*
+- **Personel kimlik alanı:** Personel ayrı kimlik alanında ve ayrı oturumla çalışır; ayrı kaynak (origin) veya alt alan adı kullanılır. Müşteri oturumu operasyon platformunda geçmez, personel oturumu müşteri uygulamasında geçmez.
+- **Müşteri verisine erişim:** Personelin müşteri verisine kalıcı erişimi yoktur; erişim yalnız destek erişim izniyle olur (D-034 K7):
+  - gerekçeli, süreli ve kapsamlı;
+  - varsayılan olarak salt okunur ve maskeli;
+  - hassas veriyi açmak ikinci onay ister;
+  - müşterinin işletme denetim kaydında görünür;
+  - müşterinin önceden izni veya sözleşmesel dayanağı ürün kararıdır.
+- **Satır güvenliği:** Destek erişimi de satır güvenliğinden geçer. Doğrulanmış kapsam fonksiyonu destek iznini denetler; personel rolü `BYPASSRLS` taşımaz.
+- **Operasyon platformunun yetki modeli:** Kendi işlem kataloğu ve rolleri olur (SRC-248 platform rolleri). Kritik işlemlerde çift onay vardır: rol değiştirme, toplu e-posta, işletme silme, özellik bayrağını herkese açma.
+- **Bozulma davranışı:** Yönetim platformu bozulursa müşteri veri işleme durmaz, ama erişim kontrolleri gevşemez (SRC-250).
+
+<a id="denetim-kaydi"></a>
+*Denetim kaydı ilkeleri.* "Kişisel veri yok" ifadesi yerine şu kurallar geçerlidir:
+- **Veri azaltma:** Kayıt yalnız gerekenleri içerir: özne kimliği (takma adlı kullanıcı veya personel kimliği), kapsam, işlem, sonuç, zaman, oturum kimliği özeti, gerekiyorsa IP adresi. Bunlar kişisel veridir; hukuki dayanağı (meşru menfaat veya hukuki yükümlülük) T20 kapsamında hukukçuyla netleşir. İçerik, parola, belirteç, sır, finansal değer ve serbest metin yazılmaz. Gerekçe gereken yerde (ör. destek izni) gerekçe kodu ve talep numarası yazılır; serbest açıklama ayrı ve erişimi kısıtlı bir kayıtta tutulur.
+- **Saklama süresi:** Kayıt türü başına tanımlanır. Süre dolunca silinir veya anonimleştirilir. Silme talebinde denetim kaydı hukuki yükümlülük süresince tutulabilir; bu, aydınlatmada belirtilir.
+- **Erişim:** Denetim kaydını okuma ayrı bir izindir (platform yöneticisinden ayrı; SRC-248 "Internal Auditor"). Müşteri, yetkili rolüyle, kendi işletmesinin kaydını görür (işletme kapsamı). Denetim kaydını okumak da denetim kaydına yazılır.
+- **Bütünlük:** Kayıt yalnız eklenir; personel silemez ve değiştiremez. İleride zincirlenmiş özet veya değiştirilemez depolama (gelişim yolu).
+- **Yeni açık oluşturmaz:** Denetim kaydı ürün analitiğiyle aynı depoda tutulmaz, analitik araçlarına aktarılmaz. Kayıtta geri çevrilebilir sır bulunmaz.
+
+*Yetenekler ve aşamalar* (her modülün araştırması kendi aşamasında; hazır, açık kaynak ve kendi geliştirme birlikte değerlendirilir):
+
+| Yetenek | Erken belirlenecek ortak sözleşme | Uygulama aşaması | Not |
+|---|---|---|---|
+| Organizasyon, işletme ve kullanıcı yönetimi | Personel rolleri, destek erişim izni, denetim kaydı | Kimlik koduyla asgari işlemler (betik veya basit iç sayfa); arayüz İz C | D-006, D-034 |
+| Abonelik, ödeme ve kendi gelirimiz | Paket ve özellik erişimi (D-011) | İz C | Faturalama sağlayıcısı ayrı karar |
+| Panel içi duyuru, bildirim ve fırsatlar | İçerik varlığı (çok dilli, D-024), hedefleme kuralı (paket, rol, segment), uygun olma değerlendirmesi | İz B sonrası | E-posta değil; İYS kapsamı dışında, KVKK geçerli |
+| Hedefli içerik yayınlama | Uygun olma değerlendirmesi: D-011 paketi, D-031 kullanılabilirlik ve bayrak tek noktada değerlendirilir | İz B ile | — |
+| Merkezi iletişim ve e-posta | [İletişim ADR'si](#adr-iletisim) (D-035) | Kimlik koduyla (asgari) | — |
+| Bülten, pazarlama izni, segment, kampanya | İzin kaydı (iletişim ADR'si) | Pazarlama yeteneğiyle | Hazır veya açık kaynak araç |
+| Ürün kullanım analitiği, yolculuk, huni, benimseme, kayıp | Olay sözleşmesi: adlandırma, takma adlı kimlik (kişisel veridir), doğrudan tanımlayıcı yok, işletme verisi yok, izin listesi | İlk kullanıcıdan önce olay sözleşmesi; araç sonra | Araç listesi [§37.1](platform/tooling/MARKETING-AND-CUSTOMER-TOOLS.md) |
+| Gözlem, sistem sağlığı, entegrasyon durumu | İşletme etiketi, kişisel verisiz günlük kaydı (OpenTelemetry) | Sunucuya geçişte | [Bileşen tablosu](#sistem-bilesenleri) |
+| Destek talebi, canlı destek, e-posta | Destek aracı işletme verisi tutmaz; teşhis yalnız destek erişim izniyle | Açılışta | Hazır araç |
+| Sınırlı müşteri teşhis erişimi | Destek erişim izni (yukarıda) | Kimlik ve yetki koduyla sözleşme; arayüz İz C | D-034 K7 |
+| Geri bildirim ve özellik talepleri | — | Açılış sonrası | Hazır araç |
+| Özellik bayrakları, kademeli yayın, deney | Bayrak, D-031'in "bizim onayımız / aşamalı açılış" girdisidir; paket (D-011) ve yetki ayrı kalır | Bayrak değerlendirme noktası İz B ile; deney sonra | Araç listesi [§37.5](platform/tooling/MARKETING-AND-CUSTOMER-TOOLS.md) |
+| Güvenlik, yönetici rolleri, denetim kaydı | Denetim kaydı sözleşmesi, personel rolleri | Kimlik koduyla | — |
+
+*Erken belirlenmesi gerekenler* (ürün kodundan önce, ilgili kod yazılmadan):
+1. Personel ve müşteri kimlik alanlarının ayrımı. Bu, kimlik altyapısı seçimini etkiler (Faz 0).
+2. Personel öznesi ve destek erişim izni. Bu, D-006'daki "operatör" öznesinin ayrıntısıdır.
+3. Denetim kaydı sözleşmesi.
+4. Veri alanlarının (A–E) modül ve veritabanı sahipliği; nesne sınıfları [kapsam türleri](#kapsam-turleri) maddesinde tanımlıdır.
+5. İletişim talep sözleşmesi ve izin kaydının şeması.
+6. Tek uygun olma değerlendirme noktası: paket, kullanılabilirlik ve bayrak.
+7. Ürün analitiği olay sözleşmesi (ilk kullanıcı olayından önce).
+
+*Netleştirmeler (13 Aralık 2026, kullanıcı onayıyla).*
+
+**İlk yönetici, çift onay ve acil erişim:**
+- **İlk platform yöneticisi:** Uygulama arayüzünden değil, tek seferlik bir kurulum işlemiyle oluşturulur. Bu işlem kurulum anahtarıyla ve yalnız yönetici yokken çalışır, sonra kendini kapatır. Yönetici cihaza bağlı passkey ile kaydolur ve işlem denetim kaydına yazılır.
+- **Tek yöneticili başlangıç:** Çift onay gereken işlemler, en az iki uygun onaylayıcı olana kadar bekleme süresi ve bildirimle yapılır ([işlem güvenliği](#islem-guvenligi)). Yeni eklenen yönetici bekleme süresini (ör. 7 gün) doldurunca uygun onaylayıcı olur ve çift onay zorunlu hale gelir; eşik yapışkandır.
+- **Acil durum erişimi:**
+  - sürekli geniş yetki veya D-034'ü atlayan bir arka kapı değildir;
+  - ayrı, normalde kullanılmayan, cihaza bağlı anahtarla korunan hesaplardır (Entra iki acil hesap öneriyor; Snowflake ayrı bir acil kullanıcı ve en az iki ACCOUNTADMIN öneriyor; arama özeti). Personelin cihaza bağlı anahtarı, kendi beyan ettiği yedekleme bayrağıyla değil, doğrulama belgesi (attestation) ve izinli cihaz modeli listesiyle (AAGUID) kanıtlanır;
+  - kullanımı anında bütün yöneticilere bildirilir ve sonradan zorunlu olarak incelenir;
+  - süreli bir yetki verir; yalnız platform kapsamında çalışır (personel ve platform yöneticisi kurtarma, özellik durdurma). Müşteri üyeliği oluşturamaz veya değiştiremez, müşteri hesabı kurtaramaz, destek erişim izni veremez; müşteri yöneticisi kurtarması yalnız erişim sürekliliği kurtarmasıyla yapılır.
+- **Gelecekteki operasyon gereksinimleri:**
+  - acil erişimin iptali;
+  - özellik durdurma (kill switch);
+  - bakım modu;
+  - salt okunur çalışma;
+  - yönetim paneli kullanılamadığında güvenli kurtarma (belgelenmiş, iki kişili, denetim kayıtlı komut satırı yolu).
+
+**Destek erişim izninin yaşam döngüsü:**
+- **Oluşturma:** Personel gerekçe ve talep numarasıyla ister.
+- **Kapsam:** işletme, veri alanı ve işlem; varsayılan olarak salt okunur ve maskeli.
+- **Süre:** Kısa ve uzatılamaz; yeni istek gerekir.
+- **Onay:** Müşteri onayı ve ikinci personelin onayı. Müşteri tarafında onaylayan kişi o işletmede destek izni verme yetkisine sahip olmalı ve taze G2 doğrulamasından geçmelidir; izin kapsamı onaylayanın kendi yetkisini aşamaz (yetki devri kuralı). **Sözleşmesel dayanak yolu:** Mimari olarak desteklenir (ikinci personel ve güvenlik rolünün onayı, müşteriye her durumda bildirim). Ama hukuki değerlendirme (T20) ve ürün onayı tamamlanana kadar **varsayılan olarak kapalıdır**; açılması ayrı kullanıcı kararıdır. Destek oturumunda yapılan her yazma, kullanıcı adına değil personel öznesi adına kaydedilir. Personel denetim kaydını silemez ve değiştiremez.
+- **İptal:** Müşteri, personel veya süre dolumuyla; anında etkili.
+- **Denetim:** Her erişim müşterinin işletme denetim kaydında ve personel denetim kaydında görünür.
+
+**Destek talepleri:** Müşterinin destek mesajı veya dosyasıyla gönderdiği hassas bilgiler (parola, belirteç, kart bilgisi, kişisel veri, tarayıcı oturum kaydı) şu kurallarla korunur:
+- otomatik maskeleme ve uyarı;
+- dosyalarda tür ve zararlı içerik denetimi;
+- saklama süresi ve silme.
+
+Okta 2023 olayında desteğe yüklenen tarayıcı kayıtlarındaki oturum belirteçlerinin kullanıldığı, Cloudflare yazısında aktarılıyor. Bunlar destek aracının seçildiği aşamaya kaydedilir.
+
+**Bayraklar, duyurular ve deneyler yalnız kısıtlar:** Hiçbir zaman yetkilendirme, paket, kota, güvenlik veya kullanılabilirlik kontrolünü geçersiz kılmaz. Değerlendirme sırası: önce yetki ve kullanılabilirlik (D-031), sonra bayrak.
+
+**Ürün analitiği ve veri yönetimi:**
+- **Takma ad ve anonim veri ayrıdır:** Takma adlı veri (anahtarla kişiye geri bağlanabilen) kişisel veridir. Anonim veri geri bağlanamaz, toplulaştırılmıştır.
+- **Ayrı politikalar:** Ürün analitiği (D), teknik telemetri ve denetim kaydı (E) için erişim, saklama süresi, silme ve veri azaltma politikaları ayrı tanımlanır.
+- **Olay sözleşmesi izin listesiyle çalışır:** İzinli alanlar tek tek tanımlanır. Varsayılan olarak yasaklananlar:
+  - ham form içeriği;
+  - sırlar ve belirteçler;
+  - müşterinin finansal değerleri;
+  - tüketici bilgileri;
+  - serbest metin.
+- **Ayrı gizlilik değerlendirmesi:** Isı haritası ve oturum kaydı ancak ayrı bir gizlilik değerlendirmesinden sonra açılır.
+- **Akışlar ve silme etkisi:** Veri alanları (A–E) arasındaki izinli akışlar tek tek tanımlanır. Silme ve anonimleştirmenin türetilmiş depolara etkisi (analitik deposu, yedek, önbellek, araç kopyaları) her akış için yazılır (T17, T18).
+
+*Ertelenebilecekler:* pazarlama, segment ve kampanya araçları; otomasyon; canlı destek; müşteri ilişkileri aracı; gelir yönetimi; ürün analitiği ve deney aracı seçimi; gözlem yığını; operasyon platformunun tam arayüzü. Bunlar ilgili aşamada araştırılır.
 
 <a id="kullanilabilirlik-sozlesmesi"></a>
 **Yetenek kullanılabilirliği sözleşmesi (ADR; 5 Aralık 2026'da kullanıcı onayladı: [D-031](DECISION-REGISTER.md#onaylı-kararlar))**
@@ -427,7 +995,7 @@ Her iş paketinde mevcut test takımları ([güncel sayılar](../experiments/arc
 | Dil sınırı = süreç sınırı | Farklı diller kod veya tablo paylaşmaz; yalnız sözleşmeyle konuşur. |
 | Tek sözleşme kaynağı | HTTP API'leri OpenAPI ile, iş ve olay yükleri JSON Schema ile `contracts/` klasöründe tanımlanır; TypeScript ve Python (ileride Go) tipleri buradan **üretilir**, elle yazılmaz. Para, para birimi, tarih, kimlik, işletme bağlamı ve hata kodu tipleri yalnız burada tanımlanır. |
 | Veri sahipliği | Her modül kendi tablolarının sahibidir; başkası yalnız API, olay veya salt okunur görünüm üzerinden okur. Python işçisi sabitlenmiş veri kesitini okur, sonucu kendi tablosuna yazar; finansal kayıtlara yazamaz. |
-| İşletme bağlamı | Her istek, iş ve olay işletme kimliğini taşır; yetki her serviste sunucu tarafında yeniden doğrulanır. |
+| İşletme bağlamı | Her istek, iş, olay ve kuyruk iletisi açık bir kapsam taşır; türler ve kurallar yalnız [kapsam türleri](#kapsam-turleri) maddesinde tanımlıdır; yetki her serviste sunucu tarafında yeniden doğrulanır. |
 | Ortak parametreler | Yapılandırma ve özellik bayrakları tek kaynaktan gelir; kodda sabit ortam değeri yoktur. Hata kodları ve kullanıcı metinleri [D-024](DECISION-REGISTER.md#onaylı-kararlar) kataloğundan gelir. |
 | Gözlem | Bütün dillerde aynı log biçimi ve OpenTelemetry iz kimliği; bir isteğin bütün servislerdeki yolu izlenebilir. |
 | Sürümleme | Sözleşmeler sürümlenir; geriye uyumsuz değişiklik yeni sürümle gelir; CI'da sözleşme testleri çalışır. |

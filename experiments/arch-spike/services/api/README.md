@@ -81,4 +81,4 @@ Yeni kurallar mutasyonla sınandı: kural kaldırılınca test kalıyor.
 - Havuzda bağlantı bekleme süresi sınırı yok (havuz dolarsa belirteçli istek bekler); erişilebilirlik konusudur, izolasyon değil.
 - Süresi dolan oturumlar silinmiyor; sunucu hataları kaydedilmiyor; rol parolası rol oluşturma deyiminde geçiyor (deyim kaydı kapalı olmalı). Bunlar deneme sınırlarıdır; ürün kodunda kimlik altyapısı ve sır yönetimi kararlarıyla ele alınır.
 - Yalnız okuma uç noktası sınandı; yazma, iş kuyruğu ve analitik sorgu yollarında işletme izolasyonu ürün kodunda ayrıca sınanır.
-- Ürün kodunda iki katmanlı yapının (uygulama + RLS) benimsenip benimsenmeyeceği kullanıcı kararıdır (öneri, karar değil).
+- Ürün kodunda iki katmanlı yapının (uygulama + RLS) benimsenip benimsenmeyeceği kullanıcı kararıdır (öneri, karar değil). **Güncel:** 7 Aralık 2026'da [D-034](../../../../docs/DECISION-REGISTER.md#onaylı-kararlar) ile benimsendi; bu madde tarihsel kayıttır.
