@@ -50,3 +50,23 @@ def test_each_encryption_uses_a_fresh_96_bit_iv():
     key = os.urandom(32)
     ivs = {seal(key, b"x", b"a")["iv"] for _ in range(1000)}
     assert len(ivs) == 1000 and all(len(base64.b64decode(i)) == 12 for i in ivs)
+
+
+def test_reservation_refuses_a_connection_inside_a_transaction():
+    from envelope import KekProvider, reserve
+
+    class Info:
+        def __init__(self, status):
+            self.transaction_status = status
+
+    class Conn:
+        def __init__(self, autocommit, status):
+            self.autocommit, self.info = autocommit, Info(status)
+
+        def execute(self, *a):
+            raise AssertionError("must not reach the database")
+
+    for conn in (Conn(False, 0), Conn(True, 2), Conn(True, 1)):  # not autocommit; in transaction; active
+        with pytest.raises(CryptoError) as e:
+            reserve(conn, KekProvider("."), "dek-x", 8)
+        assert e.value.code == "RESERVATION_NOT_DURABLE"

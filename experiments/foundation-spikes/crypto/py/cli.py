@@ -43,7 +43,7 @@ def main() -> int:
         elif op == "reserve":
             for _ in range(job["count"]):
                 try:
-                    v, s, e = reserve(conn, job["dek"], job["block"])
+                    v, s, e = reserve(conn, keks, job["dek"], job["block"])
                     results.append({"v": v, "start": s, "end": e})
                 except CryptoError as e:
                     results.append({"code": e.code})

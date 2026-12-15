@@ -5,7 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, copyFileSync, readdirSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomBytes } from "node:crypto";
@@ -13,11 +13,11 @@ import { execFileSync, spawn } from "node:child_process";
 import pg from "pg";
 import { recreateDatabase } from "../src/db.ts";
 import { CryptoError, dataAad, open, type DataContext, type Envelope } from "../src/envelope.ts";
-import { Encryptor, KekProvider, SCHEMA_SQL, createDek, decrypt, loadDek, reserve, rewrapDek } from "../src/keystore.ts";
+import { Encryptor, KekProvider, SCHEMA_SQL, bindDatabase, createDek, decrypt, loadDek, registerKek, reserve, revokeDekVersion, rewrapDek, storeEncrypted } from "../src/keystore.ts";
 
 const PY_DIR = resolve(import.meta.dirname, "../py");
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-let url = "", db: pg.Client, keyDir = "", work = "", keks: KekProvider;
+let url = "", db: pg.Pool, keyDir = "", work = "", keks: KekProvider;
 const secretsSeen: string[] = []; // every random plaintext and key generated at runtime; must never reach logs or the repository
 // (fixed literals in this file are fixtures, not secrets, and are not listed)
 const logged: string[] = [];
@@ -53,13 +53,15 @@ before(async () => {
   work = mkdtempSync(join(tmpdir(), "spike-crypto-"));
   assert.ok(!resolve(keyDir).startsWith(REPO_ROOT), "key directory must be outside the repository");
   keks = new KekProvider(keyDir);
+  keks.restrictAccess(); // before any key is written
   url = await recreateDatabase("crypto_test");
-  db = new pg.Client({ connectionString: url });
-  await db.connect();
+  db = new pg.Pool({ connectionString: url, max: 8 });
   await db.query(SCHEMA_SQL);
+  await bindDatabase(db, keks);
   keks.create("kek-main", 1);
-  for (const f of readdirSync(keyDir)) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
-  await createDek(db, keks, "dek-A-cred", 1, "biz-A", "kek-main", 1, 1_000_000);
+  await registerKek(db, keks, "kek-main", 1, 1000);
+  for (const f of readdirSync(keyDir).filter((n) => n.endsWith(".key"))) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
+  await createDek(db, keks, "dek-a-cred", 1, "biz-A", "kek-main", 1, 1_000_000);
 });
 
 after(async () => {
@@ -70,11 +72,12 @@ after(async () => {
 });
 
 test("interop: TypeScript encrypts, Python decrypts; Python encrypts, TypeScript decrypts", async () => {
-  const enc = new Encryptor(db, keks, "dek-A-cred");
+  const enc = new Encryptor(db, keks, "dek-a-cred");
   const items = [];
   for (let i = 0; i < 20; i++) {
     const pt = randomBytes(1 + i * 7);
-    secretsSeen.push(pt.toString("base64"));
+    // Only values long enough not to occur by chance are scanned for (a 1-byte value's base64 matched a lockfile hash).
+    if (pt.length >= 16) secretsSeen.push(pt.toString("base64"));
     items.push({ ctx: ctx(`rec-${i}`), env: await enc.encrypt(ctx(`rec-${i}`), pt), pt: pt.toString("base64") });
   }
   const res = py("decrypt", { items: items.map(({ ctx, env }) => ({ ctx, env })) });
@@ -82,10 +85,10 @@ test("interop: TypeScript encrypts, Python decrypts; Python encrypts, TypeScript
 
   const pyItems = Array.from({ length: 20 }, (_, i) => {
     const pt = randomBytes(3 + i).toString("base64");
-    secretsSeen.push(pt);
+    if (pt.length >= 20) secretsSeen.push(pt);
     return { ctx: ctx(`py-${i}`), pt };
   });
-  const envs = py("encrypt", { dek: "dek-A-cred", items: pyItems });
+  const envs = py("encrypt", { dek: "dek-a-cred", items: pyItems });
   for (let i = 0; i < pyItems.length; i++) {
     const pt = await decrypt(db, keks, pyItems[i].ctx, envs[i].env);
     assert.equal(pt.toString("base64"), pyItems[i].pt);
@@ -93,7 +96,7 @@ test("interop: TypeScript encrypts, Python decrypts; Python encrypts, TypeScript
 });
 
 test("AAD binding: wrong business, connection, record, purpose or data type is rejected in both languages", async () => {
-  const enc = new Encryptor(db, keks, "dek-A-cred");
+  const enc = new Encryptor(db, keks, "dek-a-cred");
   const env = await enc.encrypt(ctx("rec-aad"), Buffer.from("synthetic-aad-secret"));
   // Business: the DEK guard rejects it before decryption; the AAD itself must also reject it (checked with the raw key).
   assert.equal(await codeOf(decrypt(db, keks, ctx("rec-aad", { business: "biz-B" }), env)), "DEK_BUSINESS_MISMATCH");
@@ -112,7 +115,7 @@ test("AAD binding: wrong business, connection, record, purpose or data type is r
 });
 
 test("tampering: a changed IV, ciphertext or tag is rejected in both languages", async () => {
-  const enc = new Encryptor(db, keks, "dek-A-cred");
+  const enc = new Encryptor(db, keks, "dek-a-cred");
   const env = await enc.encrypt(ctx("rec-t"), Buffer.from("synthetic-tamper-secret-0123456789"));
   const flip = (b64: string) => { const b = Buffer.from(b64, "base64"); b[0] ^= 1; return b.toString("base64"); };
   const bad: Envelope[] = [{ ...env, iv: flip(env.iv) }, { ...env, ct: flip(env.ct) }, { ...env, tag: flip(env.tag) },
@@ -124,14 +127,15 @@ test("tampering: a changed IV, ciphertext or tag is rejected in both languages",
 
 test("planned KEK rotation under concurrent reads and writes; old KEK can be retired afterwards", async () => {
   await createDek(db, keks, "dek-rot", 1, "biz-A", "kek-main", 1, 1_000_000);
-  const encDb = new pg.Client({ connectionString: url }); await encDb.connect();
-  const rotDb = new pg.Client({ connectionString: url }); await rotDb.connect();
+  const encDb = new pg.Pool({ connectionString: url, max: 2 });
+  const rotDb = new pg.Pool({ connectionString: url, max: 2 });
   try {
     const enc = new Encryptor(encDb, keks, "dek-rot", 8);
     const before = [];
     for (let i = 0; i < 30; i++) before.push({ c: ctx(`kr-${i}`), env: await enc.encrypt(ctx(`kr-${i}`), Buffer.from(`kr-secret-${i}`)) });
     keks.create("kek-main", 2);
-    for (const f of readdirSync(keyDir)) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
+    await registerKek(db, keks, "kek-main", 2, 1000);
+    for (const f of readdirSync(keyDir).filter((n) => n.endsWith(".key"))) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
     // Rewrap while another connection keeps encrypting and decrypting.
     const traffic = (async () => {
       for (let i = 0; i < 60; i++) {
@@ -153,7 +157,7 @@ test("planned KEK rotation under concurrent reads and writes; old KEK can be ret
     try {
       for (const b of before) assert.ok((await decrypt(db, keks, b.c, b.env)).toString().startsWith("kr-secret-"));
       // A DEK that was not rewrapped still needs KEK v1: retiring v1 before every DEK is rewrapped fails closed.
-      assert.equal(await codeOf(new Encryptor(db, keks, "dek-A-cred").encrypt(ctx("x"), Buffer.from("y"))), "KEY_UNAVAILABLE");
+      assert.equal(await codeOf(new Encryptor(db, keks, "dek-a-cred").encrypt(ctx("x"), Buffer.from("y"))), "KEY_UNAVAILABLE");
     } finally {
       copyFileSync(join(work, "kek-v1.bak"), v1);
     }
@@ -186,10 +190,11 @@ test("usage limit: concurrent TypeScript and Python processes each reserve their
   await createDek(db, keks, "dek-usage", 1, "biz-A", "kek-main", 1, MAX);
   const tsWorker = (n: number) => new Promise<any[]>((res, rej) => {
     const code = `import pg from "pg"; import { reserve } from ${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, "../src/keystore.ts")).href)};
-      const c = new pg.Client({ connectionString: process.env.U }); await c.connect(); const out = [];
-      for (let i = 0; i < ${n}; i++) { try { out.push(await reserve(c, "dek-usage", ${BLOCK})); } catch (e) { out.push({ code: e.code }); break; } }
+      import { KekProvider } from ${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, "../src/keystore.ts")).href)};
+      const c = new pg.Pool({ connectionString: process.env.U, max: 1 }); const k = new KekProvider(process.env.KEK_DIR); const out = [];
+      for (let i = 0; i < ${n}; i++) { try { out.push(await reserve(c, k, "dek-usage", ${BLOCK})); } catch (e) { out.push({ code: e.code }); break; } }
       await c.end(); process.stdout.write(JSON.stringify(out));`;
-    const p = spawn(process.execPath, ["--input-type=module", "-e", code], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, U: url } });
+    const p = spawn(process.execPath, ["--input-type=module", "-e", code], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, U: url, KEK_DIR: keyDir } });
     let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", (c) => (c === 0 ? res(JSON.parse(s)) : rej(new Error(`worker ${c}`))));
   });
   const pyWorker = (n: number) => new Promise<any[]>((res, rej) => {
@@ -208,8 +213,8 @@ test("usage limit: concurrent TypeScript and Python processes each reserve their
 
 test("usage limit: exhaustion stops encryption, and an unused remainder is never returned", async () => {
   await createDek(db, keks, "dek-exh", 1, "biz-A", "kek-main", 1, 256);
-  for (let i = 0; i < 4; i++) await reserve(db, "dek-exh", 64); // a "crashed" process took the last blocks and never used them
-  assert.equal(await codeOf(reserve(db, "dek-exh", 1)), "DEK_EXHAUSTED");
+  for (let i = 0; i < 4; i++) await reserve(db, keks, "dek-exh", 64); // a "crashed" process took the last blocks and never used them
+  assert.equal(await codeOf(reserve(db, keks, "dek-exh", 1)), "DEK_EXHAUSTED");
   assert.equal(await codeOf(new Encryptor(db, keks, "dek-exh").encrypt(ctx("u"), Buffer.from("u"))), "DEK_EXHAUSTED");
   const pyRes = py("encrypt", { dek: "dek-exh", block: 1, items: [{ ctx: ctx("u"), pt: Buffer.from("u").toString("base64") }] });
   assert.equal(pyRes[0].code, "DEK_EXHAUSTED", "Python encryptor stops too");
@@ -228,23 +233,24 @@ test("usage limit: concurrent encrypt() calls on one Encryptor never exceed the 
 
 test("usage limit: a block size below 1 is rejected (no zero or negative reservations)", async () => {
   for (const b of [0, -5, 1.5]) {
-    assert.equal(await codeOf(reserve(db, "dek-A-cred", b)), "INVALID_BLOCK");
-    assert.throws(() => new Encryptor(db, keks, "dek-A-cred", b), (e: any) => e.code === "INVALID_BLOCK");
+    assert.equal(await codeOf(reserve(db, keks, "dek-a-cred", b)), "INVALID_BLOCK");
+    assert.throws(() => new Encryptor(db, keks, "dek-a-cred", b), (e: any) => e.code === "INVALID_BLOCK");
   }
 });
 
 test("tenant binding: a DEK of one business cannot encrypt or decrypt another business's data", async () => {
-  const env = await new Encryptor(db, keks, "dek-A-cred").encrypt(ctx("tb-1"), Buffer.from("tb"));
-  assert.equal(await codeOf(new Encryptor(db, keks, "dek-A-cred").encrypt(ctx("tb-2", { business: "biz-B" }), Buffer.from("x"))), "DEK_BUSINESS_MISMATCH");
+  const env = await new Encryptor(db, keks, "dek-a-cred").encrypt(ctx("tb-1"), Buffer.from("tb"));
+  assert.equal(await codeOf(new Encryptor(db, keks, "dek-a-cred").encrypt(ctx("tb-2", { business: "biz-B" }), Buffer.from("x"))), "DEK_BUSINESS_MISMATCH");
   assert.equal(await codeOf(decrypt(db, keks, ctx("tb-1", { business: "biz-B" }), env)), "DEK_BUSINESS_MISMATCH");
   assert.equal(py("decrypt", { items: [{ ctx: ctx("tb-1", { business: "biz-B" }), env }] })[0].code, "DEK_BUSINESS_MISMATCH");
-  const pyEnc = py("encrypt", { dek: "dek-A-cred", block: 1, items: [{ ctx: ctx("tb-3", { business: "biz-B" }), pt: Buffer.from("x").toString("base64") }] });
+  const pyEnc = py("encrypt", { dek: "dek-a-cred", block: 1, items: [{ ctx: ctx("tb-3", { business: "biz-B" }), pt: Buffer.from("x").toString("base64") }] });
   assert.equal(pyEnc[0].code, "DEK_BUSINESS_MISMATCH", "Python encryptor checks the business too");
 });
 
 test("key loss: a missing KEK fails closed; restore from a backup copy works; without backup the data is unrecoverable", async () => {
   keks.create("kek-loss", 1);
-  for (const f of readdirSync(keyDir)) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
+  await registerKek(db, keks, "kek-loss", 1, 10);
+  for (const f of readdirSync(keyDir).filter((n) => n.endsWith(".key"))) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
   await createDek(db, keks, "dek-loss", 1, "biz-L", "kek-loss", 1, 1000);
   const env = await new Encryptor(db, keks, "dek-loss").encrypt(ctx("l-1", { business: "biz-L" }), Buffer.from("loss-secret"));
   const p = keks.path("kek-loss", 1), backup = join(work, "kek-loss.bak");
@@ -260,13 +266,15 @@ test("key loss: a missing KEK fails closed; restore from a backup copy works; wi
 
 test("KEK compromise: new KEK and new DEKs, data re-encrypted, old DEKs and KEK revoked; no data still depends on them", async () => {
   keks.create("kek-c", 1);
+  await registerKek(db, keks, "kek-c", 1, 10);
   await createDek(db, keks, "dek-c", 1, "biz-C", "kek-c", 1, 1000);
   const c = (r: string) => ctx(r, { business: "biz-C" });
   const envs = [];
   for (let i = 0; i < 5; i++) envs.push(await new Encryptor(db, keks, "dek-c").encrypt(c(`c-${i}`), Buffer.from(`c-secret-${i}`)));
   // Response: new KEK, new DEK (not just rewrap), re-encrypt, revoke old.
   keks.create("kek-c", 2);
-  for (const f of readdirSync(keyDir)) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
+  await registerKek(db, keks, "kek-c", 2, 10);
+  for (const f of readdirSync(keyDir).filter((n) => n.endsWith(".key"))) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
   await db.query(`update dek set state = 'read_only' where dek_id = 'dek-c' and version = 1`);
   await createDek(db, keks, "dek-c", 2, "biz-C", "kek-c", 2, 1000);
   const enc = new Encryptor(db, keks, "dek-c");
@@ -282,9 +290,127 @@ test("KEK compromise: new KEK and new DEKs, data re-encrypted, old DEKs and KEK 
   assert.equal(deps.rows[0].n, 0);
 });
 
+test("KEK limit: every wrap reserves one KEK use; an exhausted or unregistered KEK cannot wrap", async () => {
+  keks.create("kek-lim", 1);
+  await registerKek(db, keks, "kek-lim", 1, 2);
+  await createDek(db, keks, "dek-lim-1", 1, "biz-A", "kek-lim", 1, 100);
+  await createDek(db, keks, "dek-lim-2", 1, "biz-A", "kek-lim", 1, 100);
+  assert.equal(await codeOf(createDek(db, keks, "dek-lim-3", 1, "biz-A", "kek-lim", 1, 100)), "KEK_EXHAUSTED");
+  assert.equal(await codeOf(rewrapDek(db, keks, "dek-a-cred", 1, "kek-lim", 1)), "KEK_EXHAUSTED");
+  keks.create("kek-unreg", 1);
+  assert.equal(await codeOf(createDek(db, keks, "dek-lim-4", 1, "biz-A", "kek-unreg", 1, 100)), "KEK_NOT_REGISTERED");
+  const n = (await db.query(`select wraps_reserved::int n from kek_usage where kek_id = 'kek-lim'`)).rows[0].n;
+  assert.equal(n, 2);
+});
+
+test("durable reservation: only a pool is accepted, and a caller's rollback does not undo a reservation", async () => {
+  const client = new pg.Client({ connectionString: url }); await client.connect();
+  try {
+    assert.throws(() => new Encryptor(client as any, keks, "dek-a-cred"), (e: any) => e.code === "RESERVATION_NOT_DURABLE");
+    assert.equal(await codeOf(reserve(client as any, keks, "dek-a-cred", 1)), "RESERVATION_NOT_DURABLE");
+    await createDek(db, keks, "dek-dur", 1, "biz-A", "kek-main", 1, 1000);
+    await client.query("begin");
+    await client.query(`insert into secret_store (record_id, business, dek_id, dek_version, envelope) values ('dur-x', 'biz-A', 'dek-dur', 1, '{}')`); // the caller's open transaction (unrelated row)
+    await new Encryptor(db, keks, "dek-dur", 16).encrypt(ctx("dur-1"), Buffer.from("dur"));
+    await client.query("rollback");
+    const r = await db.query(`select uses_reserved::int n from dek where dek_id = 'dek-dur'`);
+    assert.equal(r.rows[0].n, 16, "the reservation survived the caller's rollback");
+  } finally {
+    await client.end();
+  }
+});
+
+test("a lost usage mark fails closed in both languages", async () => {
+  await createDek(db, keks, "dek-lost", 1, "biz-A", "kek-main", 1, 1000);
+  await reserve(db, keks, "dek-lost", 8);
+  rmSync(join(keyDir, "hwm-dek-lost-v1.txt"));
+  assert.equal(await codeOf(reserve(db, keks, "dek-lost", 8)), "DEK_USAGE_UNTRUSTED");
+  await assert.rejects(createDek(db, keks, "dek-lost", 1, "biz-A", "kek-main", 1, 1000)); // already exists
+  assert.equal(await codeOf(reserve(db, keks, "dek-lost", 8)), "DEK_USAGE_UNTRUSTED", "repeating the creation does not hide the loss");
+  assert.equal(py("reserve", { dek: "dek-lost", block: 8, count: 1 })[0].code, "DEK_USAGE_UNTRUSTED");
+});
+
+test("an empty or truncated usage mark fails closed in both languages", async () => {
+  await createDek(db, keks, "dek-mark", 1, "biz-A", "kek-main", 1, 1000);
+  await reserve(db, keks, "dek-mark", 8);
+  writeFileSync(join(keyDir, "hwm-dek-mark-v1.txt"), ""); // e.g. a crash during a non-atomic write elsewhere
+  assert.equal(await codeOf(reserve(db, keks, "dek-mark", 8)), "DEK_USAGE_UNTRUSTED");
+  assert.equal(py("reserve", { dek: "dek-mark", block: 8, count: 1 })[0].code, "DEK_USAGE_UNTRUSTED");
+});
+
+test("counter rollback (restore from an older backup): detected in both languages; the DEK version stops encrypting", async () => {
+  await createDek(db, keks, "dek-rb", 1, "biz-A", "kek-main", 1, 1_000_000);
+  await new Encryptor(db, keks, "dek-rb", 64).encrypt(ctx("rb-1"), Buffer.from("rb"));
+  await db.query(`update dek set uses_reserved = 0 where dek_id = 'dek-rb'`); // simulated restore of an older backup
+  assert.equal(await codeOf(new Encryptor(db, keks, "dek-rb", 64).encrypt(ctx("rb-2"), Buffer.from("rb"))), "DEK_USAGE_UNTRUSTED");
+  assert.equal((await db.query(`select state from dek where dek_id = 'dek-rb'`)).rows[0].state, "read_only");
+  // Python reserves, the counter goes back, TypeScript detects it; and the other way round.
+  await createDek(db, keks, "dek-rb-py", 1, "biz-A", "kek-main", 1, 1_000_000);
+  assert.equal(py("reserve", { dek: "dek-rb-py", block: 32, count: 1 })[0].end, 32);
+  await db.query(`update dek set uses_reserved = 0 where dek_id = 'dek-rb-py'`);
+  assert.equal(await codeOf(reserve(db, keks, "dek-rb-py", 8)), "DEK_USAGE_UNTRUSTED");
+  await createDek(db, keks, "dek-rb-ts", 1, "biz-A", "kek-main", 1, 1_000_000);
+  await reserve(db, keks, "dek-rb-ts", 32);
+  await db.query(`update dek set uses_reserved = 0 where dek_id = 'dek-rb-ts'`);
+  assert.equal(py("reserve", { dek: "dek-rb-ts", block: 8, count: 1 })[0].code, "DEK_USAGE_UNTRUSTED");
+  // Control: normal concurrent use by both languages never trips the check (covered by the usage test above, which
+  // reserves 100 blocks from five processes against the same marks).
+});
+
+test("rotation with a write in flight: revocation waits for the writer and is refused; nothing becomes unreadable", async () => {
+  await createDek(db, keks, "dek-fl", 1, "biz-A", "kek-main", 1, 1000);
+  const env1 = await new Encryptor(db, keks, "dek-fl", 4).encrypt(ctx("fl-1"), Buffer.from("fl-secret"));
+  await db.query(`update dek set state = 'read_only' where dek_id = 'dek-fl' and version = 1`);
+  await createDek(db, keks, "dek-fl", 2, "biz-A", "kek-main", 1, 1000);
+  // A writer that sealed with v1 just before the switch commits late; revocation starts while it holds its lock.
+  let revoke: Promise<string> | null = null;
+  let revokeWaitedOnLock = false;
+  await storeEncrypted(db, "fl-1", "biz-A", env1, { beforeCommit: async () => {
+    revoke = codeOf(revokeDekVersion(db, "dek-fl", 1));
+    for (let i = 0; i < 20 && !revokeWaitedOnLock; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      revokeWaitedOnLock = (await db.query(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and query like '%for update%' and datname = current_database()`)).rows[0].n > 0;
+    }
+  } });
+  assert.ok(revokeWaitedOnLock, "the revocation really waited for the writer's lock");
+  assert.equal(await revoke, "DEK_IN_USE");
+  const stored = (await db.query(`select envelope from secret_store where record_id = 'fl-1'`)).rows[0].envelope;
+  assert.equal((await decrypt(db, keks, ctx("fl-1"), stored)).toString(), "fl-secret");
+  // Sweep: re-encrypt with the active version, then revocation succeeds; a writer arriving later is refused.
+  const env2 = await new Encryptor(db, keks, "dek-fl", 4).encrypt(ctx("fl-1"), await decrypt(db, keks, ctx("fl-1"), stored));
+  assert.equal(env2.dv, 2);
+  await storeEncrypted(db, "fl-1", "biz-A", env2);
+  await revokeDekVersion(db, "dek-fl", 1);
+  assert.equal(await codeOf(storeEncrypted(db, "fl-late", "biz-A", env1)), "DEK_REVOKED");
+  assert.equal((await db.query(`select count(*)::int n from secret_store where dek_id = 'dek-fl' and dek_version = 1`)).rows[0].n, 0);
+  assert.equal((await decrypt(db, keks, ctx("fl-1"), env2)).toString(), "fl-secret");
+});
+
+test("key files: exclusive creation (no overwrite, concurrent creators get exactly one winner); Windows ACL recorded", async () => {
+  keks.create("kek-x", 1);
+  const before = readFileSync(keks.path("kek-x", 1), "utf8");
+  assert.throws(() => keks.create("kek-x", 1), (e: any) => e.code === "KEK_EXISTS");
+  assert.equal(readFileSync(keks.path("kek-x", 1), "utf8"), before, "an existing key is never overwritten");
+  const code = `import { KekProvider } from ${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, "../src/keystore.ts")).href)};
+    try { new KekProvider(process.env.KEK_DIR).create("kek-race", 1); process.stdout.write("won"); } catch (e) { process.stdout.write(e.code); }`;
+  const runs = await Promise.all(Array.from({ length: 6 }, () => new Promise<string>((res) => {
+    const p = spawn(process.execPath, ["--input-type=module", "-e", code], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, KEK_DIR: keyDir } });
+    let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("close", () => res(o));
+  })));
+  assert.equal(runs.filter((r) => r === "won").length, 1, runs.join(","));
+  assert.ok(runs.filter((r) => r !== "won").every((r) => r === "KEK_EXISTS"), runs.join(","));
+  for (const f of readdirSync(keyDir).filter((n) => n.endsWith(".key"))) secretsSeen.push(readFileSync(join(keyDir, f), "utf8").trim());
+  if (process.platform === "win32") {
+    const acl = execFileSync("icacls", [keks.path("kek-x", 1)], { encoding: "utf8" });
+    const principals = acl.split(/\r?\n/).map((l) => l.replace(keks.path("kek-x", 1), "").trim()).filter((l) => l.includes(":(")).map((l) => l.split(":(")[0]);
+    console.log(`key file ACL principals after restriction: ${principals.length}`);
+    assert.deepEqual(principals.map((p) => p.split("\\").pop()!.toLowerCase()), [userInfo().username.toLowerCase()], "only the current user");
+  }
+});
+
 test("no secrets in logs, error messages or the repository", async () => {
   // Errors expose codes only.
-  const err = await decrypt(db, keks, ctx("nope"), { v: 1, alg: "A256GCM", dek: "dek-A-cred", dv: 1, iv: "AAAAAAAAAAAAAAAA", ct: "AA==", tag: "AAAAAAAAAAAAAAAAAAAAAA==" }).catch((e) => e);
+  const err = await decrypt(db, keks, ctx("nope"), { v: 1, alg: "A256GCM", dek: "dek-a-cred", dv: 1, iv: "AAAAAAAAAAAAAAAA", ct: "AA==", tag: "AAAAAAAAAAAAAAAAAAAAAA==" }).catch((e) => e);
   assert.equal(err.message, "DECRYPT_FAILED");
   const text = logged.join("\n");
   for (const s of secretsSeen) assert.ok(!text.includes(s), "a secret or key reached the captured output");
