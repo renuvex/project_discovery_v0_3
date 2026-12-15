@@ -84,6 +84,76 @@ Sınananlar dışında kalanlar:
 - Yedekten geri yüklemenin sayacı geri alması.
 - Gerçek ikas kimlik bilgisiyle çalışma.
 
+<a id="sir-deney-sonuclari-2"></a>
+**İkinci tur (15 Aralık 2026; yerel deney, sentetik sırlar).** Kullanıcı kararı: Node `crypto` ve Python `cryptography` ile standart zarf şifreleme yaklaşımı kabul edilebilir; kalan sınırlar tamamlanır. Algoritma tasarlanmadı.
+
+Testler: TypeScript'te 20, Python'da 13; hepsi PASS. İlk turun 25 testi ve mutasyon sonuçları korundu.
+
+*Kullanım politikası (KEK ve DEK ayrı):*
+
+| Anahtar | Ne yapar | Kullanım sınırı | Yaşam döngüsü |
+|---|---|---|---|
+| DEK (işletme ve veri türü başına) | Veriyi AES-256-GCM ile şifreler | 2^28 şifreleme (NIST SP 800-38D §8.3'teki 2^32 sınırının altında, 16 kat pay) | Eşiğe yaklaşınca veya zaman eşiğinde yeni sürüm. Eski sürüm yalnız okunur. Taramadan sonra iptal |
+| KEK | Yalnız DEK sarar (AES-256-GCM) | Her sarma bir kullanım sayılır; sınır KEK kaydında tutulur. Sarma sayısı DEK sürümü sayısı kadardır, yani sınırın çok altındadır | Planlı döndürmede eski KEK'le sarılı DEK'ler yeniden sarılır. Kriptodönem (cryptoperiod) üst sınırı ürün kararıdır; NIST SP 800-57 değerleriyle doğrulanacak (bu turda doğrulanmadı) |
+
+*Kapatılan açıklar:*
+
+| Açık | Çözüm | Test |
+|---|---|---|
+| KEK kullanımları sınıra bağlı değildi | Her sarma, KEK kullanılmadan önce ayrı ve kalıcı bir rezervasyonla sayılıyor. Kayıtsız veya dolmuş KEK sarma yapamıyor | PASS. Mutasyonla sınandı: rezervasyon kaldırılınca test kaldı |
+| Rezervasyon çağıranın işlemiyle geri alınabiliyordu | Rezervasyon yalnız bağlantı havuzu üzerinden, otomatik onaylı (autocommit) ayrı sorguyla yapılıyor; çağıranın istemcisi kabul edilmiyor. Python'da açık işlem içindeki bağlantı reddediliyor | PASS: Çağıranın geri alması rezervasyonu silmedi |
+| Eski yedekten geri yüklemede sayaç geriye gidebiliyordu | Sayaç için veritabanı dışında, anahtar deposunun yanında bir üst sınır işareti tutuluyor. Rezervasyonun başlangıcı işaretin altındaysa sayaç geri gitmiştir: o DEK sürümü yeni şifrelemeye kapatılıyor (`DEK_USAGE_UNTRUSTED`), döndürme yeni sürüm açıyor. İşaret, güncellemeden önce okunuyor; böylece eşzamanlı kullanım yanlış alarm üretmiyor. İşaret DEK ile birlikte oluşturuluyor; kaybolmuş, boş veya bozuk işaret de o sürümü yeni şifrelemeye kapatıyor | PASS: iki dilde, çapraz yönde. Mutasyonla sınandı |
+| Döndürme sırasında yazması süren veri okunamaz hale gelebiliyordu | Yazma, zarfı DEK satırını paylaşımlı kilitle okuyan işlemde saklıyor. İptal satırı kilitliyor ve o sürümü kullanan kayıt varsa iptali reddediyor (`DEK_IN_USE`). İptalden sonra gelen yazma reddediliyor ve yeni sürümle yeniden şifreleniyor | PASS: Yazma sürerken başlayan iptal bekledi ve reddedildi; tarama sonrasında iptal geçti. Mutasyonla sınandı |
+| Anahtar dosyasının üzerine yazılabilirdi | Tekil oluşturma (`wx`). Altı eşzamanlı süreçten tam biri kazandı | PASS |
+| Windows dosya izinleri | **Bulgu:** Windows'ta dosya kipi (`0o600`) etkisiz; dosya klasörün izinlerini devralıyor. Geçici klasörde başka bir yazılımın grubu ve birkaç uygulama kimliği dahil 8 erişim kaydı vardı. Anahtar klasöründe miras kaldırılıp yalnız mevcut kullanıcıya izin veriliyor | PASS: Kısıtlamadan sonra tek kayıt (mevcut kullanıcı) |
+
+*Sınırlar:*
+- **Yerel ve üretim aynı değildir:** Yerel anahtar dosyaları ve üst sınır işareti, üretimdeki yönetilen sır sağlayıcısının güvencelerine (donanım koruması, erişim politikası, denetim kaydı, bağımsız yedek) eşit değildir. Üretimde işaret, veritabanı yedeğinden bağımsız yedeklenen bir depoda tutulmalıdır.
+- **Eşzamanlı işaret yazımı:** İşaret en fazla "uçuşta olan blok" kadar geride kalabilir; tespit gücü bu kadar zayıflar. 2^28 ile 2^32 arasındaki pay bu sapmayı karşılar.
+- **Sınanmayanlar:** yönetilen anahtar servisine geçiş; NIST SP 800-57 kriptodönem değerlerinin doğrulanması; gerçek bir yedekten geri yükleme (bu turda sayaç elle geri alınarak benzetildi; [üçüncü turda](#sir-deney-sonuclari-3) gerçek yedekle sınandı).
+
+
+<a id="sir-deney-sonuclari-3"></a>
+**Üçüncü ve sonuçlandırıcı tur (15 Aralık 2026; yerel deney, sentetik sırlar).** Kullanıcı kararı: standart zarf şifreleme mimarisi kabul edildi ([D-039](../DECISION-REGISTER.md#onaylı-kararlar)); yerel sağlayıcı üretimdeki anahtar servisine eşdeğer sayılmaz. Testler: TypeScript 20 + 18, Python 13; hepsi PASS.
+
+*Gerçek yedekle geri yükleme* ([test](../../experiments/foundation-spikes/crypto/test/restore.test.ts)); önceki turdaki elle geri alma benzetiminin yerini alır:
+
+| Durum | Davranış | Sonuç |
+|---|---|---|
+| Veritabanı eski yedekten (`pg_dump`/`pg_restore`), anahtar klasörü güncel | Yeni şifreleme ve sarma iki dilde de durur (`DATABASE_NOT_CONFIRMED`); eski veri okunur; kaynak veritabanı etkilenmez | PASS |
+| Operatör geri yüklemeyi onaylar | Geri yüklenen veritabanındaki bütün etkin DEK sürümleri yalnız okunur olur, bütün KEK sürümleri sarmayı bırakır. Yeni KEK ve DEK sürümüyle devam edilir | PASS |
+| Veritabanı **ve** anahtar klasörü aynı eski yedekten | Sayaç ile üst sınır işareti birbirini tutar, yani işaret tek başına bunu göremez. Örnek denetimi yine durdurur | PASS |
+| Yalnız anahtar klasörü eski | Veritabanı sayacı ileridedir; hak iki kez kullanılmaz, işaret kendini düzeltir | PASS |
+| Geri yüklenen veritabanının bilmediği DEK sürümü | Sürüm numarası yeniden verilmez | PASS |
+| Fiziksel yedek (`pg_basebackup`), kurtarma kipiyle | Yeni zaman çizgisi (timeline) açılır, örnek denetimi durdurur | PASS (kimlik ölçüldü) |
+| Onaylanmış bir kurtarmadan sonra aynı yedekten ikinci kurtarma | Zaman çizgisi numarası aynı olur, ama onayda yenilenen rastgele işaret eskidir; durdurur | PASS (ikinci kurtarma benzetildi: eski işaret elle geri yazıldı) |
+| Yalnız anahtar tabloları eski haline getirilirse (veritabanı aynı) | DEK ve KEK kullanım işaretleri ikisini de görür | PASS |
+| KEK sarma sayacı geri alınır, işareti kaybolur veya aynı sürüm yeniden kaydedilmek istenir | Yeni hak verilmez | PASS |
+| Geri yüklemeden önce ayrılmış, kullanılmamış haklar | İki dilde de geçersiz | PASS |
+| Veritabanı **ve** anahtar klasörü aynı disk görüntüsünden, kurtarma kipi olmadan açılırsa | Her şey asıl örnekle aynı görünür; **anlaşılamaz** | **Bilinen sınır** |
+| Eski döküm **aynı veritabanının üzerine** (`pg_restore --clean`) ve anahtar klasörü de aynı andan geri yüklenirse | Veritabanı kimliği değişmediği için **anlaşılamaz**; aynı haklar ikinci kez verilir. İşletim kuralı uygulanınca durur | **Bilinen sınır** (sınandı ve belgelendi; ikinci incelemenin bulgusu) |
+| Anahtarları olan bir veritabanı, yeniymiş gibi boş bir anahtar klasörüne bağlanmak istenir | Reddedilir (`DATABASE_HAS_KEYS`); geri yükleme onayı gerekir | PASS |
+
+**Nasıl çalışıyor:** Anahtar klasörü, sayaçların hangi veritabanı örneğine ait olduğunu da tutar: küme kimliği, WAL zaman çizgisi, veritabanı kimliği ve her onaylanan geri yüklemede yenilenen rastgele işaret. Her kullanım hakkı ayırma ve her şifreleme bunu sunucudan alıp karşılaştırır. Yedek sunucuya geçiş de yeni zaman çizgisi açar ve onay ister; eşzamansız yedekte bu gereklidir, çünkü son sayaç artışları kaybolmuş olabilir.
+
+**Kalan risk ve kapısı:** Disk görüntüsüyle veya aynı veritabanının üzerine yapılan, anahtar klasörünü de kapsayan geri dönüşte kullanım geçmişi bilinemez. İşletim kuralı: her geri yüklemeden sonra, nasıl yapıldığına bakılmadan, geri yükleme onayı adımı çalıştırılır. Gerçek kurtarma tatbikatı [T7](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler) kapsamında, gerçek veri sunucuya girmeden önce zorunludur.
+
+*Yaşam döngüsü:*
+- **Çökme:** Süreç 100'lük ayırmanın 3'ünü kullanıp öldürüldü; kalan 97 hak bir daha verilmedi.
+- **Yarıda kesilen yeniden şifreleme:** Ortasında öldürüldü; veriler arada okunabildi, eski sürüm iptal edilemedi, yeniden başlatınca kaldığı yerden bitti.
+- **Bozuk kayıt ötekileri durdurmuyor:** Çözülemeyen kayıt olduğu gibi bırakılır; iş sonunda kimliğiyle raporlanır ve eski anahtar iptal edilemez.
+- **Uygulamanın yazdığı yeni değer ezilmiyor** (ara konulan yazmayla sınandı; mutasyonla doğrulandı).
+- **Yeniden şifreleme sürerken anahtar yeniden döndürülürse** (inceleme bulgusu): yazma, anahtar satırı kilitliyken yapılır; iptal edilmiş sürümle hiçbir kayıt yazılmaz, iş yeni sürümle sürüp biter. İlerleme olmazsa sonsuza kadar dönmez, hata verir.
+- **Anahtar kimlikleri dosya adına dönüşür** (inceleme bulgusu): yalnız küçük harf, rakam, nokta, tire, alt çizgi. Büyük/küçük harf ayrımı ve `:` Windows dosya sisteminde iki kimliği tek dosyaya düşürebilirdi.
+- **Planlı döndürme ve ihlal ayrıdır:** Planlı KEK döndürmede yalnız DEK'ler yeniden sarılır. İhlalde veri yeni DEK'lerle yeniden şifrelenir, eski anahtarlar iptal edilir, dış kimlik bilgileri sağlayıcıda döndürülür (§7, satır 8–10).
+
+*Yerel dosyaların sınırları:*
+- Anahtar klasörü yalnız mevcut Windows kullanıcısına açıktır. **Aynı kullanıcıyla çalışan her program anahtarları okuyabilir;** dosya izni bunu engellemez. Yerel pilotta kabul edilen risktir; üretim anahtarı bu makinede bulunmaz.
+- Anahtar klasörü kaybolursa şifreli sırlar kurtarılamaz; bağlantılar yeniden kurulur. Klasörün yedeği veritabanı yedeğinden ayrı yerde tutulur.
+- Üretimde yönetilen anahtar servisi kullanılır (NOT TESTED; sunucuya geçişte).
+
+**Hâlâ NOT TESTED:** yönetilen anahtar servisine geçiş; NIST SP 800-57 kriptodönem değerleri; disk görüntüsüyle geri dönüşün otomatik tespiti (yapılamıyor).
+
 ## 7. Öneri ve açık konular
 
 **İlke:** Kriptografik algoritma veya ilkel bileşen tasarlamayız. Standart algoritmaları (AES-256-GCM, Argon2id, HKDF, HMAC-SHA-256) güvenilir kütüphanelerle kullanırız: Node yerleşik `crypto`, Python `cryptography` paketi (henüz kurulmadı; kurulum onay ister). Kanıt düzeyi: aşağıdakiler *mimari çıkarım ve resmî belge*; *test edilmedi*.
@@ -131,3 +201,5 @@ Erişim: 13 Aralık 2026, doğrudan okuma.
 |---|---|
 | 14 Aralık 2026 | Deney öncesi düzeltme: AAD'ye kayıt kimliği ve alan amacı; planlı KEK rotasyonu, DEK ihlali ve KEK ihlali ayrı; NIST SP 800-38D'den doğrulanmış nonce ve kullanım sınırı |
 | 13 Aralık 2026 | Not açıldı; 14 maddelik tasarım ve açık konular tablosu eklendi |
+| 15 Aralık 2026 | İkinci tur düzeltmeleri; üçüncü turda gerçek yedekle geri yükleme, veritabanı örneği denetimi, yarıda kesilen döndürme; D-039 |
+| 15 Aralık 2026 | İkinci bağımsız inceleme: aynı veritabanının üzerine geri yükleme sınırı belgelendi; bağlama denetimi ve bozuk kayıt davranışı düzeltildi |

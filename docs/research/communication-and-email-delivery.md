@@ -99,6 +99,22 @@ SES ileti başına en ucuz seçenek. Diğerleri daha az kurulumla ayrımı hazı
   - Mobil anlık bildirim bugün İYS kapsamında değildir.
 - **KVKK md. 9 (7499 sayılı Kanunla değişik, 2024):** Yurt dışına aktarım yeterlilik kararı veya uygun güvencelerle yapılır. Uygun güvencelerden biri, Kurulun ilan ettiği standart sözleşmedir; imzadan sonra **beş iş günü içinde** Kuruma bildirilir. Bunlar yoksa yalnız arızi aktarım hâlleri uygulanır.
 
+<a id="ulke-karsilastirmasi"></a>
+**Ülke karşılaştırması (15 Aralık 2026; hukuki görüş değildir, T20 kapsamında hukukçu teyidi gerekir).**
+
+| Ülke | İşlemsel ileti | Pazarlama izni | Çıkma | Gönderici ve kayıt | Doğrulama durumu |
+|---|---|---|---|---|---|
+| Türkiye | Bilgilendirme iletisi onaysız gönderilebilir; ticari içerik eklenemez | Önceden onay; tacir ve esnafa onaysız (ret hakkı var). İYS kaydı zorunlu | Ret üç iş günü içinde uygulanır | Onayın ispatı gönderende; İYS | Yukarıda, önceki turda resmî kaynaktan. Bu turda kanun metni yeniden açılamadı |
+| ABD (CAN-SPAM) | "Asıl amaç" testi; işlemsel ve ilişkisel ileti beş kategoriyle sınırlı. Konu satırında veya başta ticari içerik varsa ileti ticari sayılır | Önceden izin şartı yok (opt-out modeli) | Ret 10 iş günü içinde işlenir; mekanizma gönderimden sonra en az 30 gün çalışır | Geçerli fiziksel posta adresi; reklam olduğu belirtilir; yanıltıcı başlık yok | FTC rehberi okundu ([FTC](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business)). Ceza tutarı güncel değerle kontrol edilmeli |
+| Birleşik Krallık (PECR reg. 22) | Madde doğrudan pazarlama içindir; işlemsel iletinin kapsam dışı olduğu yorumu hukukçuya aittir | Önceden rıza. Esnek izin (soft opt-in): adres satış sırasında alınmışsa, yalnız benzer ürün ve hizmet için, ilk toplamada ve her iletide ücretsiz ret imkânıyla | Her iletide ücretsiz ret | — | Yönetmelik metni okundu ([legislation.gov.uk](https://www.legislation.gov.uk/uksi/2003/2426/regulation/22)) |
+| AB (ePrivacy 2002/58 md. 13) | Madde doğrudan pazarlama içindir; işlemsel iletinin kapsam dışı olduğu yorumu hukukçuya aittir | Önceden rıza. İstisna: adres satış sırasında müşteriden alınmışsa, yalnız kendi benzer ürün ve hizmetleri için, toplarken ve her iletide ücretsiz ve kolay ret imkânıyla. Rıza kuralı gerçek kişiler içindir; tüzel kişilerin korunmasını üye devlet belirler | Her iletide; geçerli bir ret adresi bulunur | Gönderenin kimliği gizlenemez | 2009 birleştirilmiş metni okundu ([EUR-Lex](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219), uygulama içi tarayıcı). Ülke uygulama kanunları ve GDPR rıza koşulları okunmadı |
+| Kanada (CASL) | — | — | — | — | **Erişilemedi** (CRTC sayfaları otomatik erişimi reddediyor, HTTP 403 ve tarayıcı doğrulaması; aşılmadı). T20'de hukukçuya bırakıldı |
+
+Kural:
+- Bu araştırmanın eksik olması yerel sentetik deneyi engellemez. Gerçek pazarlama gönderimi ve bir pazara açılış, o ülke için hukukçu onayına bağlı ayrı kapıdır (T20).
+- Dil tercihi ile hukuki izin politikası birbirine bağlanmaz.
+- İzin politikası alıcının ülkesine ve kategorisine göre izin kaydından gelir. Dil yalnız içeriği belirler.
+
 ## 4. Başarısız veya sorunlu yöntemler
 
 - **Pazarlama ile işlem postasını aynı IP ve alan adından göndermek:** Yahoo bunu açıkça yasaklıyor, Google ve Postmark ayrı altyapı öneriyor.

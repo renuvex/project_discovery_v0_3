@@ -315,7 +315,7 @@ Seçim mimari denemede ölçülerek yapılır; ölçütler: Python işçisinin a
 <a id="kimlik-gereksinimleri"></a>
 **Kimlik, oturum ve erişim yaşam döngüsü (gereksinimler ve mimari; 13 Aralık 2026; teknoloji seçimi değildir)**
 
-*Durum:* MFA tabanı ve kapsam türleri [D-037](DECISION-REGISTER.md#onaylı-kararlar) ile onaylandı. Rol ayrımı (sistem rolü, özel rol, yetkisiz unvan) kullanıcı tarafından kabul edildi. Diğer politika maddeleri ürün kodundan önce kesinleşecek tasarımdır. Kimlik ve veritabanı deneyleri onaylandı, hazırlandı, yapılmadı ([kimlik protokolü](research/identity-session-and-access.md#kimlik-deney-protokolu), [veritabanı protokolü](research/database-access-and-migrations.md#veritabani-deney-protokolu)).
+*Durum:* MFA tabanı ve kapsam türleri [D-037](DECISION-REGISTER.md#onaylı-kararlar) ile onaylandı. Rol ayrımı (sistem rolü, özel rol, yetkisiz unvan) kullanıcı tarafından kabul edildi. Diğer politika maddeleri ürün kodundan önce kesinleşecek tasarımdır. Kimlik ve veritabanı deneylerinin üç turu yapıldı, altyapı seçimi kullanıcı onayı bekliyor ([kimlik protokolü](research/identity-session-and-access.md#kimlik-deney-protokolu), [veritabanı protokolü](research/database-access-and-migrations.md#veritabani-deney-protokolu)).
 
 - **Kanıt ve kaynaklar:** [bilgi kütüphanesi notu](research/identity-session-and-access.md).
 - **Bağlı kararlar:** D-006 ve D-034 korunur. Yetki ve üyelik, hangi kimlik altyapısı seçilirse seçilsin bizim veritabanımızda kalır.
@@ -355,6 +355,45 @@ Bunlardan biri ötekinin yerine geçmez: kimlik doğrulama yetki vermez, onay ye
   - **Yöntem önceliği:** passkey öncelikli; TOTP desteklenir; kurtarma kodları ve ikinci doğrulayıcı önerilir.
   - **Ayrı politikalar:** Müşteri, personel ve makine kimliklerinin politikaları ayrıdır (aşağıda).
   - **Organizasyon yönetimi (14 Aralık 2026 genişletmesi, D-037):** Korunan organizasyon yönetim işlemlerini yapabilen bütün insan kullanıcılar da MFA tabanına tabidir. SSO, SCIM, üyelik ve organizasyon güvenlik politikasını yöneten hesaplar: organizasyon kapsamındaki her yazma işlemi, oturumda MFA ile doğrulanmış olmayı ister (yalnız kayıtlı olması yetmez). SSO, SCIM ve kimlik sağlayıcı değişiklikleri bizim G3 faktörümüzü ister; değiştirilen kimlik sağlayıcının kendi MFA beyanı bu işlemler için sayılmaz. "Korunan organizasyon yönetim işlemi", işlem kataloğunda organizasyon kapsamlı ve yazma türündeki her işlemdir.
+
+<a id="oturum-ve-iptal"></a>
+*Oturum ve iptal mimarisi (15 Aralık 2026; öneri, Keycloak seçimiyle birlikte kullanıcı onayı bekler; [kanıt](research/identity-session-and-access.md#kimlik-deney-sonuclari-3)).*
+
+Sorun: Keycloak'ta kapatılan veya kilitlenen bir kullanıcı, bağlantı kesikse bizim açık oturumumuzla çalışmayı sürdürebilir.
+
+1. **Yetkili durum bizde tutulur.** Hesap kilidi, oturum iptali, üyelik ve rol kendi veritabanımızdadır ve her istekte verinin okunduğu işlemin içinde denetlenir. Kilitleme ve iptal **önce bizim kaydımıza** yazılır, sonra Keycloak'a iletilir. Böylece kesintide bile bir sonraki istekte etkilidir. Keycloak yönetim konsolu günlük iş yolu değildir; yalnız acil durumda kullanılır.
+2. **Üç kat eşitleme.**
+   - Hızlı yol: arka kanal çıkışı (back-channel logout).
+   - Güvenilir yol: eşitleyici iki kaynağı birlikte kullanır. Keycloak olay günlüğünü bir imleçten okur; ayrıca işlem yapabilecek herkesin (açık oturumu, kişisel API anahtarı veya açık onayı olanların) canlı durumunu, **en son uyguladığımız durumla** karşılaştırır. Karşılaştırma gereklidir: yöneticinin koyduğu parola olay üretmez, yanıtı kaybolan kendi silme isteğimiz de öyle. Arka kanal bildirimi bir kez gönderilir, kaybolabilir (OIDC Back-Channel Logout §2.5: ancak düzeltilebilir hatada yeniden gönderilir).
+   - Giriş anı: oturum açılmadan önce giren kişinin yeni olayları ve canlı durumu işlenir (süren eski bir tura güvenilmez). Tam tur yalnız kira bitmeye yaklaştıysa beklenir.
+   - Onaylı işlem anı: isteyenin ve onaylayanın canlı durumu, işlemden hemen önce sorulur; API anahtarı yolunda da.
+
+   Geç, yinelenen ve sırasız bildirim zararsızdır: her adım yalnız erişimi kaldırır ve belirli bir oturuma veya belirli bir andan öncesine uygulanır. Aynı kişinin işleri sıraya girer, farklı kişilerinki yan yana yürür.
+3. **Kira (lease).** Son başarılı eşitlemenin üzerinden belirlenen süreden çok geçtiyse oturumlar ve kişisel API anahtarları reddedilir (503). Kira ve imleç her Keycloak örneği için ayrıdır. İmleç Keycloak'ın saatiyle, kira veritabanının saatiyle tutulur; servisin saati kullanılmaz. Yalnız bir kişinin durumu okunamıyorsa yalnız onun kirası biter; bu da örnek başına tutulur, bir sağlayıcının teyidi ötekinin yerine geçmez. Süre dolana kadar yalnız okuma sürer.
+
+| Kimlik sağlayıcı erişilemezken | Davranış |
+|---|---|
+| Normal görüntüleme | Kira süresi kadar sürer, sonra durur. Öneri: 5 dakika (güvenlik ile süreklilik arasındaki ürün kararı) |
+| Hassas işlem (dışa aktarma, onay, giriş yöntemi değiştirme) | Hemen durur; canlı yanıt ister |
+| Yeni giriş | Yapılamaz |
+| Kendi kilidimiz, üyelik ve rol değişikliği | Bir sonraki istekte etkili |
+| Servis kimliğiyle çalışan API anahtarı ve arka plan işi | Sürer; giriş sağlayıcısına bağlı değildir. Kişi onayı gereken işlem durur |
+| Kişisel API anahtarı | Kira süresi kadar sürer, sonra durur |
+
+4. **Kimlik türüne göre ayrı sözleşme:**
+
+| Kimlik | Doğrulama | İptal |
+|---|---|---|
+| Tarayıcı (müşteri) | Sunucu oturumu, HttpOnly çerez. Belirteçler tarayıcıya verilmez (BFF; RFC 10017 §6.1) | Yukarıdaki düzen |
+| Kullanıcı OAuth belirteci (mobil, Chrome, üçüncü taraf) | Her istekte introspection; yanıt önbelleğe alınmaz (RFC 7662 §4: önbellek, bayat bilgi riskidir). Yenileme belirteci döner; herkese açık istemcide döndürme veya gönderene bağlama zorunlu (RFC 9700 §2.2.2) | Keycloak + kendi kilidimiz |
+| Müşteri API anahtarı (kişisel) | Kendi tablomuz, özetlenmiş | Anahtarın iptali, sahibin ayrılması veya kilitlenmesi |
+| Servis kimliği | Kendi tablomuz veya istemci kimliği | Anahtarın iptali |
+| Personel | Ayrı kimlik alanı, daha kısa oturum ve kira, hassas her işlemde canlı denetim | Aynı düzen, ayrı issuer ve audience |
+
+5. **Maliyet (yerel, tek kullanıcı; yük testi değildir):** oturumla okuma ortanca 3–4 ms; canlı denetimli hassas işlem yaklaşık 20 ms; her istekte introspection ortalama 8–12 ms; 9 açık kullanıcıyla bir eşitleme turu 60–110 ms. Canlı durum karşılaştırması kişi başına üç istek yapar; çok kullanıcıda olay günlüğü sık, tam karşılaştırma seyrek çalıştırılır. Eşik Faz 1'de ölçülür.
+6. **Hesap kilidi nedenler kümesidir.** Keycloak'ta kapatma, güçlü doğrulayıcının kalmaması, kurtarma incelemesi ve güvenlik olayı ayrı nedenlerdir; birinin kalkması ötekini kaldırmaz.
+7. **Posta kutusu tek başına yetmez.** Kullanılabilir ikinci faktörü kalmayan kişi, e-posta bağlantısına ek olarak **eski parolasını** bilmek zorundadır. Son parola değişikliği mevcut bir ikinci faktörle yapılmadıysa (yalnız e-postayla veya yönetici eliyle) bağlantı gönderilmez, hesap elle incelemeye alınır. Bağlı dış hesapla giriş eski parolanın yerine geçmez; dış hesabı bağlı kişi e-postayla yeniden kayıt alamaz, elle incelemeye gider. Aynı anda tek bağlantı yaşar; kayıt sırasında veya hemen sonrasında beklenmeyen bir faktör belirirse hesap incelemeye alınır. İlk davet de aynı kuralı kullanmalıdır (deneyde kurulmadı).
+8. **Bilinen sınırlar:** Doğrudan Keycloak'ta yapılan kapatma en geç bir eşitleme aralığında görülür. Bir kişinin işlenemeyen olayı yalnız o kişiyi durdurur ve sıradan çıkarılmaz; alarm ister. Olay günlüğünün kendisi okunamazsa bütün girişler kira sonunda durur. Keycloak olay günlüğünün saklama süresi, en uzun beklenen kesintiden uzun olmalıdır.
 
 <a id="islem-guvenligi"></a>
 *Ortak işlem güvenliği politikası (D-034 işlem kataloğunun parçası).* Kataloğun her işlemi bir güvenlik profili taşır:
@@ -851,6 +890,119 @@ Okta 2023 olayında desteğe yüklenen tarayıcı kayıtlarındaki oturum belirt
 - **Akışlar ve silme etkisi:** Veri alanları (A–E) arasındaki izinli akışlar tek tek tanımlanır. Silme ve anonimleştirmenin türetilmiş depolara etkisi (analitik deposu, yedek, önbellek, araç kopyaları) her akış için yazılır (T17, T18).
 
 *Ertelenebilecekler:* pazarlama, segment ve kampanya araçları; otomasyon; canlı destek; müşteri ilişkileri aracı; gelir yönetimi; ürün analitiği ve deney aracı seçimi; gözlem yığını; operasyon platformunun tam arayüzü. Bunlar ilgili aşamada araştırılır.
+
+<a id="erisim-sinirlari"></a>
+**Erişim sınırları, gözlemlenebilirlik zamanlaması ve iç mühendislik ortamı (15 Aralık 2026; D-023 ve D-036 korunur)**
+
+*Onay durumu (kullanıcı, 15 Aralık 2026):*
+
+| Bölüm | Durum |
+|---|---|
+| İç sistemler için müşteri alan adından ayrı ana alan adı yönü; varsayılan olarak genel internete kapalı; ayrı kimlik alanı, oturum, issuer ve audience; `noindex` ve gizli adres güvenlik sayılmaz | **Onaylandı** ([D-036 eki](DECISION-REGISTER.md#onaylı-kararlar)) |
+| Gözlemlenebilirlik sözleşmeleri ürün kodunun ilk satırından; merkezi araç ve alarm sonraki aşamada; durum sayfası ana altyapıdan bağımsız | **Onaylandı** (aynı) |
+| Gerçek alan adı, DNS, erişim sağlayıcısı, VPN veya ZTNA, ağ topolojisi, gözlem aracı | **Seçilmedi**; ilgili sunucu aşaması |
+| Aşağıdaki tabloların ayrıntılı ilkeleri (ayrıcalıklı erişim, CI/CD, yedekleme, portal tetikleri) | Öneri; ilgili aşamada kesinleşir |
+
+Bu bölüm yalnız mevcut kayıtlardaki eksikleri doldurur. Zaten tanımlı olanlar tekrar yazılmaz:
+- yüzeyler ve personel kimlik alanı: [yukarıda](#yuzeyler-ve-operasyon);
+- alan adı yapısı, çerez kapsamı ve `noindex`: [alan adı ilkeleri](#alan-adi-ve-url);
+- denetim kaydı: [ilkeler](#denetim-kaydi).
+
+Alan adı, ağ altyapısı, Zero Trust sağlayıcısı ve gözlem aracı seçilmez; kurulum yapılmaz.
+
+*Kaynaklar ve kanıt sınıfı:*
+- **Google:**
+  - BeyondCorp Access Proxy (2016; Google'ın kendi iç uygulaması, tarihsel);
+  - üretim servisleri koruması (2026) ve altyapı güvenlik tasarımı (2024): Google'ın kendi iç uygulamasının yayımlanmış özeti; iç sistemlerin tamamını anlatmaz;
+  - SRE kitabı (2017): izleme ve sürüm mühendisliği.
+- **Meta:**
+  - SSH erişimi (2016) ve otonom test (2021): kendi iç uygulaması, tarihsel;
+  - Instagram (2025): kendi iç uygulaması.
+- **Vercel:** 20 Ekim 2025 kesinti yazısı (şirketin kendi olay raporu; nihai kök neden analizi değil); ortamlar ve dağıtım koruması (müşteriye sunulan ürünün belgesi).
+- **NIST SP 800-207** (Ağustos 2020; NIST'in PDF'i okundu, tanıtım sayfası hâlâ 503 veriyor):
+  - §2.1: ağ konumu tek başına güven vermez; erişim kaynak ve oturum başına, en az yetkiyle ve değişen duruma göre verilir;
+  - §3.4.1: kaynaklara denetim noktasından geçmeden ulaşılamaz; kontrol düzlemi ile veri düzlemi mantıken ayrıdır;
+  - §5.2: karar noktası çökerse işletme durabilir; çoğaltma riski azaltır, kaldırmaz.
+
+Bu kurumların kendi kullandıkları sistemler ile müşteriye sattıkları ürünler ayrı tutuldu. Kamuya açıklanmamış iç alan adı, ağ yapısı veya araç seçimi varsayılmadı.
+
+*1. Yüzey başına varsayılan erişim yönü:*
+
+| Yüzey | Varsayılan | Not |
+|---|---|---|
+| Tanıtım sitesi, yardım, durum sayfası, tercih merkezi | Herkese açık | Durum sayfası aşağıdaki ilkelerle |
+| Müşteri uygulaması, müşteri API'si, müşteri kimlik doğrulaması | Herkese açık uç; kimlikle korunur | Mevcut kurallar |
+| İç operasyon platformu, teknik izleme, personel kimlik yönetimi, araştırma çalışma alanı | **Genel internete kapalı:** özel ağ, özel DNS ve kimlik temelli erişim | Erişim geçidi internetten ulaşılabilir olabilir; arkasındaki uygulama olamaz. İkisi karıştırılmaz. Seçenekler (ZTNA, VPN, cihaz doğrulaması) ilgili altyapı aşamasında karşılaştırılır |
+| Önizleme ve test ortamları | Kimlikle korunur; dizine girmez | Vercel'in belgelediği bir tuzak: dala bağlanmış özel alan adlarında `noindex` kendiliğinden eklenmez |
+
+**Güvenlik mekanizması sayılmayanlar:**
+- alan adının bilinmemesi;
+- `robots.txt`;
+- `noindex`.
+
+Herkese açık sertifikalar sertifika şeffaflık kayıtlarında yayımlanır; bu yüzden iç ad gizli kalmaz.
+
+*2. Kimlik alanı ve alan adı sınırı (iki seçenek):*
+
+| | Ana alan adı altında iç alt alan adı (ör. `ops.ornek.com`) | Personel için ayrı kayıtlı alan adı |
+|---|---|---|
+| Çerez | Herhangi bir kardeş alt alan adı ele geçirilirse ana alan adına çerez yazılabilir (çerez yerleştirme) | Müşteri tarafındaki bir zaafın personel çerezine etkisi yok |
+| WebAuthn RP ID | Personel RP ID'si `ops.ornek.com` olmalıdır, ana alan adı olmamalıdır. Aksi halde başka bir alt alan adı personel passkey'ini isteyebilir | Ayrışma doğal |
+| Issuer ve audience | Her iki seçenekte de ayrı kimlik alanı (ayrı realm, ayrı issuer) ve ayrı audience. Deneyde realm'ler ayrı issuer üretti; müşteri belirteci personel realm'inde etkisizdi | Aynı |
+| DNS | İç kayıtlar ana bölgede görünür olabilir; bölünmüş DNS (split-horizon) gerekir | Tamamen özel DNS bölgesi kolaylaşır |
+| Maliyet ve işletim | Tek alan adı | İkinci alan adı ve sertifika yönetimi |
+
+**Yön (kullanıcı, 15 Aralık 2026):** İç sistemler için ayrı ana alan adı. Gerçek ad seçilmedi (D-014).
+
+Müşteri ve personel için ayrı olanlar:
+
+| Sınır | Müşteri | Personel |
+|---|---|---|
+| Kimlik alanı, issuer, audience | Müşteri realm'i | Ayrı realm. Belirteci müşteri API'sinde geçmez, tersi de geçmez |
+| Oturum ve kira | [Oturum ve iptal](#oturum-ve-iptal) | Daha kısa; hassas her işlemde canlı denetim |
+| Çerez | Yalnız kendi sunucu adına (`__Host-` öneki, `Domain` yok) | Ayrı ana alan adı; müşteri tarafından çerez yazılamaz |
+| Origin | Çapraz kaynak izni yalnız kendi uygulaması | Müşteri yüzeyine çapraz izin yok |
+| WebAuthn RP ID | Müşteri alan adı | Personel alan adı. Birinde kayıtlı passkey ötekinde çalışmaz (sınandı) |
+| DNS ve sertifika | Herkese açık | Özel bölge. Herkese açık sertifika alınırsa ad şeffaflık kaydında görünür; gizlilik buna dayanmaz |
+| Cihaz | Kısıt yok | Kayıtlı ve durumu denetlenen cihaz; eşik sunucu aşamasında |
+
+*3. Durum sayfası:*
+- **Bağımsız arıza alanı:** Ana ürünün barındırma sağlayıcısından, DNS yolundan, kimlik sisteminden ve veritabanından bağımsız çalışır.
+- **Dış ölçüm:** Sağlık durumu dışarıdan, harici kontrolle ölçülür.
+- **Yalnız özet:** Bileşen adı, durum ve kısa açıklama. Yayımlanmayanlar:
+  - özel sistem bilgisi;
+  - müşteri verisi;
+  - günlük kaydı;
+  - IP adresi;
+  - altyapı ayrıntısı.
+
+*4. Gözlemlenebilirlik zamanlaması.*
+
+Mevcut kayıtlardaki durum:
+- Var: denetim kaydı ilkeleri, veri alanı E'nin ayrımı, işletme etiketli ve kişisel verisiz günlük kaydı yönü.
+- Eksik ortak sözleşmeler: korelasyon kimliğinin taşınması, sağlık kontrolü anlamı, günlük alanı izin listesi, metrik adlandırması.
+
+| Aşama | Yapılacak |
+|---|---|
+| Faz 0 | Ortak sözleşmeler `contracts/` altında tanımlanır (sayfa ve tablo olarak değil, kodla birlikte): (a) korelasyon kimliği istekten işe, işçiye ve sağlayıcı çağrısına aynı değerle taşınır; (b) günlük kaydı yapılandırılmıştır, alanları izin listesiyle sınırlıdır; sırlar, belirteçler, kişisel veri ve ileti içeriği yazılmaz (hassas veri koruma); (c) sağlık kontrolü ikidir: canlılık (süreç ayakta) ve hazırlık (veritabanı ve kuyruk erişilebilir); (d) metrikler dört temel sinyale göre adlandırılır: gecikme, trafik, hata, doygunluk (Google SRE) |
+| Faz 1 | Her bileşen ilk yazıldığı andan itibaren bu sözleşmelerle gözlemlenebilir olur. Yeni bileşen sözleşmeye uymadan birleştirilmez |
+| Yerel pilot | Asgari takip: süreç ayakta mı, kuyruk derinliği, başarısız iş sayısı, her entegrasyonun son başarılı çalışması, disk ve yedek durumu. Ekranda veya günlükte; alarm aracı yok |
+| Sunucuya geçiş | Merkezi gözlem aracı, alarm altyapısı, dış erişilebilirlik takibi ve gelişmiş operasyon paneli araştırılıp seçilir (D-023) |
+| İlk gerçek müşteriden önce | Tam izleme ve operasyon paneli ilk müşterinin gerektirdiği kapsamla doğrulanır: alarm testi, nöbet ve olay akışı, belirti odaklı alarm (her alarm eyleme dönüşebilir olmalı; Google SRE), olay sonrası inceleme şablonu |
+
+*5. İç mühendislik ve operasyon ortamının sınırları:*
+
+| Sınır | İlke ve dayanak | Aşama |
+|---|---|---|
+| Kontrol düzlemi ve veri düzlemi | Müşteri trafiğini taşıyan yol, dağıtım, yönetim ve gözlem araçlarından bağımsız çalışır. Vercel 2025: özellik bayrağı sağlayıcısının arızası müşteri trafiğini etkilemedi, ama panel, API, derleme ve günlükleri durdurdu; müşteriler dağıtım ve geri alma yapamadı. Bizde bayrak değerlendirmesi (D-031) yerel önbellekle ve son bilinen değerle çalışır. Operasyon platformu çökerse müşteri işlemleri sürer (D-036 "bozulma davranışı") | Faz 1 sözleşmesi; sunucuya geçişte sınanır |
+| Ortam izolasyonu | Geliştirme, önizleme, test ve üretim ayrıdır. Önizleme ve test üretim sırlarını ve verisini kullanmaz. Vercel'in belgesi, üretime hazırlık dağıtımının üretim verisine erişebileceğini açıkça uyarır. Meta 2021: izole edilmemiş test verisi izleme sistemine karışıp yanlış alarm üretmiş. Test ve deney verisi gözlem verisinden ayrı etiketlenir | Faz 1 |
+| Güvenli CI/CD ve tedarik zinciri | Yalnız incelenmiş koddan derlenen yazılım dağıtılır (Google iç uygulaması: Binary Authorization for Borg). Bağımlılık sürümleri ve bütünlük özetleri kilitlidir (deneylerde uygulandı). Tekrarlanabilir derleme ve imzalı yapıt (SLSA düzeyleri) sunucuya geçişte | Faz 1: inceleme ve kilit. Sunucuya geçiş: imza |
+| Ayrıcalıklı erişim | Üretime doğrudan kabuk erişimi yok; otomasyon, denetlenen vekil ve süreli erişim kullanılır (Google: iş gerekçesi, çoklu taraf onayı, genellikle bir günden kısa süre, komut izin listesi). Kısa ömürlü sertifika (Meta 2016: imzalı SSH sertifikası, bastion, 2FA). Personel kimliği oltalamaya dayanıklı yöntemle (G3/G4) | Sunucuya geçiş |
+| Merkezi personel erişimi çökerse | Meta 2016, merkezi kimlik sisteminin tek arıza noktası olmasını ve kilitlenme riskini vurgular. Google'da tek istisna kilitlenme kurtarmasıdır: ayrı süreçle üretilen, çevrim dışı donanımda saklanan, kullanımı tamamen kayda alınan anahtarlar. Bizde: en fazla iki mühürlü acil erişim kimliği, çevrim dışı saklama, kullanımda zorunlu kayıt ve bildirim, düzenli tatbikat ([acil erişim](#yuzeyler-ve-operasyon)) | Sunucuya geçiş; ilk müşteriden önce tatbikat |
+| İç geliştirici platformu ve portal | Ekip küçükken ayrı portal kurulmaz. Tetik: servis sayısı veya ekip, sahipliği izlemeyi elle yönetilemez kılarsa | Ölçeklenme |
+| Yedekleme ve kurtarma | Yedek ayrı hesapta ve ayrı yetkiyle; anahtar yedeği veritabanı yedeğinden ayrı. Her geri yüklemeden sonra [sayaç onayı](research/secrets-and-key-management.md#sir-deney-sonuclari-3) çalıştırılır. Düzenli gerçek tatbikat (T7) | Gerçek veri sunucuya girmeden önce |
+| İç bilimsel araştırma ortamı | Üretimden ayrı ortam; üretime yazamaz; veriye yalnız amaçlı ve denetlenen kopyayla erişir (D-036) | Araştırma çalışma alanı kurulunca |
+| Olay yönetimi | Belirti odaklı alarm, nöbet, olay kaydı, olay sonrası inceleme. Kök neden tanımı: tekrarını önlemeye güven veren kusur; bir olayın birden çok kök nedeni olabilir (Google SRE) | İlk müşteriden önce |
 
 <a id="kullanilabilirlik-sozlesmesi"></a>
 **Yetenek kullanılabilirliği sözleşmesi (ADR; 5 Aralık 2026'da kullanıcı onayladı: [D-031](DECISION-REGISTER.md#onaylı-kararlar))**

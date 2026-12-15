@@ -130,6 +130,101 @@ Web arayüzünde yerel biçimlendirme için platformun standart internationaliza
 
 ---
 
+<a id="iletisim-dili"></a>
+### 4.6. İletişim dili ve e-posta yerelleştirmesi (15 Aralık 2026)
+
+**Onay durumu (kullanıcı, 15 Aralık 2026):** Varsayılan e-posta dilinin İngilizce olması, kavramların ayrı tutulması, konumun dil tercihini değiştirmemesi ve güvenlik, finans ve hukuk içeriğinin insan incelemesi olmadan otomatik çeviriyle gönderilmemesi **onaylandı** ([D-025 eki](../../DECISION-REGISTER.md#onaylı-kararlar)). Aşağıdaki ayrıntılı sözleşmeler tasarımdır ve Faz 1 iletişim kodundan önce `contracts/` altında kesinleşir. Çok dilli kampanya ve çeviri yönetim aracı ilgili aşamayı bekler.
+
+D-024, D-025, D-035 ve D-036 korunur. Bu bölüm yalnız eksik sözleşmeleri ekler. Dayanaklar:
+- BCP 47: RFC 5646 dil etiketleri; RFC 4647 "lookup", yani etiketi sondan kısaltarak geri düşme;
+- CLDR çoğul kuralları;
+- IANA saat dilimi veritabanı;
+- W3C dil seçimi rehberleri;
+- Keycloak deneyi: kullanıcı `locale` özniteliği e-postayı Türkçe üretti ([kimlik deneyi](../../research/identity-session-and-access.md#kimlik-deney-sonuclari-2)).
+
+Kurum kaynaklarının kanıt sınıfı:
+- **Auth0:** Kendi belgesine göre e-posta türü başına tek şablon var ve çok dillilik şablon içi koşullarla sağlanıyor (müşteriye sunulan ürünün belgesi).
+- **Amazon SES:** Belgesinde şablon ve kişiselleştirme var; dil seçimi özelliği yok. Dil başına şablonu bizim seçmemiz gerekir.
+- **Shopify** ([yardım sayfası](https://help.shopify.com/en/manual/international/languages/checkout-and-notifications), okundu): müşteri bildirimi, çevirisi varsa siparişin verildiği dilde gider; yönetici müşterinin bildirim dilini değiştirebilir. Çevirisi yoksa ne olduğu ve çeviri onayı sayfada yazmıyor; bu yüzden ikisini kendi sözleşmemizde tanımlıyoruz (madde 3 ve 4).
+
+**1. Ayrı yönetilen kavramlar:**
+1. arayüz dili (`uiLocale`, mevcut);
+2. **iletişim dili** (`communicationLocale`; boşsa arayüz dili);
+3. tercih edilen biçim yereli;
+4. saat dilimi (IANA, mevcut);
+5. ülke ve hedef pazar;
+6. işletmenin raporlama saat dilimi (mevcut);
+7. iş verisinin para birimi (mevcut);
+8. iletişim izinleri ve uygulanacak hukuki politika ([ülke karşılaştırması](../../research/communication-and-email-delivery.md#ulke-karsilastirmasi)).
+
+Konuma dayalı kural: IP adresi, fiziksel konum veya VPN değişikliği açıkça seçilmiş dili değiştirmez. Konum yalnız ilk öneri için ve kullanıcı seçimine kadar kullanılabilir (W3C: `Accept-Language` tek başına yerel belirlemek için yetmez).
+
+**2. Dil seçim önceliği (BCP 47 lookup ile, desteklenen dillere karşı):**
+
+| Alıcı | Öncelik |
+|---|---|
+| Hesabı olan kullanıcı | iletişim dili → arayüz dili → işletmenin varsayılan dili → platform varsayılanı |
+| Davet edilen kişi (hesabı yok) | daveti gönderenin seçtiği davet dili → işletmenin varsayılan dili → platform varsayılanı. Kabulden sonra kendi seçimi geçerli |
+| Hesabı olmayan bülten abonesi | kayıt sırasında seçilen dil (abonelik sayfasının dili) → platform varsayılanı |
+
+**Platform varsayılan e-posta dili İngilizcedir** (kullanıcı kararı, 15 Aralık 2026). Yalnız geri düşme dilidir; kullanıcının seçtiği dilin yerine geçmez.
+
+**3. Eksik çeviri ve desteklenmeyen dil (kategoriye göre):**
+
+| Kategori (D-035) | Kural |
+|---|---|
+| (a) Güvenlik ve kimlik | **Sessizce kaybolmaz.** Önce lookup ile geri düşülür, sonra platform varsayılan diliyle gönderilir. Olay kaydına "geri düşüldü" işaretlenir |
+| (b) Hizmet ve işlem | Geri düşme serbest; işaretlenir |
+| (c) Ürün bildirimi | O dilde onaylı sürüm yoksa gönderilmez veya varsayılan dille gönderilir; kampanya ayarıdır |
+| (d) Pazarlama, bülten ve hukuki metin | **Onaylanmamış dil sürümü kullanılmaz;** o dil için gönderilmez |
+
+**4. Şablon sözleşmesi** (D-024 merkezi dil sistemi bütün e-posta ve bildirim kategorilerinde):
+- **Yerelleştirilen öğeler:** konu, HTML gövde, düz metin sürümü, düğmeler, alt bilgi, tarih, saat, sayı ve para biçimi (CLDR), erişilebilirlik metinleri, bağlantılar (dil önekli sayfalara).
+- **Terimler:** Ortak terim sözlüğü kullanılır.
+- **Sürüm ve onay:** Şablonlar sürümlüdür. Dil başına yayın ve onay durumu tutulur.
+- **Otomatik denetimler:**
+  - eksik çeviri;
+  - parametre doğrulaması (her dil sürümü aynı parametre kümesini kullanır);
+  - UTF-8;
+  - sağdan sola dil (RTL) yönü.
+- **Otomatik çeviri:** Güvenlik, finans ve hukuk içeriği insan incelemesi olmadan otomatik çeviriyle yayımlanmaz.
+
+**5. Kuyrukta beklerken dil değişirse:**
+
+| Kategori | Kullanılan dil |
+|---|---|
+| Güvenlik ve kimlik iletileri | Gönderim anındaki güncel tercih (kullanıcının anlaması öncelikli) |
+| Hizmet ve işlem kayıtları (fatura, makbuz, hukuki bildirim) | Olay anındaki dil (belgenin kendisi o anın kaydıdır) |
+| Pazarlama | Gönderim anındaki tercih |
+
+Gönderilen dil ve şablon sürümü kaydedilir; içerik günlüğe yazılmaz.
+
+**6. Çok dilli kampanya ve bülten (iç operasyon platformu, D-036):**
+- **Dil sürümleri:** Bir kampanyanın birden çok dil sürümü olur.
+- **Filtreler:** dil, ülke, hedef pazar, segment, abonelik ve izin durumu bağımsız filtrelenir.
+- **Dil başına:** önizleme, çeviri onayı, gönderime uygun alıcı sayısı ve teslim istatistiği.
+
+**7. Zamanlama sözleşmesi:**
+- **Yerel saatle planlama:** Bülten, kampanya ve rutin rapor alıcının IANA saat dilimindeki yerel saate planlanabilir. Sabit UTC ofseti saklanmaz.
+- **Yaz saati geçişi:**
+  - var olmayan yerel saat (ileri alma) → ilk geçerli ana kaydırılır;
+  - iki kez yaşanan yerel saat (geri alma) → ilk geçiş kullanılır.
+- **Tekrar yok:** Tekrar önleme anahtarı `alıcı + kampanya + planlanan yerel tarih ve saat` biçimindedir; geçişte tekrar veya atlama olmaz.
+- **İstisna:** Güvenlik ve acil hizmet iletileri yerel gönderim saatini beklemez.
+
+**8. Kimlik sağlayıcıyla ilişki (iki ayrı dil sistemi oluşmaz):**
+- **Tek gerçek kaynak:** Dil tercihinin tek gerçek kaynağı bizim profilimizdir. Kimlik sağlayıcısındaki `locale` özniteliği bundan eşitlenir.
+- **Faz 1:**
+  - Keycloak'ın kimlik e-postaları bizim SMTP rölemize (D-035) gider. Deneyde bu yolla Türkçe e-posta üretildi.
+  - Keycloak teması, metinleri D-024 kataloğundan üretilmiş dosyalarla geçersiz kılar.
+- **Sonraki aşama:** Kimlik olayları (parola sıfırlama, doğrulama) Keycloak olay dinleyicisiyle bizim iletişim servisimize taşınır ve şablonlar tek yerde kalır.
+- **Personel tarafı:** Müşteriye giden teknik bildirimlerin dili ile personelin iç operasyon ve alarm dili ayrıdır.
+
+**9. Aşamalar:**
+- **Faz 0:** Bu sözleşmeler.
+- **Faz 1 kimlik geliştirmesi:** Temel çok dilli işlem e-postaları; kategori (a) ve (b).
+- **İlgili aşamaya bırakılanlar:** Gerçek gönderim, gelişmiş kampanya yönetimi ve çeviri yönetim aracı. Uygulama içi bildirim, anlık bildirim ve SMS aynı talep sözleşmesine yeni kanal olarak eklenir.
+
 ## 5. Erişilebilirlik ve klavye odaklı kullanım
 
 **Pilot önceliği erişilebilirliktir.** Pilotta açılan her işlev için temel klavye, odak ve yardımcı teknoloji davranışı aynı fazda tasarlanır ve kabulde sınanır. Yeni işlevler açıldıkça aynı kurallar uygulanır. Ürüne özel kısayollar ve sürükleme, ilgili kullanım ihtiyacı oluştuğunda aşamalı olarak açılır.

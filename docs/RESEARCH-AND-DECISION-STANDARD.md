@@ -67,6 +67,37 @@ Eşleme: [LIVING-SCIENTIFIC-EXPERIENCE-ARCHITECTURE](discovery/LIVING-SCIENTIFIC
 
 **Kaynak kaydı alanları** (bilgi kütüphanesi notlarında her kaynak için): başlık ve adres; yayıncı; yayın tarihi ve ilgili sürüm; erişim tarihi ve yolu (doğrudan, tarayıcı eklentisiyle, ikincil kaynak üzerinden); kanıt sınıfı; kullanım bağlamı (ölçek, donanım, iş yükü); ne gösterdiği; sınırı (okunmayan kısım, özet olması, eski sürüm). Erişilemeyen kaynak uydurulmaz; "okunamadı" diye yazılır ve gerekirse başka erişim yolu denenir. Telif: kaynaktan uzun alıntı yapılmaz; kısa alıntı ve kendi özetimiz kullanılır.
 
+<a id="uretim-kullanimi"></a>
+**Üretim kullanımı ve kurumsal benimsenme (15 Aralık 2026 kullanıcı kararı).** Önemli teknoloji seçimlerinde deney sonuçlarına ek olarak gerçek üretim kullanımı ve sürdürülebilirlik incelenir. Bu inceleme deneyin yerine geçmez.
+
+Bakılanlar:
+- kullanan kurum;
+- kullanımın kapsamı, tarihi ve sürümü;
+- ölçek (kullanıcı, işlem, veri);
+- kurumun kendi mühendislik yayını ve konferans sunumu;
+- üreticinin vaka çalışması;
+- üretimde yaşanan güvenlik, performans, yükseltme ve işletim sorunları;
+- bağımsız güvenlik incelemesi ve açıklara müdahale geçmişi;
+- bakım ekibi ve kurumsal destek;
+- lisans değişikliği geçmişi;
+- ücretsiz, açık kaynak, ticari ve yönetilen sürümler arasındaki gerçek yetenek farkı;
+- çıkış yolu ve sağlayıcı bağımlılığını azaltma.
+
+Kanıt kuralları:
+- Her kullanım ilişkisi kaynakla doğrulanır. Listede adı geçen bir kurum, o teknolojiyi kullandığına dair ön kabul değildir.
+- Kanıt sınıfları ayrı tutulur: kurumun kendi teknik yayını (resmî mühendislik yazısı), bağımsız kaynak, üreticinin vaka çalışması, açık kaynak kodu, pazarlama iddiası.
+- Aşağıdakiler tek başına kapsamlı üretim kullanımı sayılmaz: üreticinin sitesindeki logo, satın alma veya yatırım ilişkisi, GitHub fork'u, indirme sayısı.
+- Kurumsal referans bizim güvenlik kabul kriterlerimizi gevşetmez. Kritik deneyde başarısız olan aday, büyük kurumlarca kullanıldığı için başarılı sayılmaz.
+
+Uygulama kuralları (15 Aralık 2026 eki):
+- **Orantı:** Tam inceleme yalnız karar verilecek adaya yapılır; elenen aday için sürdürülmez.
+- **Asgari set:** kurumun kendi yayını veya bağımsız kuruluşun vakası; güvenlik duyuruları ve **seçilen sürümün etkilenip etkilenmediği**; ana geliştirici sayısı; lisans geçmişi; bağımsız güvenlik incelemesi.
+- **Doğrudan okuma:** Karar yalnız açılıp okunan sayfaya dayanır. Arama özeti sadece sayfa bulmaya yarar. Açılamayan sayfa "erişilemedi" diye yazılır.
+- **Her kayıtta:** tarih, sürüm, kapsam, kanıt sınıfı ve sınır.
+- **Eksiklik:** Referans bulunamaması FAIL değildir; "kanıt eksikliği" olarak yazılır.
+
+Nihai öneride beş girdi birlikte değerlendirilir: deney sonucu, güvenlik gereksinimi, üretim referansı, işletim maliyeti ve sürdürülebilirlik.
+
 <a id="kayit-yerleri"></a>
 ## 4. Nereye ne yazılır (tek kayıt ilkesi)
 

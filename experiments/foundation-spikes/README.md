@@ -16,12 +16,18 @@ node init-env.mjs                                   # bir kez
 docker compose --env-file .env up -d --wait         # spike-pg
 docker compose --env-file .env --profile identity up -d keycloak logto
 node --env-file=.env identity/setup-db.mjs
-cd crypto   && node --env-file=../.env --test test/envelope.test.ts            # 13 test
-cd crypto/py && uv run pytest -q                                              # 12 test
-cd db-tools && node --env-file=../.env --test --test-concurrency=1 test/*.test.ts   # 22 test
-cd identity && node --env-file=../.env --test test/keycloak.test.ts           # 7 test
-cd identity && node --env-file=../.env --test test/better-auth.test.ts        # 8 test (1 FAIL, bilinçli)
+node --env-file=.env identity/logto-setup.mjs        # bir kez: Logto konsol yöneticisi + M2M uygulaması (yerel)
+cd crypto   && node --env-file=../.env --test test/envelope.test.ts            # 20 test
+cd crypto   && node --env-file=../.env --test --test-concurrency=1 test/restore.test.ts   # 18 test (gerçek yedekle geri yükleme)
+cd crypto/py && uv run pytest -q                                              # 13 test
+cd db-tools && node --env-file=../.env --test --test-force-exit --test-concurrency=1 test/*.test.ts   # 72 test
+cd identity && node --env-file=../.env --test test/keycloak.test.ts           # 7 test (1. tur)
+cd identity && node --env-file=../.env --test --test-force-exit --test-concurrency=1 test/<dosya>
+#   keycloak-browser 15 · integrated 8 · recovery 10 · lifecycle 30 · linking 6 · revocation 5 · portability 5 (ikinci bir geçici Keycloak açar ve siler)
+#   logto 5 ve better-auth 8 (1 FAIL, bilinçli): kısa listeden çıktılar; sonuçları tarihsel kanıttır
 ```
+
+Kimlik takımları ve `db-tools` takımı aynı veritabanı rollerini kurar; aynı anda çalıştırılmaz (denendi: iki takım birbirinin rollerini siler).
 
 ## Sabitlenmiş sürümler ve bütünlük
 
@@ -30,12 +36,59 @@ cd identity && node --env-file=../.env --test test/better-auth.test.ts        # 
 | Keycloak imajı | `quay.io/keycloak/keycloak:26.8.2` | `sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43` (yerelde 750 MB) |
 | Logto imajı | `ghcr.io/logto-io/logto:1.47.0` | `sha256:178f43826ac7fca253e1bb730ad6b18a969bec17894fd462ad655f8de4cd8bbf` (yerelde 992 MB) |
 | npm paketleri | `pg` 8.23.1, `postgres` 4.3.0, `kysely` 0.29.9, `kysely-postgres-js` 5.1.0, `dbmate` 2.39.0, `better-auth` ve `@better-auth/passkey` 1.7.30 | `pnpm-lock.yaml` (bütünlük özetleriyle) |
+| İkinci tur npm paketleri (15 Aralık 2026) | `typescript` 7.0.2 (Apache-2.0; yaklaşık 2,5 MB + Windows derleyici ikilisi 28 MB), `@types/pg` 8.23.1 (MIT; `@types/node` ile), `playwright-core` 1.66.0 (Apache-2.0, 14 MB, bağımlılıksız). Tarayıcı indirilmedi: makinede kurulu Chrome geçici profille kullanıldı | `pnpm-lock.yaml` |
+| Üçüncü tur npm paketi (15 Aralık 2026) | `libpg-query` 18.3.0 (MIT, 1,8 MB, WASM; tek bağımlılığı `@pgsql/types`). Kurulum betiği çalıştırmaz, derleyici gerektirmez | `pnpm-lock.yaml` |
 | Python | `cryptography` 51.0.1 (Apache-2.0 veya BSD-3-Clause; bağımlılık `cffi` 2.1.1, MIT-0), `psycopg[binary]` 3.3.9 | `crypto/py/uv.lock`, `db-tools/py/uv.lock` |
 
 **Sisteme etkisi:**
 - Docker'da yeni kapsayıcılar ve `spike_pg_data` birimi.
 - Portlar (yalnız 127.0.0.1): 5434, 8180, 3101, 3102.
-- Ölçülen bellek: Keycloak 425–660 MiB (1 GiB sınır), Logto yaklaşık 247 MiB, spike-pg yaklaşık 142 MiB.
+- Ölçülen bellek: Keycloak 425–660 MiB (1 GiB sınır), Logto 247–410 MiB, spike-pg yaklaşık 135 MiB. Geçici ikinci Keycloak 650–780 MiB (yalnız taşınabilirlik testi sırasında).
+- İkinci turun etkisi (15 Aralık 2026):
+  - **Logto:**
+    - Uç adresleri `localhost` oldu (WebAuthn IP adresini RP ID olarak kabul etmiyor).
+    - Yerel konsolda bir yönetici hesabı ve bir M2M uygulaması oluşturuldu; kimlik bilgileri yalnız `.env`'de.
+    - Logto veritabanı rolünden `CREATEROLE` kaldırıldı; kiracı rol parolaları döndürüldü.
+  - **spike-pg:** Kapsayıcı yeniden oluşturuldu (veri birimi korundu). Amaç, sızan rol parolasının bulunduğu günlüğü silmekti.
+  - **Geçici yerel dinleyiciler** (yalnız 127.0.0.1, testlerin süresince): 2525 (SMTP alıcısı), 3997 (bütünleşik servis), 3998 (OIDC dönüş adresi).
+  - **Test realm'leri ve veritabanları:** İkinci tur testleri realm oluşturup sonunda siler. Birinci turun `keycloak.test.ts` dosyası realm'lerini (`customer-*`, `staff-*`) bırakır; önceki koşulardan kalan 20 realm elle silindi. Test veritabanları her çalıştırmada yeniden kurulur: `crypto_test`, `dbtool_test`, `ba_test`, `idint_test`.
+  - **Keycloak kapsayıcısına eklenen dosya:** sentetik sızmış parola listesi `/opt/keycloak/data/password-blacklists/spike-leaked.txt`.
+
+## İkinci tur (15 Aralık 2026)
+
+Ayrıntılı sonuçlar araştırma notlarında:
+- [kimlik, kabul matrisi ve bütünleşik sistem](../../docs/research/identity-session-and-access.md#kimlik-deney-sonuclari-2);
+- [Kysely tip güvenliği ve dbmate güvenlik denetimi](../../docs/research/database-access-and-migrations.md#veritabani-deney-sonuclari-2);
+- [sır yönetimi düzeltmeleri](../../docs/research/secrets-and-key-management.md#sir-deney-sonuclari-2).
+
+Yeni kod:
+- `identity/test/keycloak-browser.test.ts`: tarayıcıda kod akışı, MFA, passkey, kurtarma, federasyon, taşınabilirlik.
+- `identity/test/logto.test.ts`, `identity/logto-setup.mjs`.
+- `identity/integrated/`: sentetik servis ve doğrulanmış kapsam şeması.
+- `identity/test/integrated.test.ts`.
+- `db-tools/src/migration-guard.ts`, `db-tools/src/guarded-migrate.ts`, `db-tools/test/guard.test.ts`.
+- `db-tools/typed/`, `db-tools/test/typesafety.test.ts`.
+- `crypto/` (KEK sınırı, kalıcı rezervasyon, sayaç geri dönüşü tespiti, döndürme sırasında yazma, anahtar dosyası güvenliği).
+
+## Üçüncü ve sonuçlandırıcı tur (15 Aralık 2026)
+
+Sonuçlar araştırma notlarında: [kimlik](../../docs/research/identity-session-and-access.md#kimlik-deney-sonuclari-3), [veritabanı ve migration](../../docs/research/database-access-and-migrations.md#veritabani-deney-sonuclari-3), [sır](../../docs/research/secrets-and-key-management.md#sir-deney-sonuclari-3).
+
+| Dosya | Ne yapar |
+|---|---|
+| `identity/integrated/hardening.ts` | Keycloak'ın zorunlu yapılandırması, kod olarak |
+| `identity/integrated/idp-sync.ts` | Keycloak olaylarını ve canlı durumu bizim hesap ve oturum kaydımızla eşitler |
+| `identity/integrated/service.ts`, `schema.sql` | Oturum, kira, onay, bağlama ve doğrulayıcı kaldırma; doğrulanmış kapsam |
+| `identity/test/{recovery,linking,revocation,portability}.test.ts` | K2–K5, K8, K10–K12, K15 |
+| `identity/test/lifecycle.test.ts` | Bağımsız incelemenin bulduğu kimlik açıklarının regresyon testleri |
+| `db-tools/src/ast-guard.ts` | PostgreSQL ayrıştırıcısıyla statik migration politikası |
+| `db-tools/src/release.ts` | Denetlenen dosyanın aynısını dağıtan imzalı bildirim ve sürüklenme denetimi |
+| `db-tools/test/verified-scope.test.ts` | Kysely + `pg` ve psycopg, D-034'ün doğrulanmış kapsamıyla |
+| `crypto/test/restore.test.ts` | Gerçek `pg_dump` ve `pg_basebackup` ile geri yükleme, çökme, yarıda kesilen döndürme |
+
+**Bağımsız inceleme:** İki ayrı inceleme ajanı testleri geçen ilk sürümde 2 kritik ve çok sayıda önemli açık buldu (kimlik, migration dağıtımı, anahtar sayaçları). Açıklar düzeltildi ve her birine regresyon testi yazıldı. İkinci inceleme düzeltmelere baktı: kimlikte 2 kritik ve 5 önemli, migration ve anahtar tarafında 3 önemli bulgu daha çıktı; onlar da düzeltilip teste bağlandı (anahtar tarafındaki biri belgelenmiş sınırdır). Üçüncü, dar inceleme 1 kritik ve 4 önemli bulgu daha verdi; onlar da düzeltilip teste bağlandı. Ayrıntı araştırma notlarında.
+
+**Mutasyon denemeleri:** Korumalar tek tek kaldırıldı ve ilgili testin kalıp kalmadığına bakıldı: ilk sürümde 15, birinci inceleme düzeltmelerinden sonra 29, ikincisinden sonra 32, üçüncüsünden ve son dar kontrolden sonra 15. İkinci grupta 6 bozma ilk denemede yakalanmadı. Beşi için eksik testler eklendi; bunlardan biri gerçek bir hata buldu (eşitleyici, bir olayı kısa süre önce eklenmiş başka bir doğrulayıcının olayı sanabiliyordu). Altıncısında (çoğaltma kimliğinin katalog karşılaştırması) aynı değişikliği şema dökümü karşılaştırması da yakalıyor; koruma çift katmanlıdır.
 
 ## Sonuçlar (14 Aralık 2026; kanıt düzeyi: yerel deney sonucu, sentetik veri)
 

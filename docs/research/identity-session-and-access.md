@@ -235,9 +235,235 @@ Biri ötekinin sonucu olarak yazılmaz.
 - **Better Auth:** Kritik K2'de FAIL var (TOTP tekrar kullanımı). Kural gereği, düzeltilip yeniden sınanmadıkça elenir. Düzeltme özel kod gerektirir: kod tekrarını kullanıcı başına kaydeden kontrol.
 - **Logto:** İşlevsel kriterler BLOCKED; yönetim konsolu kurulumu gerektiriyor. Nihai seçim yapılamaz.
 
+<a id="kimlik-deney-sonuclari-2"></a>
+**İkinci tur (15 Aralık 2026; yerel deney, sentetik kullanıcılar).** Kod: [foundation-spikes/identity](../../experiments/foundation-spikes/README.md).
+
+Kullanıcı kararları (15 Aralık 2026):
+- **Better Auth 1.7.30 kısa listeden çıkarıldı.** Neden: aynı TOTP kodunun tekrar kabul edilmesi. Özel yama veya fork yapılmıyor; resmî düzeltme çıkarsa aynı negatif testle yeniden bakılır.
+- **Keycloak öncelikli aday.** Bu nihai seçim değildir.
+- **Logto:** yerel yönetim konsolu ve M2M uygulaması kurulumu onaylandı.
+- **Tarayıcı otomasyonu ve sanal WebAuthn doğrulayıcısı onaylandı.**
+
+Kurulum: `playwright-core` 1.66.0 (Apache-2.0, 14 MB); tarayıcı olarak makinede kurulu Chrome, geçici profille. Ayrı tarayıcı indirilmedi.
+
+Sınama yöntemi:
+- Akışlar ürünün kullanacağı biçimde sınandı: tarayıcıda Authorization Code + PKCE. Parola grant'i yalnız ilk turun test düzeneğiydi.
+- Passkey sonuçları **yalnız sanal doğrulayıcıyla** alındı. Bunlar protokol davranışını gösterir; gerçek cihaz güvenliği veya G4 kanıtı değildir.
+
+*Keycloak 26.8.2* (tarayıcı takımı: 15 testin hepsi PASS; bulgu niteliğindeki FAIL'ler aşağıda ayrıca yazıldı):
+
+| Kriter | Sonuç |
+|---|---|
+| Kod akışı | PASS. PKCE S256 zorunlu (yapılandırma). `state` geri dönüyor, yanıtta `iss` var (RFC 9207). Kimlik belirteci imzası, `nonce`, `aud` ve `iss` doğrulandı. Kod tek kullanımlık. Yanlış doğrulayıcı (verifier), `plain` yöntem ve kayıtsız yönlendirme adresi reddedildi |
+| K2 parola | PASS (yapılandırma). En az 15, en fazla 64 karakter; karakter türü kuralı yok; Unicode ve boşluk kabul; kullanıcı adı ve e-posta yasak; sızmış parola listesi; 5 hatalı denemeden sonra geçici kilit. **Not:** Liste denetimi Bloom filtresiyle çalışıyor; küçük sentetik listede listede olmayan iki parola reddedildi (güvenli yönde yanlış pozitif) |
+| K2 TOTP | PASS. Tekrar kullanım reddedildi. Aynı kod iki tarayıcıdan aynı anda gönderilince yalnız biri kabul edildi |
+| K3 ilk MFA kaydı | PASS. Tarayıcıdan TOTP kaydı tamamlanmadan kod verilmedi; sonrasında yalnız parola yetmedi |
+| K4 birden çok doğrulayıcı | PASS: iki passkey bir hesapta, ikisiyle de giriş; kurtarma kodu tek kullanımlık. **FAIL (varsayılan):** Kullanıcı kendi hesap API'siyle son passkey'ini de silebildi. Son güçlü yöntemi korumak bizim servisin işi |
+| Passkey (sanal) | PASS. Tarayıcıdan kayıt; parolasız giriş (koşullu UI ile otomatik veya düğmeyle); UV yoksa kayıt ve giriş reddedildi. AAGUID izin listesi ve attestation tercihi alanları var (G4 için gerekli yetenek mevcut, sınanmadı). Passkey girişinde `acr=1`, `amr` yok: varsayılanda parola girişinden ayırt edilemiyor |
+| K5 kurtarma | **FAIL (varsayılan akış):** E-postadaki sıfırlama bağlantısını açan kişi mevcut TOTP'yi girmeden **ikinci bir TOTP cihazı ekledi**, yeni parola koydu ve oturum açtı (MFA atlatma). **PARTIAL (yapılandırma):** Akış kopyalanıp "Reset OTP" adımı kapatıldı ve mevcut OTP'yi soran adım parola formunun önüne alındı. Bu akışta OTP olmadan parola değişmiyor; bildirimler gidiyor; bağlantı tek kullanımlık. **Eksik kalan:** Öteki oturumlar yalnız "Diğer cihazlardan çıkış yap" kutusu işaretlenince kapandı ve kutu varsayılan olarak işaretsiz. Protokol oturumların her durumda düşmesini ister; parola değişim olayında oturumları bizim servisin kapatması gerekir (sınanmadı) |
+| K7a federasyon | PASS (yapılandırma). Yerel test sağlayıcısıyla PKCE ve imza doğrulaması; hesap `sağlayıcı + sub` ile bağlanıyor. Yanlış beklenen `iss` girişi reddetti |
+| K7 "sosyal giriş MFA sayılmaz" | **FAIL (varsayılan):** OTP'li kullanıcı, kimlik sağlayıcıyla OTP sorulmadan girdi. **PASS (yapılandırma):** giriş sonrası koşullu OTP akışıyla OTP soruldu |
+| K8 güvenli eşleme | PARTIAL. Aynı e-postalı mevcut hesap otomatik birleşmedi; bağlama onayı sayfası çıktı. Bağlamanın yeniden doğrulamayla tamamlanması, bağlantı kaldırma ve bildirimi NOT TESTED |
+| K10 güncellik | PASS. `max_age=0` yeniden doğrulama istedi ve `auth_time` ilerledi; SSO'da `auth_time` değişmedi. Düzey tabanlı (LoA) yükseltme NOT TESTED |
+| K11 yenileme | PASS. Belirteç dönüyor; eski belirteç yeniden kullanılınca oturumun tamamı kapandı; yönetici çıkışı yenilemeyi ve introspection'ı durdurdu |
+| K14 iletişim | PASS (yapılandırma). Kimlik e-postaları yerel SMTP alıcımıza (D-035 rölesinin yerine) gitti; kullanıcının `locale` özniteliğine göre Türkçe geldi. Örnek konular: "Şifreyi sıfırla", "Şifreyi güncelle" |
+| K15a dışa aktarım (veri türü başına) | PASS. Parola: argon2 özeti. TOTP: tohum ve parametreler. Passkey: kimlik, açık anahtar, sayaç, AAGUID, taşıma bilgisi. Kurtarma kodları: özet ve kalan sayı. Federasyon: sağlayıcı + kullanıcı kimliği. Kullanıcı: kimlik, e-posta, doğrulama durumu. Dosya hassastır |
+| K15b/c | PARTIAL, yalnız aynı örnekte silme ve geri yükleme ile. Aynı `sub`, parola ve TOTP çalıştı, passkey aynı RP ID ile çalıştı. Ayrı bir Keycloak örneğine ve başka bir sağlayıcıya taşıma NOT TESTED. Not: Keycloak kullanıcı kimliklerini aynı veritabanındaki bütün realm'lerde tekil tutuyor |
+| K15d | PASS. Taşınmayan passkey için kalan yöntemle giriş, ardından zorunlu yeniden kayıt |
+| K7b gerçek Google/Microsoft | BLOCKED (dış uygulama kaydı onaylı değil) |
+
+*Logto 1.47.0* (zaman sınırlı; 5 test PASS; bulgular):
+- **PostgreSQL ve kurulum:**
+  - `CREATEROLE` yalnız ilk kurulumda gerekiyor; kaldırıldıktan sonra da çalışıyor.
+  - Kiracı veritabanı rolleri parolayla bağlanıyor ve bu parolalar `tenants.db_user_password` sütununda **düz metin** duruyor. Döndürme için rol parolası ve bu sütun birlikte değişmeli; yalnız rolü değiştirmek Logto'yu kırdı (`auth_failed`).
+  - **Günlük olayı:**
+    - Nedeni: İlk kurulum `CREATEROLE` olmadan başarısız oldu. PostgreSQL de hatalı `CREATE ROLE` komutunu, parola sabitiyle birlikte, varsayılan `log_min_error_statement=error` ayarı gereği kaydetti.
+    - Sınırı: Kayıt yalnız yerel deney kapsayıcısının günlüğündeydi. Parola, giriş yetkisi olmayan bir role aitti.
+    - Yapılanlar: Parola silindi, kapsayıcı yeniden oluşturularak günlük temizlendi. Depoda ilgili dosya yok (kontrol edildi).
+  - Veritabanı bağlantısı koptuğunda Logto kapandı ve elle yeniden başlatılması gerekti.
+- **Kod akışı:** PASS. Yanıtta `iss` var. Kimlik belirteci ES384 imzalı; `acr` ve `amr` taşıyor (`urn:logto:acr:1fa`, `["pwd"]`). Kod tek kullanımlık; yanlış doğrulayıcı reddedildi. **Bulgu:** Gizli istemcide PKCE zorunlu değil (PKCE'siz istekte kod verildi).
+- **K2:** Son kullanıcı kaydında PASS: 15 karakter alt sınırı, tekrarlı karakter reddi, karakter türü kuralı yok. **Bulgu:** Yönetim API'si politikayı atlıyor (5 karakterlik parola kabul edildi). Sızmış parola denetimi dış servise gidiyor; açılmadı.
+- **K3:** PASS. Zorunlu MFA'da TOTP bağlanmadan kod verilmedi; yalnız parola yetmedi; TOTP tekrar kullanımı reddedildi; 10 yedek kod tek kullanımlık.
+- **K11:** Askıya alınan kullanıcı yenileme yapamıyor. **PARTIAL:** Yenileme belirteci varsayılanda dönmüyor. Rotasyon açılınca dönüyor ama eski belirteç yeniden kullanılınca yine kabul edildi; yeniden kullanım tespiti gözlenmedi.
+- **K15a:** Kendi veritabanımızda Argon2i parola özeti; TOTP anahtarı **düz base32**; yedek kodlar.
+- **NOT TESTED (zaman sınırı; talimat gereği açık uçlu döngüye girilmedi):** passkey, K5 kurtarma (e-posta bağlayıcısı gerekiyor), K7a, K8, K15b–d.
+
+*Bütünleşik sistem* (küçük sentetik servis; Keycloak + bizim sunucu oturumumuz + PostgreSQL 18 doğrulanmış kapsam; 8 testin hepsi PASS; [kod](../../experiments/foundation-spikes/identity/integrated/service.ts)):
+
+| Kriter | Sonuç |
+|---|---|
+| K13 / K19 doğrulanmış kapsam (D-034) | PASS. Satır güvenliği kapsamı yalnız doğrulayıcı fonksiyonun yazabildiği, işleme ve bağlantıya bağlı bir kayıttan okuyor. İP-3'teki serbest `set_config` kullanılmıyor. Sınanan davranışlar: kendi işletmesi görünüyor; başka işletme ve uydurma işletme 403; oturumsuz istek 401. Çalışma rolü kapsamı yazamıyor, oturum uyduramıyor, `set_config` ile atlatamıyor |
+| K11 sunucu oturumu | PASS. Bir sonraki istekte etkili olanlar: kendi iptalimiz, Keycloak arka kanal çıkışı (back-channel logout), üyelik kaldırma, rol değişikliği |
+| K11 taşıyıcı belirteç (bearer) | Yalnız yerel JWT denetimi Keycloak çıkışından sonra belirteci **kabul etti** (beklenen zaaf). Her istekte introspection reddetti. Kimlik sağlayıcı kesintisinde introspection güvenli tarafta durdu (503); kurulmuş sunucu oturumları sürdü. Ortalama istek süresi (yerel, 30 istek): introspection yaklaşık 9 ms, sunucu oturumu yaklaşık 4 ms. Bu tek makinede, tek kullanıcıyla alınmış bir ölçümdür; yük testi değildir |
+| K10 hassas işlem | PASS. Güncel doğrulama (`auth_time`) olmadan `step_up_required`. `max_age=0` ile yeniden doğrulamada yeni oturum kimliği (oturum sabitleme savunması). `auth_time` taşımayan belirteç hiç doğrulanmamış sayılıyor. Giriş dönüşü, girişi başlatan tarayıcıya bağlı (giriş CSRF savunması) |
+| K12 | PASS. Son sahip çıkarılamıyor, rütbesi düşürülemiyor ve başka işletmeye taşınamıyor; iki sahip eşzamanlı düşürülünce biri kalıyor (READ COMMITTED ve REPEATABLE READ). Çift onay açıldıktan sonra kapatılamıyor, silinip yeniden eklenemiyor (veritabanı tetikleyicisi). Onay yaşam döngüsü (K21) NOT TESTED |
+| K20 | PASS. Kişisel API anahtarı, sahibi işletmeden ayrılınca reddediliyor; servis kimliği sürüyor; iki anahtarla kesintisiz döndürme |
+
+**Değerlendirme (iptal yöntemi):**
+- Ürün için önerilen yol tarayıcıda sunucu oturumudur. Keycloak arka kanal çıkışı ve kendi iptalimiz sunucu oturumunu kapatır; erişim belirteci istemciye verilmez.
+- API, mobil ve uzantı belirteçleri için her istekte introspection veya kısa ömürlü belirteç ile sunucu tarafı oturum denetimi gerekir.
+- Yalnız yerel imza denetimi K11'i karşılamaz.
+- Sunucu oturumu, kimlik sağlayıcı kesintisinde kurulu oturumları sürdürür. Bu sırada sağlayıcıdan gelen iptal ulaşmaz; kendi iptalimiz çalışır. (Üçüncü turda kira süresiyle sınırlandı: [sonuçlar](#kimlik-deney-sonuclari-3).)
+
+<a id="kimlik-deney-sonuclari-3"></a>
+**Üçüncü ve sonuçlandırıcı tur (15 Aralık 2026; yerel deney, sentetik kullanıcılar).** Kullanıcı kararları (15 Aralık 2026): Logto kısa listeden çıktı; Better Auth kararı korunuyor; Keycloak öncelikli aday, kritik kriterler tamamlanmadan seçim yok. Protokol değişmedi.
+
+*Sınanan bütün:* Keycloak 26.8.2 + zorunlu yapılandırma ([hardening.ts](../../experiments/foundation-spikes/identity/integrated/hardening.ts)) + bizim servis ve eşitleyici ([service.ts](../../experiments/foundation-spikes/identity/integrated/service.ts), [idp-sync.ts](../../experiments/foundation-spikes/identity/integrated/idp-sync.ts)) + PostgreSQL 18 ([schema.sql](../../experiments/foundation-spikes/identity/integrated/schema.sql)). Keycloak'ın kaynak koduna dokunulmadı, sunucu eklentisi yazılmadı; yalnız belgelenmiş yönetim API'si kullanıldı.
+
+*Yapılandırma neyi kapatıyor (her biri bir saldırı denemesiyle sınandı):*
+
+| Yol | Varsayılan davranış | Yapılandırma |
+|---|---|---|
+| Parolayla yeni ikinci faktör ekleme | Keycloak, kayıtlı faktör varsa onu soruyor; hiç yoksa yalnız parolayla ekletiyor | Akış düzeylere ayrıldı (g1 parola, g2 TOTP veya passkey, g3 passkey). Ürün istemcilerinde asgari düzey g2. Keycloak'ın kendi istemcilerinde giriş kapalı. Faktörü olmayan kişi yalnız bizim gönderdiğimiz tek kullanımlık e-posta bağlantısıyla kayıt yapıyor |
+| Kurtarma | Mevcut TOTP sorulmadan yeni cihaz eklenebiliyor; kurtarma kendiliğinden oturum açıyor | Mevcut kod parola formundan önce soruluyor; "Reset OTP" kapalı; kurtarma sonrası yeniden giriş zorunlu |
+| Sosyal giriş | İkinci faktör sorulmuyor; sorulduğunda bile `acr` g1 kalıyor | Giriş sonrası akışta düzey koşulu: OTP'den sonra `acr` g2 |
+| E-posta eşleşmesiyle bağlama | E-posta bağlantısıyla bağlama sunuluyor | "Mevcut hesabı işle" akışı kapalı; bağlama yalnız oturum açmış kişiyle |
+| Son doğrulayıcıyı silme | Hesap API'si ve `kc_action=delete_credential` siliyor | `manage-account` rolü ve silme eylemi kapalı; silme yalnız bizim serviste |
+
+**Önemli:** Asgari düzey ayarı sosyal giriş yolunda uygulanmadı (g2 istenirken g1 belirteç verildi). Bu yüzden düzeyin son denetimi bizim servistedir: g2 altındaki belirteç oturum açamaz.
+
+*Bağımsız incelemenin bulduğu açıklar (15 Aralık 2026).* Aşağıdaki sonuçlar bunlar giderildikten **sonraki** durumdur. İlk sürüm testlerini geçmişti; açıkları testler değil, ayrı inceleme ajanları buldu. Hepsi Keycloak'ta değil, bizim servis ve eşitleyici kodumuzdaydı. Her birine regresyon testi yazıldı ([lifecycle.test.ts](../../experiments/foundation-spikes/identity/test/lifecycle.test.ts)).
+
+| Önem | Açık | Düzeltme |
+|---|---|---|
+| Kritik | İkinci faktörü kalmamış kişide, e-posta kutusunu ele geçiren tek başına hesaba girebiliyordu: parolayı yeniden kayıttan **önce** sıfırlarsa veya o sırada süren eski bir eşitlemeye denk gelirse | Parola değişikliğinin mevcut bir ikinci faktörle yapılıp yapılmadığı tutulur. Yapılmadıysa bağlantı gönderilmez, hesap incelemeye alınır. Giriş, kendisinden sonra başlayan yeni bir eşitlemeyi bekler |
+| Kritik | Bir kişinin aynı anda gönderdiği çok sayıda silme isteği veritabanı bağlantılarını tüketip **bütün kullanıcıları** kilitliyordu | Hesap kilitleri ayrı bağlantı havuzunda, süre sınırıyla; 30 eşzamanlı istekte başka kişinin okuması 39 ms |
+| Önemli | Yöneticinin koyduğu parola olay üretmediği için eski oturumlar açık kalıyordu; servisin saati kayarsa olay kaçabiliyordu; iki Keycloak örneği aynı imleci paylaşıyordu | Canlı durum, en son uygulanan durumla karşılaştırılır; saat Keycloak'tan alınır; imleç ve kira örnek başına |
+| Önemli | Yanıtı kaybolan silme isteğinin etkileri hiç uygulanmıyordu | Aynı karşılaştırma bulur |
+| Önemli | Açık oturumu olmayan kişi kapatılınca kişisel API anahtarı ve verdiği onay çalışmayı sürdürüyordu | Bu kişiler de eşitlenir; onaylı işlemden hemen önce iki kişinin canlı durumu sorulur |
+| Önemli | Silinmiş bir kullanıcının olayı eşitlemeyi, sonunda herkesi durduruyordu | Hata yalnız o kişiyi bekletir |
+| Önemli | İkinci kilit nedeni kayboluyor, birincisi kalkınca hesap açılıyordu | Nedenler küme olarak tutulur |
+| Küçük | Passkey şartı olan hesap TOTP ile oturum açabiliyordu; çevrimdışı belirteç varsayılan olarak veriliyordu | Girişte ve her istekte düzey denetimi; rol varsayılanlardan çıkarıldı |
+
+*İkinci bağımsız inceleme (15 Aralık 2026; düzeltmelerin kendisi incelendi).* İlk turun senaryoları kapanmıştı, ama iki kritik açık başka yollardan sürüyordu. İnceleyen ajan bunları gerçek Keycloak'a karşı yeniden üretti. Hepsi düzeltildi ve her senaryo regresyon testi oldu.
+
+| Önem | Açık | Düzeltme |
+|---|---|---|
+| Kritik | Yeniden kayıt e-postası iki kez istenince eski bağlantı geçerli kalıyordu. E-posta kutusunu ele geçiren, bu bağlantıyla **kalıcı bir ikinci faktör** ekleyip sonra parolayı sıfırlayabiliyordu | Aynı anda tek bağlantı yaşar (15 dakika). Kayıt sırasında birden çok faktör belirirse, kayıt bittikten sonra bağlantının etkili olabileceği sürede yeni faktör eklenirse veya eklenen faktör eski parolayla hiç kullanılmadan yeniden istenirse hesap incelemeye alınır |
+| Kritik | Yeniden kayıtta eski parola yerine bağlı dış hesapla girilebiliyordu. Dış hesap aynı posta kutusuna aitse iki kanıt tek kanıta iniyordu | Kayıt yalnız **gerçekten girilmiş yerel parola** ile tamamlanır; bunu Keycloak'ın `amr` bilgisi gösterir. Tamamlanmadan oturumu veritabanı da açmaz |
+| Önemli | Onay kimliği büyük harfle yazılınca iki kişinin canlı denetimi atlanıyordu | Yalnız veritabanında bulunan, onaylanmış kayıt kabul edilir; kimliklerin teyit süresini veritabanı fonksiyonu ayrıca denetler |
+| Önemli | Bir kişi ilk kez görüldüğünde, az önce yapılmış parola değişikliği "eski durum" sanılıyordu | İlk görüşte her doğrulayıcının yaşı uygulanır: eskiyse etkisiz, yeniyse bekleme süresi ve bildirim |
+| Önemli | Eşzamanlı iki karşılaştırmadan yavaş olanı eski bilgiyle kayıt yazabiliyordu | Kişi başına kilit; kayıt, canlı durumdan önce okunur |
+| Önemli | Sağlayıcı geçişinde bir örneğin onayı öteki örnek için de geçerli sayılıyordu | Teyit, yeniden kayıt ve "faktör yok" nedeni örnek başına tutulur; kişisel API anahtarı için kişi bütün örneklerde teyitli olmalıdır |
+| Önemli | Bir kişinin yanıt vermeyen Keycloak çağrısı herkesi durduruyordu; her giriş bütün kişilerin eşitlenmesini bekliyordu | Yalnız o kişi bekletilir (Keycloak başkasına yanıt veriyorsa). Giriş yalnız kendi kişisini eşitler; tam tur kişileri dörder dörder işler |
+| Küçük | Tek kişi silme istekleriyle ortak bağlantıları doldurabiliyordu | Kişi başına bir çalışan, bir bekleyen istek |
+
+*Üçüncü, dar inceleme (15 Aralık 2026; yalnız bu düzeltmelere bakıldı).* Yukarıdaki yedi önemli ve kritik bulgudan altısının kapandığı görüldü. Dış hesap açığı başka bir yoldan sürüyordu:
+
+| Önem | Açık | Düzeltme |
+|---|---|---|
+| Kritik | Keycloak `amr` bilgisini kişi başına değil **tarayıcıdaki giriş akışı başına** tutar. Saldırgan önce kendi hesabının parolasını girip aynı akışta kurbanın bağlı dış hesabına geçince "yerel parola girildi" görünüyordu | Parola bilgisi yalnız girişte dış sağlayıcı **kullanılmadıysa** sayılır (`identity_provider` belirtece eklendi). Ayrıca bağlı dış hesabı olan kişi e-postayla yeniden kayıt alamaz, incelemeye gider |
+| Önemli | Tek kişinin yüzlerce paralel hassas isteği ortak bağlantıları doldurup eşitlemeyi ve herkesi durdurabiliyordu | Kişi başına tek bağlantı; aynı kişinin bekleyen istekleri tek canlı denetimi paylaşır; eşitleyicinin ayrı bağlantıları var (400 paralel istekle sınandı) |
+| Küçük | Faktör yokken açılmış bir parola sıfırlama sayfası kayıttan sonra gönderilirse parola "kanıtlanmış" sayılıyordu | Bu sürede değişen parola kanıtlanmamış sayılır ve hesap incelemeye alınır |
+
+*Son dar kontrol (aynı gün).* İki açığın kapandığı görüldü; 600 paralel istekte başka kişinin okuması yaklaşık 1 saniyede yanıt aldı. Yeni kritik bulgu çıkmadı. Önemli bir **ayar tuzağı** bulundu: Keycloak'ta "parola ekranında passkey" ayarı açılırsa, parola girilmeden yapılan giriş de "parola girildi" diye bildirilir ve posta kutusu yeniden kaydı tek başına tamamlar. Ayar bugün kapalıdır. Artık yapılandırma onu kapalı yazar, geri okur ve `configurationProblems()` değişikliği bulur. **Ürün kuralı:** güvenliğin dayandığı Keycloak ayarları her dağıtımda ve düzenli aralıkla denetlenir. Bu iki son düzeltme test ve bozma denemesiyle sınandı, ayrıca incelenmedi.
+
+Bu tablo, kendi yazdığımız hesap kurtarma mantığının üç turda da kritik açık verdiğini gösterir. Deney kodu ürüne kopyalanmaz. Üründe bu parça küçük tutulur ve ürün öncesi dış güvenlik testinin kapsamına alınır. Testlerin ve incelemelerin temiz olması açık kalmadığını kanıtlamaz.
+
+*Bilinen sınırlar ve ürün kuralları:*
+- **Dış hesabı bağlı kişi** doğrulayıcısını kaybederse kendi başına kurtaramaz; hesabı bir insan inceler.
+- **İstek sınırı:** Tek oturumun dakikadaki istek sayısı sınırlanmalıdır (**kurulmadı, NOT TESTED**).
+- **Sağlayıcı emekliye ayrılınca** o örneğin kimlik bağlantıları kaldırılır; yoksa kişisel anahtarlar ve onaylar reddedilmeye devam eder.
+- **İlk davet:** Deneyde ilk kayıt e-postası doğrudan Keycloak'tan istenir ve orada posta kutusu tek kanıttır. Üründe davet de aynı "tek bağlantı, kayıt sonrası yeni faktör incelemeye gider" kaydını kullanmalıdır (**kurulmadı, NOT TESTED**).
+- **Yanlış alarm:** Yeniden kaydı bitiren kişi yaklaşık 45 dakika içinde ikinci bir faktör eklerse hesabı incelemeye alınır. Ekran bunu önceden söylemelidir.
+- **Yeni üyeler:** İlk girişte parolası yeni olan üye, hassas işlemler için bekleme süresinden geçer.
+- **Oturum kimliği** deney tablosunda açık durur; üründe özeti saklanır (yalnız okuma sızıntısına karşı).
+- **Ölçek:** Kişi sayısı büyüyünce tam tur kira süresine sığmalıdır; eşik Faz 1'de ölçülür.
+
+*Sonuçlar:*
+
+| Kriter | Sonuç |
+|---|---|
+| K2 | PASS (yapılandırma): 15 alt sınır, 64 karakter kabul, karakter kuralı yok; yanlış parola **ve** yanlış TOTP denemeleri 5'ten sonra geçici kilit; liste denetimi yönetim yolunda ve tarayıcı formunda; passkey'de UV (sanal doğrulayıcı); TOTP tekrar kullanımı ve eşzamanlı kullanımı reddediliyor. **NOT TESTED:** gerçek bir sızmış parola listesi (deneyde iki kayıtlık sentetik liste) |
+| K3 | PASS (yapılandırma): kayıt bitmeden erişim yok; beş ayrı istek biçimi ve Keycloak'ın üç kendi istemcisiyle atlatılamadı; kayıt bağlantısı tek kullanımlık; iki bildirim (Keycloak e-postası ve bizim ileti talebimiz); üyeliği olan kişide yeni faktörden sonra hassas işlem bekleme süresinde. **Kalan risk:** parola ve e-posta kayıttan önce birlikte ele geçerse hesap saldırgana geçer ([ADR](../ARCHITECTURE-HYPOTHESES.md#ilk-mfa-kaydi)) |
+| K4 | PASS (bütünleşik): son güçlü doğrulayıcı silinemiyor; iki ve otuz eşzamanlı silmede biri kalıyor (ara konulan gecikmeyle sınandı); hesap API'si 403, yönetim API'si 401, silme eylemi etkisiz. **Sınır:** Keycloak yöneticisi yine silebilir. Önlenemez ama saniyeler içinde fark edilir ve hesap durur (`no_strong_authenticator`, örnek başına) |
+| K5 | PASS (yapılandırma + bizim servis): kutu işaretlenmese de bütün eski oturumlar düşüyor (sunucu oturumu, yenileme belirteci, sessiz giriş); ölçülen gecikme 0,4–0,8 sn (eşitleyici 1 sn'de bir). Kurtarma sürerken eski cihazdan yenileme ve sessiz giriş yapıldı, sonunda kullanılabilir eski oturum kalmadı. Yarıda bırakılan kurtarma hiçbir şeyi değiştirmedi. Keycloak oturum kapatırken hata verince iş yeniden denendi, iptal kaybolmadı. Bağlantıya tıklamadan parola formuna ulaşılamadı (CVE-2026-18963 sınıfı). Yalnız passkey'i olan hesapta e-posta sahibi parola koyabiliyor ama giremiyor. **Küçük bulgu:** Bağlantıyı ve mevcut kodu geçmiş açık bir sayfa, başka bir kurtarmadan sonra da parola belirleyebiliyor (ikisini de bilen kişi için; yeni bildirim ve iptal üretir) |
+| K8 | PASS (yapılandırma + bizim servis): bağlama yalnız oturum açmış ve yakın zamanda doğrulanmış kişiyle; kimlik `sağlayıcı + sub` ile; başkasına ait kimlik, saldırganın hazırladığı yanıt, aynı e-postalı yabancı kimlik ve başka kullanıcıyla dönen akış reddedildi; kaldırma, son giriş yönteminin korunması, bildirimler; üyelik, rol ve kapsam değişmiyor. **Bulgu:** İki kişi aynı dış kimliği aynı anda bağlayınca Keycloak 8 denemenin 8'inde ikisine de yazdı. Bizim veritabanındaki tekil kısıt yalnız birini bırakıyor, ötekini Keycloak'tan siliyor |
+| K10 | PASS: `auth_time` güncelliği; `acr` ile düzey; passkey ile g3'e yükseltme; passkey'i olmayan g3 alamıyor; bekleme süresinde hassas işlem yok |
+| K11 | Aşağıdaki alt tabloda |
+| K12 | PASS: son sahip korunuyor; çift onay geri alınamıyor; ikinci kişi şart, isteyen onaylayamıyor; onay parametrelere bağlı ve tek kullanımlık; rol, üyelik, doğrulayıcı veya bekleme değişince açık onaylar düşüyor ve geri gelmiyor; işlemden hemen önce iki kişinin canlı durumu soruluyor; çıkarılmakta olan onaylayıcıda işlem kaldırmanın bitmesini bekleyip reddediliyor; yeni onaylayıcı bekliyor. **NOT TESTED (ürün aşaması):** tek yöneticide bekleme süresi, erişim sürekliliği kurtarması, SSO dışı acil sahip |
+| K13 | PASS: satır güvenliği yalnız doğrulanmış kapsamdan okuyor. Seçilen erişim yolu (Kysely + `pg`, psycopg) bu kapsamla ayrıca sınandı ([veritabanı notu](database-access-and-migrations.md#veritabani-deney-sonuclari-3)). İP-3/T4 takımlarının geçmesi ayrı bir regresyon kanıtıdır, bunun yerine geçmez |
+| K15 | Aşağıdaki alt tabloda |
+| K19 | PASS: aynı işlem oturum, API anahtarı ve arka plan işi yoluyla denendi; hepsinde aynı onay şartı. Mobil ve Chrome istemcisi henüz yok |
+| K20 | PASS: önceki turdaki sonuçlar; ayrıca kilitlenen kişinin anahtarı reddediliyor, servis kimliği kimlik sağlayıcı kesintisinden etkilenmiyor |
+
+*K11 alt kriterleri:*
+
+| Değişiklik | Etkili olduğu an | Sonuç |
+|---|---|---|
+| Bizim servisten yapılan iptal, hesap kilidi, üyelik kaldırma, rol değişikliği | Bir sonraki istek; kimlik sağlayıcı kesintisinde de | PASS |
+| Bekleyen onayların düşmesi | Aynı veritabanı işleminde | PASS |
+| Eski yenileme belirteci | Keycloak reddediyor; yeniden kullanım oturumu kapatıyor | PASS |
+| Eski erişim belirteci (API) | Introspection ile bir sonraki istek. Yalnız yerel imza denetimi kabul etmeyi sürdürüyor, bu yüzden kullanılmaz | PASS (introspection) |
+| Doğrudan Keycloak'ta yapılan çıkış | Arka kanal bildirimiyle hemen; bildirim kaybolursa eşitleyiciyle (ölçülen 0,2–0,6 sn) | PASS, kayıp bildirimde **PARTIAL** (bir eşitleme aralığı kadar) |
+| Doğrudan Keycloak'ta kullanıcıyı kapatma veya silme, parola koyma, faktör kaldırma | Bildirim yok; eşitleyiciyle (ölçülen 0,4–0,9 sn); hassas işlemde hemen | **PARTIAL** (bir eşitleme aralığı kadar) |
+| Kimlik sağlayıcıya ulaşılamazken orada yapılan iptal | Okuma en fazla "kira" süresi kadar sürer, sonra durur (503); hassas işlem ve onaylı işlem hemen durur; kişisel API anahtarı da kira sonunda durur; bağlantı dönünce iptal, erişim açılmadan önce uygulanır | **PARTIAL** (kira süresiyle sınırlı) |
+
+PARTIAL satırlar bir hata değil, dağıtık sistemin sınırıdır. Bunları küçültmenin yolu işletim kuralıdır: hesap kilitleme ve oturum iptali her zaman **bizim servisten** yapılır, Keycloak konsolu yalnız acil durum yoludur ([oturum ve iptal mimarisi](../ARCHITECTURE-HYPOTHESES.md#oturum-ve-iptal)).
+
+*K15 alt kriterleri* (ayrı veritabanlı ikinci bir Keycloak örneği, başka realm adı ve başka issuer; ayrıca kimlik ürünü olmadan Node ile doğrulama; ayrıca Logto'nun yönetim API'si):
+
+| Veri | Ayrı Keycloak örneği | Başka ürün veya kendi modelimiz |
+|---|---|---|
+| Kullanıcı ve doğrulanmış e-posta | PASS | PASS (dışa aktarımda) |
+| Parola | PASS, sıfırlama yok | PASS: argon2id özeti (m=7168 KiB, t=5, p=1) Node ile ve Logto'da doğrulandı; yanlış parola reddedildi |
+| TOTP | PASS | Tohum düz metin dışa aktarılıyor; Logto kabul etti, girişte denenmedi |
+| Passkey | Keycloak kullanıcı kimliği (user handle) **korunursa** PASS; yeni kimlikle reddedildi | İmza, dışa aktarılan açık anahtarla Node'da doğrulandı. Başka üründe uçtan uca giriş NOT TESTED. Başka RP ID'de çalışmıyor (sınandı) |
+| Federasyon bağlantısı | PASS (ikinci faktör yine soruluyor) | Veri var; uçtan uca NOT TESTED |
+| Uygulamadaki kişi, üyelik, rol, onay geçmişi | Hiç değişmedi: kişiyi kendi kimliğimizle tutuyoruz, sağlayıcının `iss + sub` değeri yalnız bağlantıdır | Aynı |
+| Taşınamayan doğrulayıcı (K15d) | PASS: parola tek başına erişim vermiyor; e-posta bağlantısı + eski parola + yeni faktör ile erişim, bekleme süresiyle. Bağlı dış hesap eski parolanın yerine geçmiyor. Yalnız e-posta kutusunu ele geçiren, parolayı kayıttan önce veya kayıt sırasında sıfırlayınca hesap incelemeye alınıyor (`recovery_review`). Bunun için eski örnekteki son durum (parola tarihi, doğrulayıcılar) yeni örneğe taşınır; kaydı olmayan kişi de incelemeye gider | Aynı kural |
+
+**K15c sınıfı: PARTIAL.** Ayrı Keycloak kurulumuna geçiş yeniden kayıtsız çalışıyor. Başka bir ürüne geçişte passkey'lerin yeniden kaydı gerekebilir; protokole göre bu durum kullanıcı kabulüyle seçilebilir. Gerçek ürün geçişinin tamamı (K16) NOT TESTED.
+
+**Kullanıcı etkisi:** Başka ürüne geçişte passkey kullanan kişi bir kez parola + TOTP ile girip yeni passkey ekler. Yalnız passkey'i olan kişi geçişten önce ikinci bir faktör eklemelidir; eklemezse e-posta + parola + bekleme süresi yolundan geçer.
+
+**Dışa aktarım dosyası** parola özetlerini ve TOTP tohumlarını içerir; parola listesi gibi korunur ve işten sonra silinir.
+
+<a id="kimlik-kabul-matrisi"></a>
+*Keycloak'un güncel kritik kabul matrisi (15 Aralık 2026, son tur). Logto ve Better Auth kısa listede değil; önceki sonuçları yukarıda duruyor.*
+
+| Kritik kriter | Sonuç | Kalan |
+|---|---|---|
+| K1 | PASS (yapılandırma) | — |
+| K2 | PASS (yapılandırma) | Gerçek sızmış parola listesi üründe seçilir |
+| K3 | PASS (yapılandırma) | Kayıttan önce parola + e-posta ele geçmesi (kabul edilmiş risk) |
+| K5 | PASS (yapılandırma + bizim servis) | Eşitleme aralığı (öneri 1–2 sn) |
+| K7a | PASS (yapılandırma) | K7b gerçek Google/Microsoft: BLOCKED |
+| K8 | PASS (yapılandırma + bizim servis) | — |
+| K11 (bütünleşik) | PASS; doğrudan Keycloak'ta yapılan iptal için **PARTIAL** | Kira süresi ve işletim kuralı kullanıcı kabulü ister |
+| K13 (bütünleşik) | PASS | Ürün şemasında yeniden koşulur |
+| K15c | **PARTIAL** (ayrı Keycloak örneği geçti; başka ürün kısmi) | Kullanıcı kabulü ister |
+
+Kritik kriterlerde FAIL, BLOCKED veya NOT TESTED yok. İki PARTIAL protokole göre açık kullanıcı kabulü ister.
+
+**Bakım yükü (bizim kodumuz, deney boyutu):** yapılandırma 199, eşitleyici 448, veritabanı kuralları 332, servis 294 satır. Eşitleyici güvenlik açısından en hassas parçadır: incelemelerin bulduğu açıkların çoğu oradaydı. Üründe her değişikliği bağımsız inceleme ister. Yapılandırma ürünün zorunlu parçasıdır; Keycloak her yükseltildiğinde bu testler yeniden koşulur.
+
+**Sürüm ve güvenlik duyuruları:** Deneyin sürümü 26.8.2 (5 Kasım 2026). 19 Kasım 2026'da duyurulan kritik CVE-2026-18963 (e-posta bağlantısı olmadan parola sıfırlama, CVSS 9.1) 26.7.2'de kapatılmıştı; 26.8.2 etkilenen aralıkta değil. Depoda toplam 84 yayımlanmış duyuru var. Sonuç: güvenlik yamaları için düzenli ve hızlı yükseltme süreci şarttır.
+
+**Logto sonuçlarının sınırı:** Bulgular yalnız 1.47.0 sürümü, yerel kurulum, gizli (confidential) web istemcisi ve varsayılan ayarlar (yenileme rotasyonu testte ayrıca açıldı) içindir. Kullanılmış yenileme belirtecinin kabulü bir tolerans penceresinden kaynaklanabilir; pencere dışı davranış sınanmadı. TOTP tohumunun ve veritabanı rol parolalarının düz saklanması veritabanına erişen kişi için geçerlidir. Veritabanı kopunca kapanma tek kapsayıcılı kurulumda gözlendi. Bunlardan Logto'nun bütününün güvensiz olduğu sonucu çıkmaz. Kısa listeden çıkma nedeni: bizim gereksinimlerimiz için yeterli olumlu kanıt oluşmadı ve Keycloak daha güçlü aday.
+
+<a id="kimlik-uretim-kullanimi"></a>
+*Üretim kullanımı ve sürdürülebilirlik ([standart](../RESEARCH-AND-DECISION-STANDARD.md#uretim-kullanimi)). Erişim 15 Aralık 2026; aksi yazılmadıkça sayfa doğrudan okundu.*
+
+| Kanıt | Ne gösteriyor | Sınıfı ve sınırı |
+|---|---|---|
+| **CERN** [kimlik belgeleri](https://auth.docs.cern.ch/), [26 geçişi](https://auth.docs.cern.ch/migrations/keycloak26), [HEPiX 2025](https://indico.cern.ch/event/1477299/contributions/6371232) | Kurum girişi Keycloak üzerinde; 20→24→26 yükseltmeleri; uygulamaları etkileyen değişiklikler listelenmiş; yapılandırma GitLab'da tutuluyor; geri dönüş yolu planlanmış | Kurumun kendi yayını. Ölçek (300 bin kullanıcı, 13 bin istemci) yalnız [Keycloak'ın vaka sayfasında](https://www.keycloak.org/case-studies). Geçiş sonrası sonuç yazısı okunmadı |
+| **BRZ (Avusturya)** [vaka, Ağustos 2025](https://www.cncf.io/case-studies/brz-migrated-the-austrian-business-service-portal-with-2m-users-to-keycloak/) | Yaklaşık 2 milyon kullanıcı, 650 bin kuruluş, günde 50 bin giriş, 130'dan fazla servis; Kubernetes | CNCF'de yayımlanan vaka; sürüm, düğüm sayısı ve olay bilgisi yok |
+| **Hitachi** [vaka, Nisan 2025](https://www.cncf.io/case-studies/hitachi-ltd) | Finansal API (FAPI) uyumu katkısı | Vaka; ölçek yok |
+| Bağımsız inceleme: [CNCF TAG Security değerlendirmesi](https://github.com/cncf/toc/tree/main/projects/keycloak/security-assessment) | Ekim 2020, sürüm 10.0.2 | Eski sürüm; kod denetimi değil. Güncel bir bağımsız kod denetimi bulunamadı (OSTIF listesinde yok) |
+| [Güvenlik politikası](https://github.com/keycloak/keycloak/security/policy) | Düzeltme yalnız güncel sürüme gelir; yanıt 7 iş günü; ödül programı yok; uzun destek için ticari Red Hat derlemesi | Resmî belge. **Sonuç: sürekli güncel kalmak zorundayız** |
+| [Duyurular](https://github.com/keycloak/keycloak/security/advisories) | 84 yayımlanmış duyuru; Haziran–Kasım 2026'da 1 kritik ve çok sayıda yüksek | Doğrudan GitHub kaydı. Kritik açık yamadan üç ay sonra duyuruldu |
+| [CNCF](https://www.cncf.io/projects/keycloak/) | Incubating (Nisan 2023); katkıcı sayısı yıllık %5, katkı veren kuruluş sayısı %19 azalmış | Bağımsız kuruluş; izlenecek sinyal |
+| [Üretim belgesi](https://www.keycloak.org/server/configuration-production), [boyutlandırma](https://www.keycloak.org/high-availability/single-cluster/concepts-memory-and-cpu-sizing) | Üretimde iki veya daha çok örnek; örnek başına yaklaşık 1.250 MB bellek; saniyede 15 parola girişi için 1 işlemci; ayrı yönetim adresi ve HTTPS | Resmî belge. Sonraki ana sürüm (27) Mart 2027'de uyumsuz değişikliklerle planlanıyor |
+
+Önceki turda adı geçen Cisco, Accenture ve Bosch, CNCF'nin ve projenin listelerinde kullanıcı olarak yazılıyor; kurumların kendi yayını bulunamadı, bu yüzden kanıt sayılmadı. Verizon Connect, Deriv ve Aircall için Keycloak kullanımı bulunamadı. Kurumsal referans eksikliği tek başına FAIL değildir.
+
+Better Auth, Temmuz 2026'da Vercel tarafından satın alındı (önceki turun arama özeti, sayfa açılmadı); kısa liste kararını etkilemiyor.
+
 ## 7. Kararlar ve açık konular
 
 - Gereksinimler, ortak işlem güvenliği politikası, rol modeli ve senaryolar: [ADR](../ARCHITECTURE-HYPOTHESES.md#kimlik-gereksinimleri).
+- Oturum ve iptal mimarisi (öneri): [ADR](../ARCHITECTURE-HYPOTHESES.md#oturum-ve-iptal).
 - Açık kayıt: [T21](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler).
 
 ## 8. Kaynak kaydı
@@ -250,7 +476,9 @@ Erişim: 13 Aralık 2026; doğrudan okuma (web-fetch). "Arama özeti" ile işare
 | OWASP Cheat Sheets: [Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html), [Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), [Transaction Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html), [Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | OWASP, tarihsiz | Bağımsız rehber | İlk üçü kısmi |
 | OWASP ASVS 5.0 [V6](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x15-V6-Authentication.md), [V7](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x16-V7-Session-Management.md), [V9](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x18-V9-Self-contained-Tokens.md), [V10](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x19-V10-OAuth-and-OIDC.md) | OWASP ASVS 5.0 | Resmî standart (topluluk) | — |
 | [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) | OpenID Foundation, errata 2023 | Resmî standart | §3 ve sonrası özet |
-| [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176), [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700), [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) | IETF | Resmî standart | RFC 9700'ün sonu okunmadı |
+| [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176), [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700), [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) | IETF | Resmî standart | RFC 9700'ün son bölümü okunmadı |
+| Keycloak [26.8.2 yönetim belgesi](https://www.keycloak.org/docs/26.8.2/server_admin/) (15 Aralık 2026) | Keycloak | Resmî teknik belge | Sınanan sürümün belgesi. Olay günlüğü ve kaba kuvvet bölümleri açılmadı; davranış deneyle ve 26.8.2 kaynak koduyla doğrulandı |
+| [OIDC Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html), [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662.html), [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html), [RFC 10017 / BCP 212](https://datatracker.ietf.org/doc/draft-ietf-oauth-browser-based-apps/) (tarayıcı uygulamaları, Ağustos 2026) | OpenID Foundation, IETF | Resmî standart | RFC 10017'nin sonu okunmadı |
 | [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/), [FIDO passkeys](https://fidoalliance.org/passkeys/) | W3C Recommendation, Ağustos 2026; FIDO | Resmî standart | Kurallar özetten; bölüm metni doğrulanmadı |
 | [Microsoft claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation), [Google OIDC](https://developers.google.com/identity/openid-connect/openid-connect) | Microsoft, Google | Resmî teknik belge | — |
 | [Google Ads çok taraflı onay](https://support.google.com/google-ads/answer/16891189?hl=en), [e-posta alan adı şartı](https://support.google.com/google-ads/answer/17423445?hl=en) | Google | Resmî teknik belge | Arama özeti |
@@ -269,3 +497,5 @@ Erişim: 13 Aralık 2026; doğrudan okuma (web-fetch). "Arama özeti" ile işare
 |---|---|
 | 14 Aralık 2026 | Deney öncesi düzeltme: K11 zorunlu; aday yeteneği ve bütünleşik sistem ayrı; K15 dörde ayrıldı; sonuçların seçime etkisi tablosu; yerel ve gerçek federasyon ayrımı (gerekçe: kullanıcı talimatı ve bağımsız inceleme) |
 | 13 Aralık 2026 | Deney protokolü (§6) sabitlendi; aday sürüm, lisans ve boyutları kayıt defterinden doğrulandı. Not açıldı; bağımsız incelemenin bulguları ADR'ye işlendi (MFA tabanı, çift onay eşiğinin korunması, acil ve destek erişiminin sınırı, davet, SSO kapsamı, oturum ve OAuth temelleri, API anahtarı, ilk MFA kaydı yarışı; kaynağı arama özeti olan iddiaların etiketlenmesi) |
+| 15 Aralık 2026 | Bağımsız incelemenin bulduğu 2 kritik, 6 önemli ve küçük açıklar; düzeltmeleri ve regresyon testleri. İkinci ve üçüncü tur sonuçları; güncel kabul matrisi; K15 ayrı Keycloak örneğiyle; üretim kullanımı tablosu doğrudan okunan sayfalarla yenilendi |
+| 15 Aralık 2026 | İkinci bağımsız inceleme: 2 kritik, 5 önemli açık; üçüncü, dar inceleme: 1 kritik, 1 önemli açık; düzeltmeleri, regresyon testleri ve kalan sınırlar |
