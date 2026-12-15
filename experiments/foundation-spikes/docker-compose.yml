@@ -44,8 +44,8 @@ services:
     environment:
       TRUST_PROXY_HEADER: "1"
       DB_URL: postgres://logto:${LOGTO_DB_PASSWORD}@spike-pg:5432/logto
-      ENDPOINT: http://127.0.0.1:3101
-      ADMIN_ENDPOINT: http://127.0.0.1:3102
+      ENDPOINT: http://localhost:3101 # "localhost": WebAuthn does not accept an IP address as RP ID
+      ADMIN_ENDPOINT: http://localhost:3102
     ports:
       - "127.0.0.1:3101:3001"
       - "127.0.0.1:3102:3002"

@@ -4,11 +4,14 @@
   "description": "Faz 0 kimlik altyapısı deneyi (Keycloak, Logto, Better Auth). Ürün kodu değildir.",
   "type": "module",
   "scripts": {
-    "test": "node --env-file=../.env --test --test-concurrency=1 test/*.test.ts"
+    "test": "node --env-file=../.env --test --test-force-exit --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",
     "better-auth": "1.7.30",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }
