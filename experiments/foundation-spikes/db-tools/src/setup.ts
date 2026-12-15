@@ -3,7 +3,7 @@
 // Passwords are random per run and kept in memory; nothing is printed.
 import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import pg from "pg";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -67,7 +67,9 @@ export function dbmateNative(env: Env, args: string[], dirs: string[] = ["db/mig
   const dirArgs = dirs.flatMap((d) => ["--migrations-dir", resolve(ROOT, d)]);
   let child: ReturnType<typeof execFile>;
   const done = new Promise<DbmateResult & { signal: string | null }>((res) => {
-    child = execFile(bin, [...dirArgs, "--no-dump-schema", ...args], { cwd: ROOT, env: { ...process.env, DATABASE_URL: env.owner } },
+    // Nothing from the surroundings may change dbmate's behaviour: no .env file, no DBMATE_* and no PG* variables.
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(DBMATE|PG|DATABASE_URL)/i.test(k)));
+    child = execFile(bin, ["--env-file", join(dirname(bin), "no-such-env-file"), ...dirArgs, "--no-dump-schema", ...args], { cwd: dirname(bin), env: { ...clean, DATABASE_URL: env.owner } },
       (err, stdout, stderr) => res({ code: err ? (err as any).code ?? 1 : 0, signal: (err as any)?.signal ?? null, stdout, stderr }));
   });
   return { done, kill: () => child!.kill("SIGKILL"), pid: () => child!.pid };
