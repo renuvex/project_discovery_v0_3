@@ -157,6 +157,7 @@ Problem alanı başına bir not; yeni bilgi geldiğinde not güncellenir, aynı 
 | [Veritabanı erişimi ve şema değişiklikleri](research/database-access-and-migrations.md) | Güvenlik kurallarını ve kesin ondalığı koruyan erişim ve migration aracı | D-008, D-034, D-038 | 15 Aralık 2026 |
 | [İletişim ve e-posta gönderimi](research/communication-and-email-delivery.md) | Bütün iletilerin doğru izinle, bir kez ve güvenilir gönderimi; güvenlik iletilerinin pazarlamadan ayrılması; sağlayıcı bağımsızlığı | D-035, D-023, D-024, T20 | 15 Aralık 2026 |
 | [İşletme izolasyonu ve yetkilendirme](research/tenant-isolation-and-authorization.md) | Bir işletmenin verisinin hiçbir yoldan başka işletmeye görünmemesi; her yolda aynı yetki kararı | T4, D-006, D-034, D-031 | 7 Aralık 2026 |
+| [Mağaza sitesi davranış ölçümü](research/site-behavior-measurement.md) | Müşteri sitesindeki ziyaretçi davranışının ölçülmesi: Google Analytics ve Clarity sınırları, kendi izleme kodumuz (ön değerlendirme) | D-016, D-017, T22 | 18 Aralık 2026 |
 
 <a id="gelistirme-hafizasi"></a>
 ## Geliştirme hafızası

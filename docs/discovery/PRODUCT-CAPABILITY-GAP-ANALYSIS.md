@@ -187,7 +187,7 @@ Fiyat ailesi, KVI dayanağı ve fiyat sonları/yuvarlamanın aile kısıtlarıyl
 
 **Bağlantı:** Web Analytics, Conversion, Behavioral, Payment, Product, Finance, Experiments.
 
-**Doğrulama:** Önce mevcut analitik sağlayıcılarının izinli özet verileri araştırılır. Ham kayıt toplama zorunlu değildir. Şifre, ödeme alanı, hassas form içeriği ve kişisel veri maskelenir veya hiç toplanmaz; hukuki dayanak, saklama, erişim ve silme koşulları doğrulanır. Click/scroll sinyalleri nörolojik ölçüm veya kesin niyet değildir. Sürtünmeden doğan gelir kaybı tahmindir; kontrol grubu ve ölçüm kapsamı değerlendirilir. Kendi takip SDK'sı ayrı karar gerektirir.
+**Doğrulama:** Önce mevcut analitik sağlayıcılarının izinli özet verileri araştırılır. Ham kayıt toplama zorunlu değildir. Şifre, ödeme alanı, hassas form içeriği ve kişisel veri maskelenir veya hiç toplanmaz; hukuki dayanak, saklama, erişim ve silme koşulları doğrulanır. Click/scroll sinyalleri nörolojik ölçüm veya kesin niyet değildir. Sürtünmeden doğan gelir kaybı tahmindir; kontrol grubu ve ölçüm kapsamı değerlendirilir. Kendi takip SDK'sı ayrı karar gerektirir. Ön değerlendirme: [mağaza sitesi davranış ölçümü](../research/site-behavior-measurement.md).
 
 ### GAP-009 — Commercial Watchlists
 

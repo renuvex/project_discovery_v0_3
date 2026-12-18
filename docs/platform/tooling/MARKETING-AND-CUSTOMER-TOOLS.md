@@ -23,6 +23,8 @@ Bu bölüm üç ayrı ihtiyacı kapsayan adayları toplar. Her kullanım için v
 - **Plausible / Umami** — Daha hafif web analytics ihtiyaçları.
 - **Microsoft Clarity** — Heatmap/session replay; kişisel veri maskelemesi ve rıza politikası kontrol edilmeli.
 
+Veri çıkışı sınırları ve kendi izleme kodumuz seçeneği: [mağaza sitesi davranış ölçümü](../../research/site-behavior-measurement.md).
+
 ## 37.2. CDP, event collection ve data activation
 
 - **Segment** — Customer data platform ve event routing; ticari maliyet/limitler.
