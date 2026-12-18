@@ -21,7 +21,7 @@ services:
   # Identity candidates (profile "identity"); databases and roles are created by identity/setup-db.mjs.
   keycloak:
     profiles: ["identity"]
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222 # tags on quay are rebuilt, so the digest is pinned
     command: ["start-dev", "--http-port=8080", "--health-enabled=true"]
     environment:
       KC_DB: postgres
@@ -32,6 +32,8 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
     ports:
       - "127.0.0.1:8180:8080"
+    volumes: # Keycloak does not start when a realm's password policy names a deny list that is missing from a recreated container
+      - ./identity/keycloak-files/password-blacklists:/opt/keycloak/data/password-blacklists:ro
     mem_limit: 1g
     depends_on:
       spike-pg:

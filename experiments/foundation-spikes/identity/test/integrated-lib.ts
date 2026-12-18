@@ -1,6 +1,5 @@
 // Shared fixture of the integrated experiments: fresh hardened realm, local identity provider realm, fresh database,
 // the synthetic service, and people who already have a second factor (imported). Synthetic data only.
-import { execFileSync } from "node:child_process";
 import { pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -39,7 +38,7 @@ export async function setup(opts: Options = {}) {
   await ownerDb.query(`insert into sec.policy values (true, $1, $2, $3, '1 hour', $4)`, [opts.staleness ?? "60 seconds", opts.stepUp ?? "300 seconds", opts.hold ?? "1 hour", opts.approverWait ?? "0"]);
   const appDb = new pg.Client({ connectionString: url("idint_app", pw.app, "idint_test") }); await appDb.connect();
   // --- Keycloak ---
-  execFileSync("docker", ["exec", "foundation-spikes-keycloak-1", "sh", "-c", "mkdir -p /opt/keycloak/data/password-blacklists && printf 'correct-horse-battery-staple-leaked\\nsummer-holiday-2026-password\\n' > /opt/keycloak/data/password-blacklists/spike-leaked.txt"]);
+  // The synthetic leaked-password list comes from identity/keycloak-files (read-only mount, see docker-compose.yml).
   await createRealm(REALM, { smtpServer: { host: "host.docker.internal", port: String(opts.smtpPort ?? 2525), from: "identity@example.test", auth: "false", ssl: "false", starttls: "false" } });
   const flows = await hardenRealm(REALM);
   const minAcr = { "minimum.acr.value": "g2" };

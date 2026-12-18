@@ -14,7 +14,7 @@ import { OTP_PERIOD, PW, setup, sleep, text, type Fixture, type Person } from ".
 import { hardenRealm, identityServiceAccount } from "../integrated/hardening.ts";
 import { startService } from "../integrated/service.ts";
 
-const TARGET = "foundation-spikes-keycloak-target", SOURCE = "foundation-spikes-keycloak-1", IMAGE = "quay.io/keycloak/keycloak:26.8.2";
+const TARGET = "foundation-spikes-keycloak-target", SOURCE = "foundation-spikes-keycloak-1", IMAGE = "quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222";
 const targetPassword = nodeCrypto.randomBytes(18).toString("base64url"), MOVED = `moved-${nodeCrypto.randomBytes(3).toString("hex")}`;
 let f: Fixture, svc2: Awaited<ReturnType<typeof startService>> | null = null;
 const who: Record<string, Person> = {};

@@ -1,4 +1,4 @@
-// Identity experiment: Keycloak 26.8.2 (container, PostgreSQL 18). Protocol: docs/research/identity-session-and-access.md §6.
+// Identity experiment: Keycloak (first run on 26.8.2; 26.8.3 since 17.12.2026) (container, PostgreSQL 18). Protocol: docs/research/identity-session-and-access.md §6.
 // Automated through the admin REST API and the token endpoint. The password grant is used ONLY as a test harness to
 // obtain tokens without a browser; it is not the production flow (RFC 9700 forbids it). Synthetic users; fresh realms per run.
 // Run (keycloak container up): node --env-file=../.env --test test/keycloak.test.ts

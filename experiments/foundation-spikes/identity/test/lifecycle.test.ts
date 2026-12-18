@@ -428,6 +428,85 @@ test("re-enrolment: a linked provider never replaces the old password, also not 
   assert.equal((await trySignIn(p, PW, secret)).sid, undefined, "with a link, a person decides"); assert.ok((await f.blocks(p)).includes("recovery_review"));
 });
 
+// Added 17.12.2026. Since 26.8.3 Keycloak itself refuses to change the person in a sign-in that is under way, so the test above
+// (unchanged, FAIL on 26.8.3) stops half-way. The tests below check its first part on its own, record the refusal and reach the
+// remaining checks another way, so that the known failure hides nothing else. The refusal is the documented change
+// "Authentication sessions retain one selected user (CVE-2026-114461)" of the 26.8.3 upgrading guide.
+/** Enters a password, then goes to the provider in the same browser flow without starting again. */
+async function passwordThenProvider(own: Person, provider: string) {
+  const ctx = await f.newCtx(), page = await ctx.newPage();
+  await page.goto(`${f.svc.base}/login`); const href = (await page.locator("#social-local-idp").getAttribute("href"))!;
+  await submitLogin(page, own.name, PW); await page.waitForSelector("#otp");
+  const form = new URL((await page.locator("form").first().getAttribute("action"))!, page.url()), u = new URL(href, page.url());
+  u.searchParams.set("session_code", form.searchParams.get("session_code")!); await page.goto(u.href);
+  await submitLogin(page, provider, PW); await page.waitForLoadState();
+  const hasSession = async () => (await ctx.cookies(f.svc.base)).some((c) => c.name === "sid"); // a boolean: no session id in a failure message
+  return { ctx, page, hasSession };
+}
+
+test("re-enrolment: a person with a linked provider is sent to a review at the request already, and gets no mail", async () => {
+  const p = await f.person("linkfirst"); await f.member(p, A, "member"); await linkProvider(p, "ext-first"); await f.see(p); await dropFactors(p);
+  const mails = f.smtp.mails.length; assert.equal(await reenrol(p), "review"); await sleep(800); assert.equal(f.smtp.mails.length, mails);
+  assert.ok((await f.blocks(p)).includes("recovery_review"));
+});
+
+test("changing to another person in the middle of a sign-in is refused by Keycloak itself (26.8.3; on 26.8.2 it went on to the second factor)", async () => {
+  const thief = await f.person("switcher"), victim = await f.person("switched"); await f.member(victim, A, "admin"); await linkProvider(victim, "ext-switch"); await f.see(victim);
+  const r = await passwordThenProvider(thief, "ext-switch"), shown = (await text(r.page)).replace(/\s+/g, " ").slice(0, 160);
+  console.log("person changed during the sign-in, Keycloak shows:", shown);
+  // Keycloak's own refusal, not just the absence of a sign-in: a wrong provider password or a broken fixture must not pass here.
+  assert.match(shown, /Unexpected error when authenticating with identity provider/);
+  assert.equal(new URL(r.page.url()).pathname, `/realms/${f.REALM}/broker/local-idp/endpoint`, "refused on the way back from the provider");
+  // Control: the same provider account alone gets to the second factor, so the provider itself works.
+  const ctx = await f.newCtx(), alone = await ctx.newPage();
+  await alone.goto(`${f.svc.base}/login`); await alone.click("#social-local-idp"); await submitLogin(alone, "ext-switch", PW);
+  await alone.waitForSelector("#otp"); await ctx.close();
+  assert.equal(await r.page.locator("#otp").count(), 0, "no second-factor page for the other person");
+  assert.doesNotMatch(r.page.url(), /\/callback/); assert.equal(await r.hasSession(), false);
+  for (const p of [thief, victim]) assert.equal((await adminJson<unknown[]>(`${users()}/${p.sub}/sessions`)).length, 0, `no Keycloak session of ${p.name}`);
+  // The page does not let the thief go on with the half-finished sign-in either: our login starts from the beginning.
+  await r.page.goto(`${f.svc.base}/login`); await r.page.waitForSelector("#username"); await r.page.waitForSelector("#password");
+  assert.equal(await r.hasSession(), false); await r.ctx.close();
+});
+
+test("re-enrolment: another person's password, then 'restart login', then the provider: Keycloak forgets the password and our service asks for the old one", async () => {
+  const thief = await f.person("restarter"), p = await f.person("restarted"); await f.member(p, A, "member"); await f.see(p); await dropFactors(p);
+  const secret = await enrol(await started(p)); await linkProvider(p, "ext-restart"); await nextPeriod();
+  const sync = f.svc.sync as any, real = sync.links, complete = sync.completeReenrolment; let seen: any;
+  sync.completeReenrolment = function (u: string, x: string, t: any) { seen = t; return complete.call(this, u, x, t); };
+  sync.links = async () => []; // only the token is left to judge by
+  const ctx = await f.newCtx(), page = await ctx.newPage();
+  try {
+    await page.goto(`${f.svc.base}/login`); await submitLogin(page, thief.name, PW); await page.waitForSelector("#otp");
+    await page.click("#reset-login"); await page.waitForSelector("#username"); // the refusal above does not cover this way
+    await page.click("#social-local-idp"); await submitLogin(page, "ext-restart", PW);
+    await page.waitForSelector("#otp"); await page.fill("#otp", totp(secret)); await page.click("#kc-login"); await page.waitForURL(/\/callback/);
+    console.log(`restart between two people: amr ${JSON.stringify(seen.amr)}, identity_provider ${seen.identity_provider}`);
+    assert.ok(!(seen.amr ?? []).includes("pwd"), "the thief's password is not carried over");
+    assert.match(await text(page), /password_required/); assert.equal((await ctx.cookies(f.svc.base)).some((c) => c.name === "sid"), false);
+  } finally { sync.links = real; sync.completeReenrolment = complete; await ctx.close(); }
+});
+
+test("re-enrolment: the person's own password followed by their own provider is not accepted as the old password; the database refuses too; a person with a link goes to a review", async () => {
+  const p = await f.person("ownlink"); await f.member(p, A, "member"); await f.see(p); await dropFactors(p);
+  const secret = await enrol(await started(p)); await linkProvider(p, "ext-own"); await nextPeriod();
+  const sync = f.svc.sync as any, real = sync.links, complete = sync.completeReenrolment; let seen: any;
+  sync.completeReenrolment = function (u: string, x: string, t: any) { seen = t; return complete.call(this, u, x, t); };
+  sync.links = async () => []; // only the token is left to judge by
+  try {
+    const r = await passwordThenProvider(p, "ext-own");
+    await r.page.waitForSelector("#otp"); await r.page.fill("#otp", totp(secret)); await r.page.click("#kc-login"); await r.page.waitForURL(/\/callback/);
+    console.log(`own password, then own provider: amr ${JSON.stringify(seen.amr)}, identity_provider ${seen.identity_provider}`);
+    assert.ok(seen.amr.includes("pwd"), "the token claims a password, so only identity_provider tells the difference");
+    assert.equal(seen.identity_provider, "local-idp"); assert.equal(await r.hasSession(), false); assert.match(await text(r.page), /password_required/);
+    await r.ctx.close();
+  } finally { sync.links = real; sync.completeReenrolment = complete; }
+  const auth = await f.connect("auth");
+  await assert.rejects(auth.query("select sec.open_session('x', $1, $2, 's', now(), 2, '1 hour')", [f.svc.sync.issuer, p.sub]), /re-enrolment not completed/); await auth.end();
+  await nextPeriod();
+  assert.equal((await trySignIn(p, PW, secret)).sid, undefined, "with a link, a person decides"); assert.ok((await f.blocks(p)).includes("recovery_review"));
+});
+
 test("re-enrolment: a reset page that was opened before there was a factor and is sent afterwards does not count as proven", async () => {
   const p = await f.person("latereset"); await f.member(p, A, "admin"); await f.see(p); await dropFactors(p);
   const link = await started(p), ctx = await f.newCtx(), page = await ctx.newPage(), from = f.smtp.mails.length;

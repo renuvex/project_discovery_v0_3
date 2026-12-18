@@ -1,4 +1,4 @@
-// Identity experiment round 2: Keycloak 26.8.2 through the browser (authorization code + PKCE), as a product would use
+// Identity experiment round 2: Keycloak (first run on 26.8.2; 26.8.3 since 17.12.2026) through the browser (authorization code + PKCE), as a product would use
 // it. Covers the criteria the first round left NOT TESTED: K2 (full password rules), K3 (browser enrolment), K4, K5,
 // K7a, K8, K10, K11 (refresh), K14, K15a–d and passkeys (virtual authenticator only).
 // Run: node --env-file=../.env --test --test-concurrency=1 test/keycloak-browser.test.ts
@@ -33,9 +33,7 @@ async function setRequirement(flow: string, displayName: string, requirement: st
 before(async () => {
   smtp = await smtpSink(SMTP_PORT);
   stopCallbacks = await startCallbackServer();
-  // Synthetic leaked-password list inside the container (Keycloak reads it from data/password-blacklists).
-  execFileSync("docker", ["exec", "foundation-spikes-keycloak-1", "sh", "-c",
-    "mkdir -p /opt/keycloak/data/password-blacklists && printf 'correct-horse-battery-staple-leaked\\nsummer-holiday-2026-password\\n' > /opt/keycloak/data/password-blacklists/spike-leaked.txt"]);
+  // The synthetic leaked-password list comes from identity/keycloak-files (read-only mount, see docker-compose.yml).
   await createRealm(REALM, {
     passwordPolicy: "length(15) and maxLength(64) and notUsername and notEmail and passwordBlacklist(spike-leaked.txt)",
     bruteForceProtected: true, failureFactor: 5, waitIncrementSeconds: 60, maxFailureWaitSeconds: 900, permanentLockout: false,
@@ -421,7 +419,7 @@ test("K5 account recovery by e-mail (configured flow): link via our SMTP relay (
     await page.waitForSelector("#password-new", { timeout: 10000 });
     await page.fill("#password-new", "a-new-long-password-after-reset");
     await page.fill("#password-confirm", "a-new-long-password-after-reset");
-    // Recorded: "sign out from other devices" is offered but not ticked by default (Keycloak 26.8.2); the user may skip it.
+    // Recorded: "sign out from other devices" is offered but not ticked by default (Keycloak 26.8.2 and 26.8.3); the user may skip it.
     const box = page.locator("#logout-sessions");
     console.log(`logout-other-sessions checkbox: present=${await box.count() > 0}, checked by default=${(await box.count()) ? await box.isChecked() : "n/a"}`);
     if (await box.count()) await box.check();

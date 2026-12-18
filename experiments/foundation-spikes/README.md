@@ -23,7 +23,7 @@ cd crypto/py && uv run pytest -q                                              # 
 cd db-tools && node --env-file=../.env --test --test-force-exit --test-concurrency=1 test/*.test.ts   # 72 test
 cd identity && node --env-file=../.env --test test/keycloak.test.ts           # 7 test (1. tur)
 cd identity && node --env-file=../.env --test --test-force-exit --test-concurrency=1 test/<dosya>
-#   keycloak-browser 15 · integrated 8 · recovery 10 · lifecycle 30 · linking 6 · revocation 5 · portability 5 (ikinci bir geçici Keycloak açar ve siler)
+#   keycloak-browser 15 · integrated 8 · recovery 10 · lifecycle 34 (Keycloak 26.8.3'te 1 FAIL: Keycloak kişi değişimini artık kendisi reddettiği için eski test kendi denetimlerine ulaşamıyor; dört yeni test bunları ayrıca ölçer) · linking 6 · revocation 5 · portability 5 (ikinci bir geçici Keycloak açar ve siler) · store-and-lockout 8 (5'i bulgu kaydıdır, kabul ölçütü değildir; Keycloak başka bir veritabanındaysa adı KEYCLOAK_DB_NAME ile verilir)
 #   logto 5 ve better-auth 8 (1 FAIL, bilinçli): kısa listeden çıktılar; sonuçları tarihsel kanıttır
 ```
 
@@ -33,7 +33,8 @@ Kimlik takımları ve `db-tools` takımı aynı veritabanı rollerini kurar; ayn
 
 | Bileşen | Sürüm | Bütünlük |
 |---|---|---|
-| Keycloak imajı | `quay.io/keycloak/keycloak:26.8.2` | `sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43` (yerelde 750 MB) |
+| Keycloak imajı (17 Aralık 2026'dan beri) | `quay.io/keycloak/keycloak:26.8.3` | `sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222`. Etiketler yeniden derlenebildiği için compose ve testler özete sabitlidir |
+| Keycloak imajı (önceki turlar ve geri dönüş) | `quay.io/keycloak/keycloak:26.8.2` | `sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43` (yerelde 750 MB) |
 | Logto imajı | `ghcr.io/logto-io/logto:1.47.0` | `sha256:178f43826ac7fca253e1bb730ad6b18a969bec17894fd462ad655f8de4cd8bbf` (yerelde 992 MB) |
 | npm paketleri | `pg` 8.23.1, `postgres` 4.3.0, `kysely` 0.29.9, `kysely-postgres-js` 5.1.0, `dbmate` 2.39.0, `better-auth` ve `@better-auth/passkey` 1.7.30 | `pnpm-lock.yaml` (bütünlük özetleriyle) |
 | İkinci tur npm paketleri (15 Aralık 2026) | `typescript` 7.0.2 (Apache-2.0; yaklaşık 2,5 MB + Windows derleyici ikilisi 28 MB), `@types/pg` 8.23.1 (MIT; `@types/node` ile), `playwright-core` 1.66.0 (Apache-2.0, 14 MB, bağımlılıksız). Tarayıcı indirilmedi: makinede kurulu Chrome geçici profille kullanıldı | `pnpm-lock.yaml` |
@@ -52,7 +53,7 @@ Kimlik takımları ve `db-tools` takımı aynı veritabanı rollerini kurar; ayn
   - **spike-pg:** Kapsayıcı yeniden oluşturuldu (veri birimi korundu). Amaç, sızan rol parolasının bulunduğu günlüğü silmekti.
   - **Geçici yerel dinleyiciler** (yalnız 127.0.0.1, testlerin süresince): 2525 (SMTP alıcısı), 3997 (bütünleşik servis), 3998 (OIDC dönüş adresi).
   - **Test realm'leri ve veritabanları:** İkinci tur testleri realm oluşturup sonunda siler. Birinci turun `keycloak.test.ts` dosyası realm'lerini (`customer-*`, `staff-*`) bırakır; önceki koşulardan kalan 20 realm elle silindi. Test veritabanları her çalıştırmada yeniden kurulur: `crypto_test`, `dbtool_test`, `ba_test`, `idint_test`.
-  - **Keycloak kapsayıcısına eklenen dosya:** sentetik sızmış parola listesi `/opt/keycloak/data/password-blacklists/spike-leaked.txt`.
+  - **Keycloak kapsayıcısına eklenen dosya:** sentetik sızmış parola listesi `/opt/keycloak/data/password-blacklists/spike-leaked.txt`. Dosya yalnız kapsayıcının içindeyken kapsayıcı yenilenince Keycloak hiç açılmadı (17 Aralık 2026). Artık depodaki `identity/keycloak-files/password-blacklists/` klasöründen salt okunur bağlanır; testler dosyaya yazmaz.
 
 ## İkinci tur (15 Aralık 2026)
 
