@@ -47,7 +47,11 @@ before(async () => {
   const out = `/tmp/export-${nodeCrypto.randomBytes(4).toString("hex")}.json`;
   try {
     docker(["exec", SOURCE, "/opt/keycloak/bin/kc.sh", "export", "--realm", f.REALM, "--file", out, "--users", "same_file"]);
-    exported = JSON.parse(docker(["exec", SOURCE, "cat", out]));
+    let text = docker(["exec", SOURCE, "cat", out]);
+    // K2 trial: with encrypted TOTP secrets a move to another instance or product needs this deliberate step with the key.
+    if (process.env.OTP_DECRYPT_EXPORT === "1") text = execFileSync("docker", ["exec", "-i", SOURCE, "sh", "-c", "OTP_KEYRING_FILE=$KC_SPI_CREDENTIAL__KEYCLOAK_OTP__KEYRING_FILE java -cp '/opt/keycloak/providers/*:/opt/keycloak/lib/lib/main/*' spike.otp.OtpSecretTool decrypt-export"],
+      { encoding: "utf8", input: text, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 128 << 20 });
+    exported = JSON.parse(text);
   } finally { docker(["exec", SOURCE, "rm", "-f", out]); }
 }, { timeout: 300_000 });
 

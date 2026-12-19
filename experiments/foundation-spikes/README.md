@@ -82,6 +82,7 @@ Sonuçlar araştırma notlarında: [kimlik](../../docs/research/identity-session
 | `identity/integrated/service.ts`, `schema.sql` | Oturum, kira, onay, bağlama ve doğrulayıcı kaldırma; doğrulanmış kapsam |
 | `identity/test/{recovery,linking,revocation,portability}.test.ts` | K2–K5, K8, K10–K12, K15 |
 | `identity/test/lifecycle.test.ts` | Bağımsız incelemenin bulduğu kimlik açıklarının regresyon testleri |
+| [`identity/keycloak-otp-encryption/`](identity/keycloak-otp-encryption/README.md), `identity/test/otp-encryption.test.ts` | TOTP sırrını şifreleyen Keycloak eklentisi ve dosyadaki imza anahtarları: yerel deneme (D-040) |
 | `db-tools/src/ast-guard.ts` | PostgreSQL ayrıştırıcısıyla statik migration politikası |
 | `db-tools/src/release.ts` | Denetlenen dosyanın aynısını dağıtan imzalı bildirim ve sürüklenme denetimi |
 | `db-tools/test/verified-scope.test.ts` | Kysely + `pg` ve psycopg, D-034'ün doğrulanmış kapsamıyla |

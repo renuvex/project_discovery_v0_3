@@ -171,7 +171,10 @@ test("K1-K6 what Keycloak's own tables hold for the realm: plain TOTP seed, keys
   const k1 = JSON.parse(otp[0].secret_data).value === seed;
   console.log(`K1 TOTP seed stored equal to the issued seed (readable to anyone who reads the table): ${k1}`);
   // Recorded finding: conflicts with "TOTP tohumları (şifreli)" in ARCHITECTURE-HYPOTHESES (local secrets line).
-  assert.equal(k1, true);
+  // With the extension and file-held keys of the K2 trial (KC_FILE_KEYS) the opposite must hold for K1 and K3.
+  const trial = !!process.env.KC_FILE_KEYS;
+  assert.equal(k1, !trial);
+  if (trial) assert.match(otp[0].secret_data, /"otpenc\.v1\./);
 
   const pw = JSON.parse((await kdb.query("select secret_data from credential where user_id = $1 and type = 'password'", [victim.sub])).rows[0].secret_data);
   assert.deepEqual(Object.keys(pw).sort(), ["additionalParameters", "salt", "value"], "K2 hash and salt in one row, no separate pepper");
@@ -180,7 +183,8 @@ test("K1-K6 what Keycloak's own tables hold for the realm: plain TOTP seed, keys
     where c.realm_id = $1 and c.provider_type = 'org.keycloak.keys.KeyProvider'`, [realmId])).rows.filter((r) => /privateKey|secret$/i.test(r.name));
   const k3 = keys.map((r) => `${r.provider_id}.${r.name}=${/^[A-Za-z0-9+/=_-]{40,}$/.test(r.value)}`);
   console.log("K3 key material rows in the realm component table, plain encoding:", k3.join(", "));
-  assert.ok(keys.length >= 2 && keys.every((r) => /^[A-Za-z0-9+/=_-]{40,}$/.test(r.value)), "recorded finding: signing and encryption keys sit in the table in plain encoding");
+  if (trial) assert.equal(keys.length, 0);
+  else assert.ok(keys.length >= 2 && keys.every((r) => /^[A-Za-z0-9+/=_-]{40,}$/.test(r.value)), "recorded finding: signing and encryption keys sit in the table in plain encoding");
 
   const client = (await kdb.query("select secret from client where realm_id = $1 and client_id = 'svc'", [realmId])).rows[0];
   assert.equal(client?.secret === f.svcSecret, true, "K4 recorded finding: the confidential client's secret is stored as issued");

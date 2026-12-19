@@ -1,0 +1,20 @@
+# K2 trial, criterion E6: the main Keycloak service with the extension and file-held realm keys, on its own database.
+# OTP_SPIKE_DIR is a temporary folder outside the repository (otp/keyring.json, keystores/, vault/); it holds synthetic keys.
+# docker compose --env-file .env -f docker-compose.yml -f identity/keycloak-otp-encryption/compose.yml --profile identity up -d --no-deps keycloak
+services:
+  keycloak:
+    environment:
+      KC_DB_URL: jdbc:postgresql://spike-pg:5432/keycloak_otp_e6
+      KC_SPI_CREDENTIAL__KEYCLOAK_OTP__KEYRING_FILE: /run/otp/keyring.json
+      KC_SPI_KEYS__JAVA_KEYSTORE__KEYSTORES_PATH: /run/keystores
+      KC_VAULT: file
+      KC_VAULT_DIR: /run/vault
+    volumes:
+      - type: bind # fails when the file is missing; the short form would create an empty folder and Keycloak would start without the extension
+        source: ./identity/keycloak-otp-encryption/dist/otp-encryption.jar
+        target: /opt/keycloak/providers/otp-encryption.jar
+        read_only: true
+        bind: { create_host_path: false }
+      - ${OTP_SPIKE_DIR:?see the comment above}/otp:/run/otp:ro
+      - ${OTP_SPIKE_DIR:?see the comment above}/keystores:/run/keystores:ro
+      - ${OTP_SPIKE_DIR:?see the comment above}/vault:/run/vault:ro

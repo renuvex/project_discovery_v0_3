@@ -3,15 +3,17 @@
 // no browser is downloaded and the user's own Chrome profile is not touched. Passkeys use Chrome's virtual WebAuthn
 // authenticator (DevTools protocol): this proves protocol behaviour, not the security of real devices (no G4 evidence).
 import { createHash, createHmac, createPublicKey, randomBytes, verify } from "node:crypto";
+import { copyFileSync, mkdirSync } from "node:fs";
 import net from "node:net";
 import http from "node:http";
+import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright-core";
 
 // WebAuthn needs a domain RP ID (an IP address is not allowed), so the browser and the API both use "localhost".
 export let KC = "http://localhost:8180";
 let adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD!;
 /** Points every helper at another Keycloak instance (provider move, K15). Importers see the new value of KC. */
-export function useKeycloak(url: string, password: string): void { KC = url; adminPassword = password; tokenCache = null; }
+export function useKeycloak(url: string, password: string): void { KC = url; adminPassword = password; tokenCache = null; jwksCache.clear(); }
 export const REDIRECT = "http://localhost:3998/cb";
 
 let tokenCache: { token: string; exp: number } | null = null;
@@ -36,6 +38,23 @@ export async function adminJson<T = any>(path: string, init: RequestInit = {}): 
 
 export async function createRealm(realm: string, extra: object = {}): Promise<void> {
   await adminJson("", { method: "POST", body: JSON.stringify({ realm, enabled: true, ...extra }) });
+  // K2 trial: the same suites with realm keys from files (folder of keycloak-otp-encryption/compose.yml, main instance only).
+  const files = process.env.KC_FILE_KEYS;
+  if (!files || KC !== "http://localhost:8180") return;
+  mkdirSync(join(files, "keystores", realm), { recursive: true });
+  copyFileSync(join(files, "template.p12"), join(files, "keystores", realm, "keys.p12"));
+  copyFileSync(join(files, "template-password"), join(files, "vault", `${realm}_keystore`));
+  await useKeystore(realm);
+}
+
+/** Realm keys from <keystores>/<realm>/keys.p12 (aliases sig, enc, hmac, aes); removes every other key provider of the realm. */
+export async function useKeystore(realm: string): Promise<void> {
+  const type = "org.keycloak.keys.KeyProvider", { id } = await adminJson(`/${realm}`), old = await adminJson<any[]>(`/${realm}/components?type=${type}`);
+  for (const [alias, algorithm, keyUse] of [["sig", "RS256", "SIG"], ["enc", "RSA-OAEP", "ENC"], ["hmac", "HS512", "SIG"], ["aes", "AES", "ENC"]])
+    await adminJson(`/${realm}/components`, { method: "POST", body: JSON.stringify({ name: `file-${alias}`, parentId: id, providerId: "java-keystore", providerType: type, config: { priority: ["200"], enabled: ["true"], active: ["true"],
+      algorithm: [algorithm], keyUse: [keyUse], keystore: ["keys.p12"], keystoreType: ["PKCS12"], keystorePassword: ["${vault.keystore}"], keyAlias: [alias], keyPassword: ["${vault.keystore}"] } }) });
+  for (const c of old) { await adminJson(`/${realm}/components/${c.id}`, { method: "DELETE" }); tokenCache = null; /* in "master" the admin token was signed with a removed key */ }
+  jwksCache.clear();
 }
 
 export async function createClient(realm: string, clientId: string, extra: object = {}): Promise<{ id: string; secret: string }> {
