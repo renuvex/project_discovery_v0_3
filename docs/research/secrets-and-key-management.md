@@ -28,7 +28,7 @@ Kabul kriterleri: [Faz 1 kriter 2 ve 3](../PILOT-SLICE.md#faz-1-kabul) (sır hi�
 - **NIST SP 800-57 Bölüm 1 Rev. 5:** anahtar türleri, her türün gerektirdiği koruma, kullanım süreleri, anahtar envanteri. Yalnız özet okundu; kullanım süresi tabloları okunmadı.
 - **Zarf şifreleme:** Veri, veri anahtarıyla şifrelenir; veri anahtarı da ana anahtarla şifrelenip yanında saklanır. Ana anahtar döndürülünce yalnız veri anahtarları yeniden şifrelenir. AWS KMS belgesi, anahtarların sürümlü olduğunu ve yalnız etkin sürümün yeni veriyi koruduğunu yazıyor.
 - **Parola saklama (OWASP):** Argon2id, m=19 MiB, t=2, p=1. Biber (pepper) kullanılırsa veritabanından ayrı saklanır. NIST, en az 32 bit tuz ve ayrı tutulan bir anahtarla özetlemeyi önerir.
-- **Kimlik doğrulayıcı sırları:** TOTP tohumu şifreli saklanır; açığa çıkarsa yeniden kaydedilir (OWASP MFA).
+- **Kimlik doğrulayıcı sırları:** TOTP tohumu şifreli saklanır; açığa çıkarsa yeniden kaydedilir (OWASP MFA). Keycloak bunu kendisi yapmaz; seçilen yol ve şartları: [D-040](../DECISION-REGISTER.md#onaylı-kararlar), [deneme notu](../../experiments/foundation-spikes/identity/keycloak-otp-encryption/README.md).
 
 ## 3. Endüstri deneyimi
 
@@ -203,3 +203,4 @@ Erişim: 13 Aralık 2026, doğrudan okuma.
 | 13 Aralık 2026 | Not açıldı; 14 maddelik tasarım ve açık konular tablosu eklendi |
 | 15 Aralık 2026 | İkinci tur düzeltmeleri; üçüncü turda gerçek yedekle geri yükleme, veritabanı örneği denetimi, yarıda kesilen döndürme; D-039 |
 | 15 Aralık 2026 | İkinci bağımsız inceleme: aynı veritabanının üzerine geri yükleme sınırı belgelendi; bağlama denetimi ve bozuk kayıt davranışı düzeltildi |
+| 18 Aralık 2026 | TOTP sırrını şifreleyen Keycloak eklentisi denemesi; D-040 |

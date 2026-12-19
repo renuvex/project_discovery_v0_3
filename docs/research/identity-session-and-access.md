@@ -463,8 +463,9 @@ Better Auth, Temmuz 2026'da Vercel tarafından satın alındı (önceki turun ar
 ## 7. Kararlar ve açık konular
 
 - Gereksinimler, ortak işlem güvenliği politikası, rol modeli ve senaryolar: [ADR](../ARCHITECTURE-HYPOTHESES.md#kimlik-gereksinimleri).
-- Oturum ve iptal mimarisi (öneri): [ADR](../ARCHITECTURE-HYPOTHESES.md#oturum-ve-iptal).
-- Açık kayıt: [T21](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler).
+- Kararlar (18 Aralık 2026): Keycloak D-041, süreç ayrımı D-042, iki yöntem ve kurtarma D-043, oturum, kilit, bot koruması ve pepper D-044, güvenlik kuralları D-045 ([kayıt](../DECISION-REGISTER.md#onaylı-kararlar)).
+- Oturum ve iptal mimarisi: [ADR](../ARCHITECTURE-HYPOTHESES.md#oturum-ve-iptal).
+- Açık kayıtlar: [T21 ve T23](../wiki/01_Project/Open_Questions.md#teknik-belirsizlikler).
 
 ## 8. Kaynak kaydı
 
@@ -499,3 +500,4 @@ Erişim: 13 Aralık 2026; doğrudan okuma (web-fetch). "Arama özeti" ile işare
 | 13 Aralık 2026 | Deney protokolü (§6) sabitlendi; aday sürüm, lisans ve boyutları kayıt defterinden doğrulandı. Not açıldı; bağımsız incelemenin bulguları ADR'ye işlendi (MFA tabanı, çift onay eşiğinin korunması, acil ve destek erişiminin sınırı, davet, SSO kapsamı, oturum ve OAuth temelleri, API anahtarı, ilk MFA kaydı yarışı; kaynağı arama özeti olan iddiaların etiketlenmesi) |
 | 15 Aralık 2026 | Bağımsız incelemenin bulduğu 2 kritik, 6 önemli ve küçük açıklar; düzeltmeleri ve regresyon testleri. İkinci ve üçüncü tur sonuçları; güncel kabul matrisi; K15 ayrı Keycloak örneğiyle; üretim kullanımı tablosu doğrudan okunan sayfalarla yenilendi |
 | 15 Aralık 2026 | İkinci bağımsız inceleme: 2 kritik, 5 önemli açık; üçüncü, dar inceleme: 1 kritik, 1 önemli açık; düzeltmeleri, regresyon testleri ve kalan sınırlar |
+| 18 Aralık 2026 | Kimlik altyapısı ve giriş güvenliği kararları (D-041–D-045) bağlandı |

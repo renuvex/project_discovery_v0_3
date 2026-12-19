@@ -293,7 +293,7 @@ Bilinen davranış: `transaction:false` bir dosya yarıda kesilirse dağıtım "
 **Kendi denetimimizin maliyeti:** ağaç denetimi 229, anlık görüntü ve onay yaklaşık 165, çalıştırıcı 100, dağıtım adımı 130 satır. PostgreSQL ana sürüm yükseltmesinde ayrıştırıcı paketi ve testler birlikte yükseltilir.
 
 <a id="migration-guvenlik-modeli"></a>
-*Kalıcı migration güvenlik modeli (öneri; araçtan bağımsız):*
+*Kalıcı migration güvenlik modeli (18 Aralık 2026'da [D-046](../DECISION-REGISTER.md#onaylı-kararlar) ile kararlaştı; araçtan bağımsız):*
 
 | # | Katman | Deneydeki durumu | Ürün aşaması |
 |---|---|---|---|
@@ -359,3 +359,4 @@ Erişim: 13 Aralık 2026, GitHub depo sayfaları. Resmî belge sitelerinin çoğ
 | 13 Aralık 2026 | Not açıldı; deney protokolü sabitlendi; sürüm ve lisanslar kayıt defterinden doğrulandı; Atlas lisans bulgusu |
 | 15 Aralık 2026 | İkinci ve üçüncü tur; Kysely + `pg` kabulü (D-038); libpg_query deneyi; araç karşılaştırması resmî sayfalardan; kalıcı güvenlik modeli önerisi |
 | 15 Aralık 2026 | İkinci bağımsız inceleme: 2 önemli, 6 küçük bulgu kapatıldı; üçüncü, dar inceleme: 3 önemli bulgu kapatıldı; doldurulmuş tablolarla denetim imzanın ön koşulu oldu |
+| 18 Aralık 2026 | Migration aracı, denetim ve imzalı dağıtım kararı (D-046) bağlandı |

@@ -42,7 +42,7 @@ Projede birden çok kimlik sistemi bilinçli olarak bulunur; her biri farklı bi
 | Kimlik | Neyi tanımlar | Nerede | Durum |
 |---|---|---|---|
 | `SRC-001`–`SRC-293` | Sabit özgün kaynağın numaralı bölümü; atomik gereksinim değildir | [SOURCE-INDEX.md](SOURCE-INDEX.md) | Sabit |
-| `D-001`–`D-039` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
+| `D-001`–`D-046` | Ürün/proje kararı | [DECISION-REGISTER.md](DECISION-REGISTER.md) | Açık veya onaylı |
 | `G0`–`G5` | Proje çapında keşif → üretim kapıları | [DECISION-REGISTER.md](DECISION-REGISTER.md#kesif-kapilari) | Mevcut kapı [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) |
 | `A0`–`A4` | Tek bir sağlayıcı entegrasyonunun aşaması; G kapılarından ayrıdır | [INTEGRATION-STANDARD.md](INTEGRATION-STANDARD.md) ve sağlayıcı belgesi | Sağlayıcı başına |
 | Faz 0–4 | Uygulama fazları (hazırlık → veri → finans → panel → canlı UI/UX ayarı); hepsi pilot iç test ortamında (D-021) | [Current_Status](wiki/01_Project/Current_Status.md#mevcut-faz) | Öneri |
@@ -152,9 +152,9 @@ Problem alanı başına bir not; yeni bilgi geldiğinde not güncellenir, aynı 
 | Not | Problem alanı | Bağlı kararlar | Son güncelleme |
 |---|---|---|---|
 | [İş zamanlama ve kuyruklar](research/job-scheduling-and-queues.md) | Arka plan işlerinin güvenilir ve işletmeler arası adil dağıtımı | D-028, D-033 | 6 Aralık 2026 |
-| [Kimlik, oturum ve erişim yaşam döngüsü](research/identity-session-and-access.md) | Kimlik doğrulama, oturum, hassas işlem güvenliği, davet, kurtarma, rol ve yetki devri | D-006, D-022, D-034, D-037, T21 | 15 Aralık 2026 |
-| [Sır ve anahtar yönetimi](research/secrets-and-key-management.md) | Sırların ve işletme kimlik bilgilerinin saklanması, döndürülmesi, iptali | D-007, D-023, D-039 | 15 Aralık 2026 |
-| [Veritabanı erişimi ve şema değişiklikleri](research/database-access-and-migrations.md) | Güvenlik kurallarını ve kesin ondalığı koruyan erişim ve migration aracı | D-008, D-034, D-038 | 15 Aralık 2026 |
+| [Kimlik, oturum ve erişim yaşam döngüsü](research/identity-session-and-access.md) | Kimlik doğrulama, oturum, hassas işlem güvenliği, davet, kurtarma, rol ve yetki devri | D-006, D-022, D-034, D-037, D-041–D-045, T21, T23 | 18 Aralık 2026 |
+| [Sır ve anahtar yönetimi](research/secrets-and-key-management.md) | Sırların ve işletme kimlik bilgilerinin saklanması, döndürülmesi, iptali | D-007, D-023, D-039, D-040 | 18 Aralık 2026 |
+| [Veritabanı erişimi ve şema değişiklikleri](research/database-access-and-migrations.md) | Güvenlik kurallarını ve kesin ondalığı koruyan erişim ve migration aracı | D-008, D-034, D-038, D-046 | 18 Aralık 2026 |
 | [İletişim ve e-posta gönderimi](research/communication-and-email-delivery.md) | Bütün iletilerin doğru izinle, bir kez ve güvenilir gönderimi; güvenlik iletilerinin pazarlamadan ayrılması; sağlayıcı bağımsızlığı | D-035, D-023, D-024, T20 | 15 Aralık 2026 |
 | [İşletme izolasyonu ve yetkilendirme](research/tenant-isolation-and-authorization.md) | Bir işletmenin verisinin hiçbir yoldan başka işletmeye görünmemesi; her yolda aynı yetki kararı | T4, D-006, D-034, D-031 | 7 Aralık 2026 |
 | [Mağaza sitesi davranış ölçümü](research/site-behavior-measurement.md) | Müşteri sitesindeki ziyaretçi davranışının ölçülmesi: Google Analytics ve Clarity sınırları, kendi izleme kodumuz (ön değerlendirme) | D-016, D-017, T22 | 18 Aralık 2026 |
